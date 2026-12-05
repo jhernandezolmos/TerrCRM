@@ -33,7 +33,7 @@ Open questions sit in the table at the end, with the milestone they block. Style
 - Post-MVP: automatic sharing rules (same `record_shares` table), multi-level role hierarchy, richer page layouts.
 - Consequences: rows enforced twice (command layer + RLS); fields enforced in the command layer and MCP filter only
   (Postgres has no per-user column rules). RLS performance with shares is NOT VERIFIED: measure in B.
-- To check against the CRM domain spec (`HANDOVER.md` §6) when it arrives (open question 13).
+- Domain objects it applies to: `docs/domain-model.md` (D10).
 
 ## D6 — 2026-12-05 — Terr Pages: AI-drafted HTML pages with live CRM data, in the MVP
 - Decision (Juan asked; design by Claude): AI clients draft HTML pages over MCP; a **human publishes** them in the web
@@ -74,6 +74,18 @@ Open questions sit in the table at the end, with the milestone they block. Style
 - Scope: logo direction and top-navigation preference are user choices. Vector reconstruction, measurements and detailed token/component defaults are authored implementation guidance, not additional user approvals or a claim that the original font is identified. Earlier sidebar/Canva alternatives do not override the selected direction.
 - Consequences: UI agents start with `design/terr-app/system/AGENT-GUIDE.md`. Visual artifacts do not close milestone D or authorize missing domain/backend behavior. Security and command contracts continue to govern every action.
 
+## D10 — 2026-12-05 — Domain spec written in the repo; EN/ES/DE; 20+ users; local embeddings
+- Decision (Juan): the original domain spec (`HANDOVER.md` §6-§10, `PROMPT.md`) is not available, so the milestone B spec
+  is written in the repo from `reference/PLAN-COMPLETO-aws.md` §4-§7 plus D5/D6/D8: `docs/domain-model.md`. Items
+  marked **[new]** there are Claude's proposals and wait for Juan's review.
+- Answers (Juan): UI and Omy drafts in **English, Spanish and German**; **more than 20 users** in the first year;
+  semantic search with an **open multilingual embedding model via Ollama** (no vendor).
+- Consequences: translatable labels (`{en, es, de}`) on metadata, pipelines and record types; `language` on contacts
+  and accounts drives Omy's draft language; full-text search uses `simple` + `unaccent`; embeddings live in their own
+  table keyed by model so a model change is a re-index. Spike 7 picks the embedding model and measures its memory;
+  spike 1 adds a 20+ concurrent-user load test. Whether an embedding model fits the 2 GiB host is NOT VERIFIED and may
+  become a cost decision before A.5.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|
@@ -88,7 +100,7 @@ Open questions sit in the table at the end, with the milestone they block. Style
 | 9 | Domain / OAuth issuer: `crm.padel24seven.de` or a new domain | A.5 | |
 | 10 | Monthly token budget (suggested ≤ $3-5) and GPU-hour cap (≤ 2 h/day, ≤ 10 h/month) | E | |
 | 11 | Staging: second Compose project on the host, or none until MCP connector tests | A.5 | |
-| 12 | UI/draft language(s), team size, embedding model + dimension | B | |
-| 13 | **Provide the CRM domain spec `HANDOVER.md` (§6-§10) and `PROMPT.md`.** The `HANDOVER.md` in Downloads is the coding-app handover. | B | |
+| 12 | UI/draft language(s), team size, embedding model + dimension | B | 2026-12-05 Juan: EN + ES + DE; more than 20 users; local multilingual model via Ollama, model and dimension picked in spike 7 (D10). |
+| 13 | ~~Provide the CRM domain spec `HANDOVER.md` (§6-§10) and `PROMPT.md`~~ | B | 2026-12-05 Juan: not available; write it from the plan → `docs/domain-model.md` (D10). Business-specific points still open there (§13). |
 | 14 | ~~GitHub repo~~ → `jhernandezolmos/TerrCRM` (D1), public | A | 2026-12-05 Juan: redact AWS account/resource IDs before pushing. Placeholders in git; real values only in `infra/cdk.context.json` (gitignored). |
 | 15 | Name clash with the coding app (also "Terr"): keep both, or rename one? | — | |

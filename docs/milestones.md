@@ -10,7 +10,7 @@ Order: J0 → A0 → A → A.5 → B → C → D → E → P (= MVP). Stop after
 | A0 Spikes | ⬜ | Memory of the Compose bundle (arm64), OAuth/MCP spikes (matrix rows 1-6), Bedrock tests after verification. |
 | A Foundations (local) | 🟡 scaffolded | Done in skeleton: schema v0 + forced RLS + self-check, command layer, audit chain, webhook signing, Compose + Caddy. To do: auth, permission sets + field rules + `share` action (D5), typed query layer (Drizzle), Postgres ports for audit/outbox/proposals, pg-boss queue, webhook delivery, backup + restore drill, multi-arch image build. |
 | A.5 AWS landing zone | ⬜ blocked on J0 + go | CDK stacks exist as synth-only stubs. |
-| B Core domain + API + CSV + customise | ⬜ | Needs the domain spec (decision 13). Includes D5: sharing defaults, scopes in RLS, manual sharing (`record_shares`), record types. |
+| B Core domain + API + CSV + customise | ⬜ | Spec: [domain-model.md](domain-model.md) (D10); open business points in its §13. Includes D5: sharing defaults, scopes in RLS, manual sharing (`record_shares`), record types. |
 | C Approvals + MCP + OAuth | ⬜ | Catalogue + rate limiter exist; transport, OAuth AS (oidc-provider), describe_schema to do. |
 | D Thin web UI | 🟡 design prototype 2026-12-05 | Local contacts/companies and human proposal review demo; selected identity/top-navigation [agent design kit](../design/terr-app/system/README.md) and [design studies](../design/terr-app/README.md). Live command integration, auth and persistence remain pending; milestone not complete. |
 | E Omy + LLM routing | ⬜ | Provider, mock, budget guard, breaker, run state machine exist. |

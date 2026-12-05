@@ -10,7 +10,8 @@ hand-reviewed SQL migrations, Vite + React, vitest). Hosting target: AWS eu-cent
 
 Normative specs: `docs/reference/PROMPT-aws.md`, `docs/reference/HANDOVER-aws.md` (incl. §15 RE deltas),
 `docs/reference/REVERSE-ENGINEERING.md`, `docs/reference/PLAN-COMPLETO-aws.md` (Spanish, for Juan).
-⚠️ The CRM domain spec `HANDOVER.md` §6-§10 and `PROMPT.md` are **missing** from this repo; ask Juan before milestone B.
+CRM domain spec (milestone B): `docs/domain-model.md` (D10; the original `HANDOVER.md` §6-§10 / `PROMPT.md` are not available).
+Items marked **[new]** there are proposals awaiting Juan's review; ask before building on one he hasn't confirmed.
 
 ## Hard rules (never break, never "just this once")
 1. **No AWS.** No resource created/changed/deployed, no `cdk bootstrap`/`deploy`, no `aws` CLI, no paid API call

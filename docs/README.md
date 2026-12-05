@@ -8,6 +8,7 @@
 | [development.md](development.md) | Set up, run, test, debug, workflow | tooling or commands change |
 | [architecture.md](architecture.md) | Components, data flow, security model | the design changes |
 | [security-model.md](security-model.md) | Roles, permission sets, sharing, field rules, record types (D5) | the access model changes |
+| [domain-model.md](domain-model.md) | CRM objects, fields, relationships, languages, import, search: the milestone B spec (D10) | the data model changes |
 | [pages.md](pages.md) | Terr Pages: AI-drafted pages, widgets and actions with live data, human publish (D6, D8) | the Pages design changes |
 | [decisions.md](decisions.md) | Decision log (D-numbered) + open J0 questions | a decision is made or a question answered |
 | [milestones.md](milestones.md) | Status of every milestone | an item or milestone finishes |
