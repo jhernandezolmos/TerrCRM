@@ -3,8 +3,10 @@
 | Document | What it is | Update when |
 |---|---|---|
 | [../AGENTS.md](../AGENTS.md) | Rules for coding agents (canonical) | a rule changes |
+| [../design/terr-app/README.md](../design/terr-app/README.md) | App design prototype, visual direction, screenshots and validation | UI design changes |
 | [development.md](development.md) | Set up, run, test, debug, workflow | tooling or commands change |
 | [architecture.md](architecture.md) | Components, data flow, security model | the design changes |
+| [security-model.md](security-model.md) | Roles, permission sets, sharing, field rules, record types (D5) | the access model changes |
 | [decisions.md](decisions.md) | Decision log (D-numbered) + open J0 questions | a decision is made or a question answered |
 | [milestones.md](milestones.md) | Status of every milestone | an item or milestone finishes |
 | [milestones/](milestones/) | Acceptance notes per finished milestone ([template](milestones/_template.md)) | a milestone closes |

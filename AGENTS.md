@@ -21,17 +21,20 @@ Normative specs: `docs/reference/PROMPT-aws.md`, `docs/reference/HANDOVER-aws.md
 3. **One command layer** (`@terr/core` `executeCommand`). UI, REST, MCP and Omy never write to tables directly.
 4. **Forced RLS** on every table with `tenant_id` (ENABLE + FORCE + policy). No context = no rows. The api
    refuses to start if `rlsSelfCheck` fails. Composite `(tenant_id, id)` keys and FKs.
-5. **Approvals are human-only.** No approve tool in MCP or Omy. Proposals carry a field `snapshot`, a one-line
+5. **Access model** (D5, `docs/security-model.md`): role + additive permission sets, scopes own/team/all, sharing
+   defaults, manual shares, field rules, record types. Rows checked in the command layer AND RLS; fields in the command
+   layer and MCP filter. No sharing or permission changes over MCP or by Omy.
+6. **Approvals are human-only.** No approve tool in MCP or Omy. Proposals carry a field `snapshot`, a one-line
    `summary`, one record each; approvers edit only proposed fields; changed values -> `conflict`.
-6. **MCP:** disabled per tenant by default; profiles `read` (default) / `write-propose`; no delete, merge, send,
+7. **MCP:** disabled per tenant by default; profiles `read` (default) / `write-propose`; no delete, merge, send,
    export, URL-fetch, code or file tools (enforced in `CommandRegistry.register`); `restricted` fields never exposed;
    annotations generated from the registry; token bucket 60/min burst 10 + 429 `Retry-After`.
-7. **Audit** is a hash chain; actor = user + client_id + agent_id + proposal_id. **Webhooks**: HMAC over `timestamp.body`.
-8. **LLMs:** only via `@terr/llm` `LlmProvider`. Mock (CI) + Ollama (dev) today. Bedrock after verification; Mistral EU
+8. **Audit** is a hash chain; actor = user + client_id + agent_id + proposal_id. **Webhooks**: HMAC over `timestamp.body`.
+9. **LLMs:** only via `@terr/llm` `LlmProvider`. Mock (CI) + Ollama (dev) today. Bedrock after verification; Mistral EU
    only with Juan's OK + DPA. Never `global.` inference profiles. `BudgetGuard` before every paid call.
-9. **No prompt content or PII in logs.** Use `createLogger` with ids/counts only. No third-party telemetry.
-10. **Permissive licences only** (`pnpm licence`). Twenty is reference only: patterns, never code.
-11. **Never invent numbers** (prices, latency, memory). Mark unknowns NOT VERIFIED. Ask before spend, real customer
+10. **No prompt content or PII in logs.** Use `createLogger` with ids/counts only. No third-party telemetry.
+11. **Permissive licences only** (`pnpm licence`). Twenty is reference only: patterns, never code.
+12. **Never invent numbers** (prices, latency, memory). Mark unknowns NOT VERIFIED. Ask before spend, real customer
     data, a real mailbox, or sending data to an AI vendor.
 
 ## Per-item gate (before every commit)

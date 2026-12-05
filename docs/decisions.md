@@ -23,6 +23,18 @@ Open questions sit in the table at the end, with the milestone they block. Style
   MCP, LLM, secrets, docs, AWS cost, TypeScript) are linked into `~/.config/terr/skills` by `pnpm skills:sync`;
   `terr-*` skills stay repo-local. `pnpm check` validates skills against both loaders and checks doc links.
 
+## D5 — 2026-12-05 — Access model: roles + permission sets, sharing, field rules, record types; manual sharing in the MVP
+- Decision (Juan; design by Claude): Salesforce-style access model, described in `docs/security-model.md`.
+  One role per user (profile) + additive permission sets; object permissions `action × object × scope` with a new
+  `share` action; per-object sharing defaults (`private | team_read | tenant_read | tenant_read_write`); field rules
+  (`hidden | read | edit`, most permissive wins) on top of field sensitivity; record types (picklist subsets, required
+  fields, pipeline). **Manual sharing (record → user or team, read/edit, optional expiry) is part of the MVP**: data and
+  RLS in milestone B, share dialog in D. Not exposed over MCP or to Omy.
+- Post-MVP: automatic sharing rules (same `record_shares` table), multi-level role hierarchy, richer page layouts.
+- Consequences: rows enforced twice (command layer + RLS); fields enforced in the command layer and MCP filter only
+  (Postgres has no per-user column rules). RLS performance with shares is NOT VERIFIED: measure in B.
+- To check against the CRM domain spec (`HANDOVER.md` §6) when it arrives (open question 13).
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

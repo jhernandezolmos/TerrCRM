@@ -13,12 +13,14 @@ description: Add a Terr CRM SQL migration - new tenant table with composite keys
 - [ ] FKs to other tenant tables are composite `(tenant_id, x_id)`.
 - [ ] Common columns where relevant: `owner_id, team_id, custom jsonb, version, created_at/by, updated_at/by, deleted_at, external_id, source`.
 - [ ] `enable` + `force row level security`; policy `to terr_app using (tenant_id = app.tenant_id()) with check (...)`.
+- [ ] Shareable business object (has `owner_id`): read/update policies follow `docs/security-model.md` §4 (object
+      permission, scope, sharing default, `record_shares`), plus `record_type_id` if the object has record types.
 - [ ] `terr_system` access only through explicit policies (no BYPASSRLS).
 - [ ] Grants: least privilege. No `delete` grant unless a command needs hard delete (soft delete via `deleted_at`). Append-only tables: `select, insert`.
 - [ ] Metadata: if MCP-visible, add `object_definitions`/`field_definitions` rows with `sensitivity` and `ai_guidance`; restricted fields can never be `mcp_exposed` (check constraint).
 
 ## Test (blocking)
-- Extend `packages/db/test/rls.int.test.ts` (or add `*.int.test.ts`): no context → 0 rows; tenant isolation; cross-tenant insert rejected; forbidden operations denied. Always as `terr_app`, never as superuser.
+- Extend `packages/db/test/rls.int.test.ts` (or add `*.int.test.ts`): no context → 0 rows; tenant isolation; cross-tenant insert rejected; forbidden operations denied; for shareable objects the rows of the table in `docs/security-model.md` §5. Always as `terr_app`, never as superuser.
 - `rlsSelfCheck` must still pass (it covers every table with `tenant_id`).
 
 ## Run
