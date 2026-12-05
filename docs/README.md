@@ -1,0 +1,17 @@
+# Terr documentation
+
+| Document | What it is | Update when |
+|---|---|---|
+| [../AGENTS.md](../AGENTS.md) | Rules for coding agents (canonical) | a rule changes |
+| [development.md](development.md) | Set up, run, test, debug, workflow | tooling or commands change |
+| [architecture.md](architecture.md) | Components, data flow, security model | the design changes |
+| [decisions.md](decisions.md) | Decision log (D-numbered) + open J0 questions | a decision is made or a question answered |
+| [milestones.md](milestones.md) | Status of every milestone | an item or milestone finishes |
+| [milestones/](milestones/) | Acceptance notes per finished milestone ([template](milestones/_template.md)) | a milestone closes |
+| [skills.md](skills.md) | Agent skills catalogue, sharing with the Terr coding app | a skill is added or changed |
+| [spikes.md](spikes.md) | Measured spike results (A0) | a spike runs |
+| [cost-report.md](cost-report.md) | Monthly AWS cost (from A.5) | monthly |
+| [reference/](reference/) | Normative handover, prompt, reverse engineering, plan (external, read-only). AWS account/resource IDs are redacted to `<AWS_ACCOUNT_ID>`, `<DEFAULT_VPC_ID>`, `<SUBNET_ID_1C>`, `<GPU_INSTANCE_ID>`; real values only in `infra/cdk.context.json` (gitignored) | Juan sends a new version (redact again) |
+| [archive/](archive/) | Superseded first draft | never |
+
+Writing style: skill `project-docs` (absolute dates, facts vs NOT VERIFIED, docs in the same commit as code).

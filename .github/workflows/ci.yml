@@ -1,0 +1,40 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: RLS tests (real Postgres)
+        run: pnpm test:rls
+        env:
+          TERR_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+      - run: pnpm licence
+      - name: CDK synth (no AWS credentials, no deploy)
+        run: pnpm --filter @terr/infra synth -- --quiet -c terr:account=000000000000 -c terr:vpcId=vpc-00000000000000000 -c terr:subnetId=subnet-00000000000000000
+# Deploy workflow (OIDC, aws-actions/configure-aws-credentials@v6, protected `prod` environment,
+# SSM Run Command, smoke tests, rollback by digest) is added in milestone A.5 with Juan's go.

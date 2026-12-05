@@ -1,0 +1,43 @@
+# Decisions log
+
+Numbered entries (`D<n>`), newest last. A change of mind is a new entry that supersedes the old one.
+Open questions sit in the table at the end, with the milestone they block. Style: skill `project-docs`.
+
+## D1 — 2026-12-05 — Name: Terr (CRM) and Omy (agent)
+- Decision (Juan): the CRM is **Terr**, its agent runtime is **Omy**. Package scope `@terr/*`, env prefix `TERR_`,
+  DB roles `terr_owner / terr_app / terr_system`, GitHub repo `jhernandezolmos/TerrCRM`.
+- Note: Juan's coding app (`~/CodeApp`, repo `jhernandezolmos/Terr`) is also called Terr. See open question 15.
+
+## D2 — 2026-12-05 — Stack: Node/TypeScript
+- Decision (Claude, the default in PROMPT-aws; HANDOVER-aws §11): Node/TypeScript, TypeScript ~6.0, Fastify 5, zod 4,
+  Postgres 18 + pgvector, hand-reviewed SQL migrations, Vite + React, vitest. Rust stays the documented alternative
+  (skills `rust-*`, `rust-axum-sqlx`).
+- Consequence: confirm or switch before milestone A ends; the domain design and tests are identical either way.
+
+## D3 — 2026-12-05 — Hosting: AWS eu-central-1 on the current credits
+- Decision (Juan): AWS with the remaining credits. No AWS resource before milestone A.5 and Juan's explicit go.
+
+## D4 — 2026-12-05 — Agent harness: AGENTS.md + shared skills
+- Decision (Juan asked; Claude designed): `AGENTS.md` is the canonical rules file (`CLAUDE.md` imports it).
+  Skills live in `.claude/skills/` so Claude Code and the Terr coding app both read them. Portable skills (Rust, RLS,
+  MCP, LLM, secrets, docs, AWS cost, TypeScript) are linked into `~/.config/terr/skills` by `pnpm skills:sync`;
+  `terr-*` skills stay repo-local. `pnpm check` validates skills against both loaders and checks doc links.
+
+## Open questions (J0: Juan's actions, no code)
+| # | Question | Blocks | Answer |
+|---|---|---|---|
+| 1 | Host + GPU volume scenario: E3 / E4 / L1 / L2 / raise budget to ≈ $40 (HANDOVER-aws §9.2) | A.5 | |
+| 2 | Actual used space on the 130 GB GPU volume; snapshot it now? | A.5 | |
+| 3 | Budget re-scope: tags `project=crm`/`project=qwen`, scope `qwen-gross-guard`, new `terr-guard` alerts-only, rename `max-10-usd`; thresholds | A.5 | |
+| 4 | Does the GPU stop Lambda filter on `<GPU_INSTANCE_ID>` only? | A.5 | |
+| 5 | Bedrock verification support case opened? First model Nova Lite or Micro? | A0 (spike 3), E | |
+| 6 | Billing → Credits → *Applicable products* (Lightsail, Nova, Qwen3 32B); expiry of the 4 × $20 credits | A.5 | |
+| 7 | Mistral EU interim: yes/no, which Omy agents, who signs the DPA | E | |
+| 8 | Private Qwen batch worker (§6 items 2-5) | H | |
+| 9 | Domain / OAuth issuer: `crm.padel24seven.de` or a new domain | A.5 | |
+| 10 | Monthly token budget (suggested ≤ $3-5) and GPU-hour cap (≤ 2 h/day, ≤ 10 h/month) | E | |
+| 11 | Staging: second Compose project on the host, or none until MCP connector tests | A.5 | |
+| 12 | UI/draft language(s), team size, embedding model + dimension | B | |
+| 13 | **Provide the CRM domain spec `HANDOVER.md` (§6-§10) and `PROMPT.md`.** The `HANDOVER.md` in Downloads is the coding-app handover. | B | |
+| 14 | ~~GitHub repo~~ → `jhernandezolmos/TerrCRM` (D1), public | A | 2026-12-05 Juan: redact AWS account/resource IDs before pushing. Placeholders in git; real values only in `infra/cdk.context.json` (gitignored). |
+| 15 | Name clash with the coding app (also "Terr"): keep both, or rename one? | — | |

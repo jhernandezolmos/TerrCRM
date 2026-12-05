@@ -1,0 +1,39 @@
+---
+name: terr-add-command
+description: Add a Terr CRM command (read or write) through the one command layer - zod input, RBAC action, write policy, touched fields for proposals, optional MCP exposure, audit/outbox, tests. Use for any new CRM operation, REST endpoint or MCP tool.
+---
+# Add a command
+
+Everything (UI, REST, MCP, Omy) calls `executeCommand` from `@terr/core`. Never write SQL from a route or an agent.
+
+## 1. Define it
+```ts
+import { z } from "zod";
+import { defineCommand } from "@terr/core";
+
+export const updateDealStage = defineCommand({
+  name: "deal.update_stage",            // <object>.<verb>; becomes MCP tool deal_update_stage
+  objectType: "deal",
+  kind: "update",                        // read | create | update | overwrite | delete
+  rbacAction: "update",                  // checked against `deal:update:<scope>`
+  input: z.object({ stage: z.string().min(1) }),
+  defaultPolicy: "propose",              // "auto" for low-risk (notes, tasks); tenants may tighten
+  touchedFields: (input) => ["stage"],   // snapshotted for proposals -> conflict detection
+  mcp: { profile: "write-propose", releaseState: "beta", description: "Move a deal to another pipeline stage" },
+  async handler(ctx, input) { /* via the db port, inside withActor */ },
+});
+```
+- Omit `mcp` to keep it off MCP. `register` throws for delete/merge/send/export/approve/fetch/exec names or delete kind with `mcp`.
+- New tools start as `releaseState: "beta"`; promote to `ga` in a separate change.
+- `destructiveHint` comes from `kind`: use `overwrite` only for true overwrites.
+
+## 2. Register it
+Add it to the registry module of its domain package (milestone B creates `packages/domain`), so the API, MCP catalogue and Omy all see it.
+
+## 3. Tests (in the same change)
+- Unit: permission denied without the permission; `auto` executes + audits + emits; `propose` requires a one-line summary and stores the snapshot; invalid input is `validation_failed`.
+- MCP: appears only in the right profile, with the right annotations (`packages/mcp/test`).
+- If it touches SQL: an RLS integration test (`*.int.test.ts`).
+
+## 4. Docs
+Mention user-visible behaviour in `docs/milestones.md` notes; a new policy default or MCP exposure decision gets a `docs/decisions.md` entry.

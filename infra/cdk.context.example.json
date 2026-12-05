@@ -1,0 +1,6 @@
+{
+  "terr:account": "<AWS_ACCOUNT_ID>",
+  "terr:vpcId": "<DEFAULT_VPC_ID>",
+  "terr:subnetId": "<SUBNET_ID_1C>",
+  "terr:gpuInstanceId": "<GPU_INSTANCE_ID>"
+}

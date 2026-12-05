@@ -1,0 +1,11 @@
+# Automatic Let's Encrypt for TERR_DOMAIN (e.g. crm.padel24seven.de, decided in J0); `localhost` = internal CA.
+{$TERR_DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+	reverse_proxy api:3000
+}

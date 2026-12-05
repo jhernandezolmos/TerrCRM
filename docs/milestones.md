@@ -1,0 +1,16 @@
+# Milestones and status
+
+Order: J0 → A0 → A → A.5 → B → C → D → E (= MVP). Stop after each for Juan's review.
+
+| Milestone | Status | Notes |
+|---|---|---|
+| Skeleton / harness | ✅ 2026-12-05 | Workspace, packages, CI, Compose, CDK stubs. Unit tests green; RLS tests not yet run locally (Docker daemon was off). |
+| Agent + docs harness | ✅ 2026-12-05 | AGENTS.md, 18 skills (shared with the Terr coding app), docs index, dev guide, architecture, PR template, skills + docs-link checks in `pnpm check` (D4). |
+| J0 Juan's decisions | ⏳ open | See `docs/decisions.md`. |
+| A0 Spikes | ⬜ | Memory of the Compose bundle (arm64), OAuth/MCP spikes (matrix rows 1-6), Bedrock tests after verification. |
+| A Foundations (local) | 🟡 scaffolded | Done in skeleton: schema v0 + forced RLS + self-check, command layer, audit chain, webhook signing, Compose + Caddy. To do: auth, typed query layer (Drizzle), Postgres ports for audit/outbox/proposals, pg-boss queue, webhook delivery, backup + restore drill, multi-arch image build. |
+| A.5 AWS landing zone | ⬜ blocked on J0 + go | CDK stacks exist as synth-only stubs. |
+| B Core domain + API + CSV + customise | ⬜ | Needs the domain spec (decision 13). |
+| C Approvals + MCP + OAuth | ⬜ | Catalogue + rate limiter exist; transport, OAuth AS (oidc-provider), describe_schema to do. |
+| D Thin web UI | ⬜ | Vite + React shell only. |
+| E Omy + LLM routing | ⬜ | Provider, mock, budget guard, breaker, run state machine exist. |

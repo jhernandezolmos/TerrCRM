@@ -1,0 +1,67 @@
+import type { z } from "zod";
+import type { ActorContext, RbacAction } from "../context.js";
+
+/**
+ * The ONE command layer. UI, REST, MCP and Omy agents all go through registered commands.
+ * MCP tools and their annotations are GENERATED from this registry (HANDOVER-aws §15.5).
+ */
+export type CommandKind = "read" | "create" | "update" | "overwrite" | "delete";
+export type WritePolicy = "auto" | "propose";
+export type McpProfile = "read" | "write-propose" | "admin-propose";
+export type ReleaseState = "ga" | "beta";
+
+export interface McpExposure {
+  /** Lowest profile that may see the tool. */
+  profile: McpProfile;
+  releaseState: ReleaseState;
+  description: string;
+}
+
+export interface CommandContext {
+  actor: ActorContext;
+}
+
+export interface CommandDefinition<I extends z.ZodType = z.ZodType, O = unknown> {
+  name: string;
+  objectType: string;
+  kind: CommandKind;
+  rbacAction: RbacAction;
+  input: I;
+  /** Default policy; tenants may tighten it (e.g. "every MCP write needs approval"). */
+  defaultPolicy: WritePolicy;
+  /** Omit to keep the command off MCP entirely. */
+  mcp?: McpExposure;
+  /** For update-class commands: the fields this call touches (snapshotted for proposals). */
+  // Method syntax (bivariant) so typed commands fit in the untyped registry.
+  touchedFields?(input: z.infer<I>): string[];
+  handler(ctx: CommandContext, input: z.infer<I>): Promise<O>;
+}
+
+export function defineCommand<I extends z.ZodType, O>(def: CommandDefinition<I, O>): CommandDefinition<I, O> {
+  return def;
+}
+
+/** Commands that must never be exposed over MCP, whatever their definition says (HANDOVER-aws §15.3). */
+export const MCP_FORBIDDEN_KINDS: readonly CommandKind[] = ["delete"];
+export const MCP_FORBIDDEN_NAME_PATTERN = /(^|[._-])(delete|destroy|merge|send|export|approve|fetch_url|http|exec|code|read_file)($|[._-])/i;
+
+export class CommandRegistry {
+  readonly #commands = new Map<string, CommandDefinition>();
+
+  register(def: CommandDefinition): this {
+    if (this.#commands.has(def.name)) throw new Error(`duplicate command: ${def.name}`);
+    if (def.mcp && (MCP_FORBIDDEN_KINDS.includes(def.kind) || MCP_FORBIDDEN_NAME_PATTERN.test(def.name))) {
+      throw new Error(`command ${def.name} may not be exposed over MCP`);
+    }
+    this.#commands.set(def.name, def);
+    return this;
+  }
+
+  get(name: string): CommandDefinition | undefined {
+    return this.#commands.get(name);
+  }
+
+  list(): CommandDefinition[] {
+    return [...this.#commands.values()];
+  }
+}

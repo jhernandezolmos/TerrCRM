@@ -1,0 +1,4 @@
+# Local development overrides: publish Postgres on loopback only (for migrations and RLS tests).
+services:
+  postgres:
+    ports: ["127.0.0.1:5432:5432"]
