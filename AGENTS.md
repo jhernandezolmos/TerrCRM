@@ -28,7 +28,7 @@ Normative specs: `docs/reference/PROMPT-aws.md`, `docs/reference/HANDOVER-aws.md
    `summary`, one record each; approvers edit only proposed fields; changed values -> `conflict`.
 7. **MCP:** disabled per tenant by default; profiles `read` (default) / `write-propose`; no delete, merge, send,
    export, URL-fetch, code or file tools (enforced in `CommandRegistry.register`); `restricted` fields never exposed;
-   Pages (D6): draft tools only, never publish/share/delete/storage over MCP;
+   Pages (D6, D8): draft tools only, never publish/place/share/delete/storage over MCP or by Omy;
    annotations generated from the registry; token bucket 60/min burst 10 + 429 `Retry-After`.
 8. **Audit** is a hash chain; actor = user + client_id + agent_id + proposal_id. **Webhooks**: HMAC over `timestamp.body`.
 9. **LLMs:** only via `@terr/llm` `LlmProvider`. Mock (CI) + Ollama (dev) today. Bedrock after verification; Mistral EU

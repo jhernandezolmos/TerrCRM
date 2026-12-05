@@ -33,7 +33,7 @@ minus whatever their tool profile and field sensitivity remove.
 - Each user has **exactly one role per tenant** and **zero or more sets**. Effective rights = role ∪ sets.
 - **Additive only**: no "muting" sets that take rights away. Simpler to reason about and to test.
 - Default roles (seeded per tenant): `owner`, `admin`, `sales_manager`, `sales_rep`, `read_only`, and the agent
-  roles `agent_researcher`, `agent_drafter`. Tenants may add their own roles and sets.
+  roles `agent_researcher`, `agent_drafter`, `agent_page_builder` (D8). Tenants may add their own roles and sets.
 - A tenant always keeps at least one `owner`; the last owner cannot be demoted or removed.
 
 ### 2.2 Object permissions
@@ -105,9 +105,9 @@ A user shares one record with **another user or a team**, giving **read** or **e
   another pipeline, so it is `propose` by default for agents.
 - Page layouts per record type arrive with the UI (milestone D).
 
-### 2.6a Terr Pages (D6)
-Pages (`docs/pages.md`) are a shareable object (`page`): sharing default `private`, manual shares apply, `approve` =
-publish. Page code reads and writes only through the bridge, **as the viewer**, so every rule here applies to what a
+### 2.6a Terr Pages (D6, D8)
+Pages, widgets and actions (`docs/pages.md`) are a shareable object (`page`): sharing default `private`, manual shares
+apply, `approve` = publish and place. A placed widget shows only to people who can read both the record and the widget. Page code reads and writes only through the bridge, **as the viewer**, so every rule here applies to what a
 page shows; restricted fields are never returned to pages.
 
 ### 2.7 AI clients and agents

@@ -1,162 +1,233 @@
-# Terr Pages: AI-built HTML pages with live CRM data
+# Terr Pages: AI-built pages, widgets and actions with live CRM data
 
-Status: **design, decided in D6 (2026-12-05), part of the MVP** (milestone P, after E). Nothing is built yet.
+Status: **design, decided in D6 and D8 (2026-12-05), part of the MVP** (milestone P, after E). Nothing is built yet.
 Related: [security-model.md](security-model.md) (D5) for permissions and sharing, AGENTS.md rules 6-7.
 
 ## 1. What it is
 
-An AI client (Claude, Copilot) uses MCP to **draft an HTML page**: a dashboard, a tracker, a form, a pipeline review. A
-**human publishes it**. It then lives at a URL inside Terr (`https://<crm-domain>/p/<slug>`), works with **live CRM data**
-and its own **persistent storage**, and is visible to the people it was shared with.
+An AI (an MCP client such as Claude or Copilot, or Terr's own agent **Omy**) **drafts** a small piece of plain HTML:
+a full page, a widget inside a CRM screen, or a button that opens a small panel. A **human publishes it**. It then
+works with **live CRM data** and its own **persistent storage**, for the people it was shared with.
 
-Examples: "weekly pipeline review with deals by stage and next steps", "padel club renewal tracker with a checklist per
-account", "event sign-up board that creates tasks".
+It is deliberately **not** an app framework (no LWC, no React, no build step): one HTML file with inline script, styled
+with Terr's built-in CSS kit (§7.1) so it looks native.
+
+| Kind | Where it shows | Example | Size cap |
+|---|---|---|---|
+| `page` | Its own URL `https://<crm-domain>/p/<slug>` | Weekly pipeline review by stage; padel club renewal tracker | 512 KiB |
+| `widget` | A slot inside a CRM screen (§7.2) | "Days since last contact" badge + "Log call" button on an account | 64 KiB |
+| `action` | A button on a record or list; opens a small panel | "Create renewal deal": asks 2 fields, calls `deal.create` | 64 KiB |
+
+Size caps are initial defaults, tunable per tenant.
 
 ## 2. Principles (non-negotiable)
 
-1. **Humans publish.** MCP can create and update drafts; there is no publish, share or delete tool over MCP (same rule as
-   approvals). Publishing is a click in the web UI by someone with `page:approve`.
+1. **Humans publish.** MCP clients and Omy can create and update drafts; neither can publish, place, share or delete
+   (same rule as approvals). Publishing and placing are clicks in the web UI by someone with `page:approve`.
 2. **The page never touches the database.** It talks only to the `terr` bridge, which runs every call through the
-   command layer **as the person viewing the page**: RLS, sharing, field rules and write policies all apply.
-3. **The manifest is a contract.** Each version declares the commands it reads and writes and the storage it uses. The
-   bridge refuses anything not declared. Publishing approves the manifest as well as the HTML.
-4. **Sandboxed code, no way out.** Page code runs in a sandboxed iframe on a separate origin with a strict CSP: no
-   network, no external resources, no cookies of the CRM, no top-level navigation. The bridge is the only channel.
-5. **Everything is versioned and audited.** Drafts, publishes, rollbacks, disables and storage writes go through
-   commands, into the hash-chained audit log and the outbox.
+   command layer **as the person viewing it**: RLS, sharing, field rules and write policies all apply.
+3. **The manifest is a contract.** Each version declares its kind, the commands it reads and writes, the objects it
+   may be placed on, and the storage it uses. The bridge refuses anything not declared. Publishing approves all of it.
+4. **Sandboxed code, no way out.** Code runs in a sandboxed iframe on a separate origin with a strict CSP: no network,
+   no external resources, no CRM cookies, no top-level navigation. The bridge is the only channel.
+5. **Everything is versioned and audited.** Drafts, publishes, placements, rollbacks, disables and storage writes go
+   through commands, into the hash-chained audit log and the outbox.
 
 ## 3. Lifecycle
 
 ```
-MCP page_create_draft ──► draft v1 (owner only) ──► page_update_draft ──► draft v2 ...
+MCP page_create_draft / Omy omy-page-builder ──► draft v1 (owner only) ──► update ──► draft v2 ...
                                     │
-                    human in web UI: preview (sandbox, owner's data) → Publish (reviews HTML + manifest + audience)
+             human in web UI: preview (sandbox, owner's data; widgets shown on a sample record)
+                              → Publish (reviews HTML + manifest + audience)
+                              → Place (widgets/actions only: object + slot, §7.2)
                                     │
-                         published v2 at /p/<slug> ──► later drafts don't change it until published again
+               published v2 live ──► later drafts don't change it until published again
                                     │
-                         rollback to any earlier version · disable (kill switch) · delete (UI only)
+               rollback to any earlier version · disable (kill switch) · remove placement · delete (UI only)
 ```
-- Page owner = the user the AI acts for. Drafts are visible only to the owner (and admins).
-- Updating a published page creates a new draft version; the published version stays live until a human publishes again.
-- If a new version's manifest asks for **more** than the published one (new commands, new storage scope), the publish
+- Owner = the user the AI acts for (for Omy, the user who asked). Drafts are visible only to the owner (and admins).
+- Updating a published item creates a new draft; the published version stays live until a human publishes again.
+- If a new version's manifest asks for **more** than the published one (new commands, objects, storage), the publish
   screen highlights the difference.
 
 ## 4. Data model (all tenant tables with forced RLS)
 
 | Table | Columns (main) | Notes |
 |---|---|---|
-| `pages` | `tenant_id, id, slug, title, description, owner_id, team_id, status (draft \| published \| disabled), published_version_id, created_at/by, updated_at/by, deleted_at` | A shareable object (D5): sharing default `private`, `record_shares` apply |
-| `page_versions` | `tenant_id, id, page_id, version, html text, manifest jsonb, sha256, size_bytes, summary, created_by_principal, client_id, agent_id, created_at` | Immutable. Keep the last 50 per page (initial default) |
-| `page_data` | `tenant_id, page_id, scope ('page' \| 'user'), user_id (null for page scope), key, value jsonb, version, updated_at, updated_by` | Unique `(tenant_id, page_id, scope, user_id, key)`; optimistic concurrency via `version` |
+| `pages` | `tenant_id, id, kind ('page' \| 'widget' \| 'action'), slug, title, description, owner_id, team_id, status (draft \| published \| disabled), published_version_id, created_at/by, updated_at/by, deleted_at` | A shareable object (D5): sharing default `private`, `record_shares` apply |
+| `page_versions` | `tenant_id, id, page_id, version, html text, manifest jsonb, sha256, size_bytes, summary, created_by_principal, client_id, agent_id, created_at` | Immutable. Keep the last 50 per item (initial default) |
+| `page_placements` | `tenant_id, id, page_id, object_type, slot, record_type_id (nullable), position, active, placed_by, placed_at` | Widgets and actions only. One item may be placed in several slots |
+| `page_data` | `tenant_id, page_id, scope ('page' \| 'user' \| 'record'), user_id, record_id, key, value jsonb, version, updated_at, updated_by` | Unique per `(tenant_id, page_id, scope, user_id, record_id, key)`; optimistic concurrency via `version` |
 
-Permissions (D5 actions on object `page`): `read` (open published pages shared with you), `create`/`update` (drafts),
-`approve` (publish, rollback, disable), `share`, `delete`, `admin`. Default: `owner`/`admin` can approve;
-`sales_manager` and `sales_rep` can create drafts and view; `read_only` can view.
+- `scope = 'record'` (D8): data a widget keeps **per CRM record** (e.g. a checklist on each account). Reading or
+  writing it also needs read/edit access to that record, checked by the bridge command and by RLS.
+- Who sees a placed widget: people who can read the record **and** can read the widget (shared with them).
+
+Permissions (D5 actions on object `page`): `read` (use published items shared with you), `create`/`update` (drafts),
+`approve` (publish, place, rollback, disable), `share`, `delete`, `admin`. Default: `owner`/`admin` can approve;
+`sales_manager` and `sales_rep` can create drafts and use; `read_only` can use.
 
 ## 5. Manifest
 
 Stored per version, validated on save:
 ```json
 {
-  "description": "Weekly pipeline review by stage with next steps",
-  "reads": ["deal.list", "deal.get", "account.get", "pipeline.get"],
-  "writes": ["task.create"],
-  "storage": { "page": true, "user": true }
+  "kind": "widget",
+  "description": "Days since last contact, with a Log call button",
+  "objects": ["account"],
+  "slots": ["record.sidebar"],
+  "reads": ["account.get", "activity.list"],
+  "writes": ["activity.create"],
+  "storage": { "page": false, "user": false, "record": true }
 }
 ```
+- `objects` / `slots`: where a widget or action may be placed (empty for `page`). The placement screen offers only these.
 - `reads`: registered `read` commands. `writes`: registered create/update commands. Never delete, share, approve,
   export, send, merge or anything not allowed over MCP (same deny-list as `CommandRegistry`).
-- `storage.page`: shared key-value store for the page (e.g. settings, a shared checklist). `storage.user`: per-viewer
-  store (e.g. "my filters"). Both off unless declared.
+- `storage.page`: shared key-value store for the item. `storage.user`: per viewer. `storage.record`: per CRM record
+  (widgets/actions). All off unless declared.
 
-## 6. The `terr` bridge (inside the page)
+## 6. The `terr` bridge (inside the frame)
 
 A small script Terr injects at render time. All calls are `postMessage` RPC to the parent CRM window, which checks them
 and forwards them to the API with the viewer's session.
 ```js
-const me = await terr.viewer();                       // { displayName, locale, timezone } (no email, no ids)
-const deals = await terr.query("deal.list", { stage: "proposal", limit: 50 });
-const r = await terr.run("task.create", { title: "Call back", dealId }, { summary: "Follow-up task from pipeline page" });
+const ctx = await terr.context();   // { kind, object: "account", recordId, slot } ; for pages: { kind: "page" }
+const me = await terr.viewer();     // { displayName, locale, timezone } (no email, no ids)
+const acc = await terr.query("account.get", { id: ctx.recordId });
+const r = await terr.run("activity.create", { type: "call", accountId: ctx.recordId }, { summary: "Logged call from widget" });
 // r = { status: "executed", result } or { status: "pending_approval", proposalId }
-await terr.storage.page.set("checklist", { done: ["acme"] });
+await terr.storage.record.set("checklist", { done: ["contract"] });
 const prefs = await terr.storage.user.get("filters");
-terr.open({ object: "deal", id: dealId });            // asks the CRM to open the record (parent validates)
+terr.resize();                      // widget: report content height; the slot grows to fit (also automatic on load)
+terr.toast("Call logged");          // short CRM notification, plain text only
+terr.close({ refresh: true });      // action panel: close and refresh the record view
+terr.open({ object: "deal", id });  // ask the CRM to open a record (parent validates)
 ```
-Parent-side checks on every message: `event.source` is this page's iframe, the command is in the published manifest,
-input passes the command's zod schema, size ≤ limits, per-page rate limit (default 60 calls/min, burst 10, like MCP).
-Field rules apply; **restricted fields are never returned to pages** in the MVP.
+Parent-side checks on every message: `event.source` is this item's iframe, the command is in the published manifest,
+`recordId` in a call matches the placement context where the manifest requires it, input passes the command's zod
+schema, size ≤ limits, rate limit (default 60 calls/min, burst 10, per viewer per item, like MCP).
+Field rules apply; **restricted fields are never returned** in the MVP. `toast` text is length-limited and rendered as
+text, never HTML.
 
 ## 7. Rendering and isolation
 
-- The CRM shows `/p/<slug>` in its own shell (navigation, page title, "shared with", version, report button).
-- The shell asks the API for a **render token**: single use, valid 60 s, bound to viewer + page + version.
+- The CRM shell asks the API for a **render token**: single use, valid 60 s, bound to viewer + item + version (+ record
+  for widgets/actions).
 - The iframe loads `https://pages.<crm-domain>/r/<token>` (a **separate origin**, also served by Caddy) with
   `sandbox="allow-scripts allow-forms"` (no `allow-same-origin`, no `allow-top-navigation`, no `allow-popups`).
-- Response headers for page HTML:
+- Response headers:
   `Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:;
   font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors https://<crm-domain>`,
   plus `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`.
 - Considered and rejected: `srcdoc` iframes on the CRM origin (they inherit the CRM's CSP and origin policies, which
   makes a strict separate policy harder to get right).
-- Record contents reach pages only as JSON through the bridge; the page decides how to render them. Terr's own shell
-  never inserts page or record content as HTML.
-- **NOT VERIFIED (spike in milestone P):** that this sandbox + CSP blocks every exfiltration path in current Chrome,
+- Record contents reach the frame only as JSON through the bridge. Terr's own shell never inserts item or record
+  content as HTML.
+- **NOT VERIFIED (spike 6, milestone P):** that this sandbox + CSP blocks every exfiltration path in current Chrome,
   Safari and Firefox (fetch/XHR/WebSocket, images, CSS `url()`, form posts, navigation, `window.open`, DNS prefetch).
   Each path gets an automated browser test.
+- **NOT VERIFIED:** the cost of many iframes on one record screen. Widgets load lazily (when scrolled into view); the
+  number per screen is capped (§10). Measure in milestone P.
 
-## 8. MCP tools (profile `write-propose`, generated from the command registry)
+### 7.1 Built-in CSS kit (`terr.css`)
+Injected inline before the item's own HTML, built from the web app's design tokens (colours, spacing, type, light and
+dark). Plain class names, no JavaScript, no framework:
+`t-btn` (`t-btn--primary`, `--danger`, `--small`), `t-badge`, `t-input`, `t-select`, `t-field` (label + input),
+`t-table`, `t-card`, `t-stack`, `t-row`, `t-muted`, `t-stat` (number + label), `t-empty`.
+A widget can be a few lines:
+```html
+<div class="t-stat"><span id="days">–</span><small>days since last contact</small></div>
+<button class="t-btn t-btn--small" id="log">Log call</button>
+```
+Items may add their own inline CSS; the kit is a default, not a rule. The kit is versioned with the app; a breaking
+change gets a new class prefix so published items don't break.
 
+### 7.2 Slots (MVP)
+| Slot | Kind | Notes |
+|---|---|---|
+| `record.sidebar` | widget | Right column of a record page; width ~320 px, height grows to content (max 600 px) |
+| `record.header` | action | Button in the record header; opens a side panel (max 480 px wide) |
+| `list.toolbar` | action | Button above a list; context = object + selected record ids (max 50) |
+| `home` | widget | Tile on the home screen; no record context |
+
+More slots (record tabs, related lists, deal board cards) are post-MVP.
+
+## 8. Who can draft
+
+### 8.1 MCP tools (profile `write-propose`, generated from the command registry)
 | Tool | Command | Notes |
 |---|---|---|
-| `page_create_draft` | `page.create_draft` | title, slug suggestion, html, manifest, one-line summary |
+| `page_create_draft` | `page.create_draft` | kind, title, slug suggestion, html, manifest, one-line summary |
 | `page_update_draft` | `page.update_draft` | new version from html and/or manifest |
-| `page_list` | `page.list` | pages the user can see, with status |
+| `page_list` | `page.list` | items the user can see, with kind and status |
 | `page_get` | `page.get` | html + manifest of a version the user can see |
 | `page_validate` | `page.validate` | runs the save-time checks without saving, so the AI can fix errors first |
+| `page_describe_kit` | `page.describe_kit` | the CSS kit classes, slots and bridge API, so the AI writes native-looking items |
 
-Not exposed: publish, rollback, disable, share, delete, and page storage (storage belongs to viewers at runtime).
+Not exposed: publish, place, rollback, disable, share, delete, and storage (storage belongs to viewers at runtime).
 These tools carry `release_state: beta` until milestone P is accepted.
+
+### 8.2 Omy agent `omy-page-builder` (D8)
+- Triggered by a user in the web UI ("make a button on accounts that logs a call"); runs as its own principal with
+  role `agent_page_builder`, on behalf of that user (D5 §2.7: never more than the user).
+- Tools: `page.describe_kit`, `page.create_draft`, `page.update_draft`, `page.validate`, `page.get`, and
+  `describe_schema` (objects, fields, commands the user may use). No publish, place, share, delete, storage, and no
+  record reads: it builds the item from the schema, not from data.
+- Loop: draft → validate → fix (max 3 rounds, initial default) → hand the draft to the user for preview. Run states as
+  any Omy run (`waiting_for_budget`, `failed`, …); `BudgetGuard` before every paid call.
+- What reaches the model: the user's request, the schema (fields marked `restricted` left out), the kit description,
+  and validation errors. **No record data.** Backends follow the Omy routing policy (Ollama in dev; Bedrock after
+  verification; Mistral EU only with Juan's OK + DPA).
 
 ## 9. Save-time checks (`page.validate`)
 
-- HTML ≤ 512 KiB, parses, and contains no `<base>`, no `<iframe>`/`<object>`/`<embed>`, no `http(s)://` URLs in `src`,
-  `href`, `action` or CSS `url()` (everything must be inline or `data:`).
-- Manifest matches the schema; every command exists and is allowed for pages (§5).
-- Warning (not an error) when the HTML seems to contain CRM record data pasted in statically. Pages should load data
+- Size within the kind's cap (§1); HTML parses; no `<base>`, no `<iframe>`/`<object>`/`<embed>`, no `http(s)://`
+  URLs in `src`, `href`, `action` or CSS `url()` (everything inline or `data:`).
+- Manifest matches the schema; `kind` matches; every command exists and is allowed for items (§5); `objects` exist;
+  `slots` exist and fit the kind (§7.2).
+- Warning (not an error) when the HTML seems to contain CRM record data pasted in statically. Items should load data
   through the bridge so viewers only see what they are allowed to. The publish screen shows the warning.
 
 ## 10. Limits (initial defaults, tunable per tenant)
 
-200 pages per tenant · 50 versions kept per page · `page_data` value ≤ 64 KiB, ≤ 5 MiB per page · bridge 60 calls/min
-(burst 10) per viewer per page · render tokens 60 s.
+200 items per tenant · 50 versions kept per item · 8 widgets per record screen · `page_data` value ≤ 64 KiB,
+≤ 5 MiB per item · bridge 60 calls/min (burst 10) per viewer per item · render tokens 60 s.
 
 ## 11. GDPR and privacy
 
 - `page_data` with `scope = 'user'` belongs to that user: included in `dsr export`, deleted by `dsr erase`.
+- `scope = 'record'` data follows its record: included when the record is exported, deleted when the record is erased.
 - Page-scope data is free-form and can contain personal data typed by users: included in tenant export; the admin can
-  inspect and clear it per page. Documented as a residual risk.
-- No page content or storage values in logs (ids and sizes only).
+  inspect and clear it per item. Documented as a residual risk.
+- No item content or storage values in logs (ids and sizes only). Omy prompts are not logged (AGENTS.md rule 10).
 
 ## 12. Tests (blocking)
 
 | Area | Test |
 |---|---|
-| Publish is human-only | no publish/rollback/share/delete tool in any MCP profile; Omy has none either |
+| Publish is human-only | no publish/place/rollback/share/delete tool in any MCP profile or in `omy-page-builder` |
 | Manifest enforced | a call to an undeclared command is refused by the bridge and by the API |
-| Viewer's rights | two viewers of the same page see different rows per D5; hidden fields absent; restricted never returned |
+| Placement | a widget can be placed only on its declared objects and slots; a viewer who cannot read the record sees no widget |
+| Record context | a widget cannot read or write another record than its placement context, including via `storage.record` |
+| Viewer's rights | two viewers of the same item see different rows per D5; hidden fields absent; restricted never returned |
 | Writes | declared write with `propose` policy returns `pending_approval`; undeclared write refused |
-| Storage | page vs user scope isolation; size limits; concurrent update with a stale `version` gets `conflict` |
-| Isolation | browser tests per exfiltration path (§7) in Chrome, Safari, Firefox; page cannot read CRM cookies or DOM |
-| Render tokens | single use, expiry, bound to viewer/page/version |
-| Validation | each §9 rule with a failing fixture |
-| Versions | draft does not change the published page; rollback restores exact sha256 |
-| Audit | every draft, publish, rollback, disable and storage write is in the audit chain |
+| Storage | page / user / record scope isolation; size limits; stale `version` gets `conflict` |
+| Isolation | browser tests per exfiltration path (§7) in Chrome, Safari, Firefox; frame cannot read CRM cookies or DOM |
+| Render tokens | single use, expiry, bound to viewer/item/version/record |
+| Validation | each §9 rule with a failing fixture, per kind |
+| Omy | no record data in the prompt (mock provider asserts); restricted fields absent from the schema it gets; stops after 3 rounds |
+| Versions | draft does not change the published item; rollback restores exact sha256 |
+| Audit | every draft, publish, placement, rollback, disable and storage write is in the audit chain |
 
 ## 13. Build plan
 
 | Piece | Milestone |
 |---|---|
 | Tables, commands, validation, MCP tools (beta) | P (after E), using B (sharing) and C (MCP, approvals) |
-| Render tokens, `pages.` origin in Caddy, bridge, sandbox + CSP browser tests | P |
-| Page list, preview, publish screen with manifest diff, version history, storage admin | P (web UI) |
-| Omy agents drafting pages, public (internet) pages, external libraries from an allow-listed CDN | post-MVP, each needs a decision |
+| Render tokens, `pages.` origin in Caddy, bridge, CSS kit, sandbox + CSP browser tests | P |
+| Slots in record, list and home screens; placement screen | P (web UI) |
+| Item list, preview, publish screen with manifest diff, version history, storage admin | P (web UI) |
+| `omy-page-builder` agent | P, using E (Omy runtime, LLM routing) |
+| More slots, public (internet) pages, external libraries from an allow-listed CDN | post-MVP, each needs a decision |

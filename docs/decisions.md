@@ -43,7 +43,7 @@ Open questions sit in the table at the end, with the milestone they block. Style
   `docs/pages.md`. **Part of the MVP** as milestone **P**, after E.
 - MCP gets draft tools only (`page_create_draft`, `page_update_draft`, `page_list`, `page_get`, `page_validate`); no
   publish, rollback, share, delete or storage tools (AGENTS.md rule 7).
-- Post-MVP: Omy drafting pages, public (internet) pages, external libraries from an allow-listed CDN.
+- Post-MVP: Omy drafting pages (moved into the MVP by D8), public (internet) pages, external libraries from an allow-listed CDN.
 - Consequences: a second origin in Caddy and DNS; the sandbox + CSP isolation is NOT VERIFIED until the browser tests in
   milestone P pass (spike 6 in `docs/spikes.md`).
 
@@ -55,6 +55,18 @@ Open questions sit in the table at the end, with the milestone they block. Style
 - Trigger to migrate: the MCP overhead spike (spike 5) or production metrics show the Node MCP layer, not Postgres or
   the model, is the bottleneck. Numbers are NOT VERIFIED today.
 - Rejected: a Rust MCP server with its own database access (a second command layer would break AGENTS.md rule 3).
+
+## D8 — 2026-12-05 — Pages gain widgets and actions with a CSS kit; Omy can draft them (in the MVP)
+- Decision (Juan: small UI buttons, "not like LWC or React apps", and Omy can create them): extends D6. Besides full
+  pages, an item can be a **widget** (a slot inside a CRM screen: record sidebar, home) or an **action** (a button in a
+  record header or list toolbar that opens a small panel). Still one plain HTML file, no framework or build step,
+  styled with Terr's built-in CSS kit (`terr.css`). Bridge adds `context`, `resize`, `toast`, `close`; storage adds a
+  per-record scope. Placing a widget/action in a slot is a human step, like publishing. Design: `docs/pages.md`.
+- **Omy agent `omy-page-builder` is in the MVP** (supersedes D6's "Omy drafting is post-MVP"): drafts and validates
+  items from the schema and the user's request, never from record data; cannot publish, place, share or delete.
+- Consequences: new table `page_placements`, new agent role `agent_page_builder`, MCP tool `page_describe_kit`. The cost
+  of several sandboxed iframes on one record screen is NOT VERIFIED: measure in milestone P (widgets load lazily,
+  max 8 per screen as an initial default).
 
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |

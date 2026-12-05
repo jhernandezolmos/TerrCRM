@@ -14,4 +14,4 @@ Order: J0 → A0 → A → A.5 → B → C → D → E → P (= MVP). Stop after
 | C Approvals + MCP + OAuth | ⬜ | Catalogue + rate limiter exist; transport, OAuth AS (oidc-provider), describe_schema to do. |
 | D Thin web UI | 🟡 design prototype 2026-12-05 | Local contacts/companies and human proposal review demo; [design folder](../design/terr-app/README.md). Live command integration, auth and persistence remain pending; milestone not complete. |
 | E Omy + LLM routing | ⬜ | Provider, mock, budget guard, breaker, run state machine exist. |
-| P Terr Pages (D6) | ⬜ | AI-drafted HTML pages with live data, human publish; design in [pages.md](pages.md). Sandbox isolation browser tests (spike 6) block acceptance. |
+| P Terr Pages (D6, D8) | ⬜ | AI-drafted pages, widgets and actions with live data (D6, D8), human publish and placement; `omy-page-builder` agent; design in [pages.md](pages.md). Sandbox isolation browser tests (spike 6) block acceptance. |
