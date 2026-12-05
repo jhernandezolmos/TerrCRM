@@ -28,6 +28,7 @@ Normative specs: `docs/reference/PROMPT-aws.md`, `docs/reference/HANDOVER-aws.md
    `summary`, one record each; approvers edit only proposed fields; changed values -> `conflict`.
 7. **MCP:** disabled per tenant by default; profiles `read` (default) / `write-propose`; no delete, merge, send,
    export, URL-fetch, code or file tools (enforced in `CommandRegistry.register`); `restricted` fields never exposed;
+   Pages (D6): draft tools only, never publish/share/delete/storage over MCP;
    annotations generated from the registry; token bucket 60/min burst 10 + 429 `Retry-After`.
 8. **Audit** is a hash chain; actor = user + client_id + agent_id + proposal_id. **Webhooks**: HMAC over `timestamp.body`.
 9. **LLMs:** only via `@terr/llm` `LlmProvider`. Mock (CI) + Ollama (dev) today. Bedrock after verification; Mistral EU
@@ -51,7 +52,8 @@ Details: skill `terr-gate`.
 
 ## Milestones
 J0 (Juan's decisions, `docs/decisions.md`) -> A0 spikes (`docs/spikes.md`) -> A foundations (local) ->
-A.5 AWS landing zone (needs go) -> B core domain -> C approvals + MCP + OAuth -> D thin UI -> E Omy + LLM routing = MVP.
+A.5 AWS landing zone (needs go) -> B core domain -> C approvals + MCP + OAuth -> D thin UI -> E Omy + LLM routing -> P Pages (D6) = MVP.
+MCP stays in Node for the MVP; a Rust gateway is a later, measured migration (D7).
 Status lives in `docs/milestones.md`; decisions in `docs/decisions.md` (D-numbered); keep both current.
 
 ## Layout

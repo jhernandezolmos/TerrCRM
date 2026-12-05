@@ -105,6 +105,11 @@ A user shares one record with **another user or a team**, giving **read** or **e
   another pipeline, so it is `propose` by default for agents.
 - Page layouts per record type arrive with the UI (milestone D).
 
+### 2.6a Terr Pages (D6)
+Pages (`docs/pages.md`) are a shareable object (`page`): sharing default `private`, manual shares apply, `approve` =
+publish. Page code reads and writes only through the bridge, **as the viewer**, so every rule here applies to what a
+page shows; restricted fields are never returned to pages.
+
 ### 2.7 AI clients and agents
 Effective rights of an MCP call or Omy step:
 **(user's role ∪ sets) ∩ OAuth client scope / agent role ∩ MCP tool profile ∩ field sensitivity**.

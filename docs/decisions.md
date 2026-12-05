@@ -35,6 +35,27 @@ Open questions sit in the table at the end, with the milestone they block. Style
   (Postgres has no per-user column rules). RLS performance with shares is NOT VERIFIED: measure in B.
 - To check against the CRM domain spec (`HANDOVER.md` §6) when it arrives (open question 13).
 
+## D6 — 2026-12-05 — Terr Pages: AI-drafted HTML pages with live CRM data, in the MVP
+- Decision (Juan asked; design by Claude): AI clients draft HTML pages over MCP; a **human publishes** them in the web
+  UI. Pages run in a sandboxed iframe on a separate origin (`pages.<crm-domain>`, strict CSP, no network) and reach
+  data only through the `terr` bridge, which runs declared commands **as the viewer** (D5 applies in full). Each version
+  carries a manifest (reads, writes, storage); persistent storage is `page_data` (page and per-user scope). Design:
+  `docs/pages.md`. **Part of the MVP** as milestone **P**, after E.
+- MCP gets draft tools only (`page_create_draft`, `page_update_draft`, `page_list`, `page_get`, `page_validate`); no
+  publish, rollback, share, delete or storage tools (AGENTS.md rule 7).
+- Post-MVP: Omy drafting pages, public (internet) pages, external libraries from an allow-listed CDN.
+- Consequences: a second origin in Caddy and DNS; the sandbox + CSP isolation is NOT VERIFIED until the browser tests in
+  milestone P pass (spike 6 in `docs/spikes.md`).
+
+## D7 — 2026-12-05 — MCP stays in Node for the MVP; Rust gateway is a later, measured migration
+- Decision (Juan: "for the rust part maybe we can migrate later"): the MCP server ships in Node inside `apps/api` with
+  the rest of the stack (D2). `@terr/mcp` stays transport-agnostic (catalogue, profiles, rate limits, filtering are pure
+  functions over the command registry), so a **Rust MCP gateway** (rmcp + axum, skill `rust-axum-sqlx`) can later take
+  over the transport and call the same command API.
+- Trigger to migrate: the MCP overhead spike (spike 5) or production metrics show the Node MCP layer, not Postgres or
+  the model, is the bottleneck. Numbers are NOT VERIFIED today.
+- Rejected: a Rust MCP server with its own database access (a second command layer would break AGENTS.md rule 3).
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|
@@ -42,7 +63,7 @@ Open questions sit in the table at the end, with the milestone they block. Style
 | 2 | Actual used space on the 130 GB GPU volume; snapshot it now? | A.5 | |
 | 3 | Budget re-scope: tags `project=crm`/`project=qwen`, scope `qwen-gross-guard`, new `terr-guard` alerts-only, rename `max-10-usd`; thresholds | A.5 | |
 | 4 | Does the GPU stop Lambda filter on `<GPU_INSTANCE_ID>` only? | A.5 | |
-| 5 | Bedrock verification support case opened? First model Nova Lite or Micro? | A0 (spike 3), E | |
+| 5 | Bedrock verification support case opened? First model Nova Lite or Micro? | A0 (spike 4), E | |
 | 6 | Billing → Credits → *Applicable products* (Lightsail, Nova, Qwen3 32B); expiry of the 4 × $20 credits | A.5 | |
 | 7 | Mistral EU interim: yes/no, which Omy agents, who signs the DPA | E | |
 | 8 | Private Qwen batch worker (§6 items 2-5) | H | |
