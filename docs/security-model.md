@@ -1,7 +1,7 @@
 # Security model: who can see and change what
 
 Status: **design, decided in D5 (2026-12-05)**. Little of this is built yet (see "Build plan" at the end).
-Scope: access inside one tenant. Isolation *between* tenants is forced RLS on `tenant_id` (see
+Scope: access inside one tenant (the platform operator and sandboxes: [tenancy-and-sandboxes.md](tenancy-and-sandboxes.md), D11). Isolation *between* tenants is forced RLS on `tenant_id` (see
 [architecture.md](architecture.md) and skill `postgres-rls`) and is not repeated here.
 The objects it applies to are specified in [domain-model.md](domain-model.md) (D10).
 

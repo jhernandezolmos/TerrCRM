@@ -14,8 +14,9 @@ Related: [security-model.md](security-model.md) (who sees what), [pages.md](page
 - **Languages:** English, Spanish and German, for the UI **and** for Omy's drafts. Labels are translatable; each user
   and each contact has a language.
 - **Embeddings:** an open multilingual model run locally via Ollama (§9). No vendor, so no DPA question.
-- **Not decided here** (needs Juan, §13): the business specifics (what is sold, which pipelines and stages, which
-  account fields matter). The model below is the general B2B CRM shape the plan describes, with custom fields for the rest.
+- **Each company configures its own CRM** (D11, [tenancy-and-sandboxes.md](tenancy-and-sandboxes.md)): the objects
+  below are a neutral base that every tenant can rename, extend or hide; business specifics (what is sold, pipelines,
+  stages, extra fields, B2B or B2C) are per-tenant configuration and starter templates, not product decisions.
 
 ## 2. MVP scope [plan]
 
@@ -215,10 +216,9 @@ write needs approval".
 
 ## 13. Open points for Juan
 
-1. **What does the company sell, and to whom?** Decides the default pipelines, stages, account fields and record
-   types we seed (custom fields cover the rest).
-2. **Expected volumes** (accounts, contacts, deals per year) and how many of the 20+ users work at the same time.
-3. Is a contact always a business contact (B2B), or are there consumers too (B2C, e.g. padel players)? B2C changes
-   GDPR defaults and duplicate rules.
-4. Currencies: EUR only, or several?
-5. Review every **[new]** item above; anything rejected becomes a change in this doc and a decision entry.
+Business specifics (what is sold, pipelines, B2B or B2C, currencies) are per-tenant configuration since D11; the
+starter templates (`blank`, `b2b-sales`, `clubs-memberships`) are drafted in B for review. Still open:
+1. **Expected volumes** per tenant (accounts, contacts, deals per year) and how many of the 20+ users work at the same
+   time; needed for the §11 targets and spike 1.
+2. Juan's own company (tenant one): which starter template fits it best.
+3. Review every **[new]** item above; anything rejected becomes a change in this doc and a decision entry.

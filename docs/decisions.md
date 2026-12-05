@@ -86,6 +86,19 @@ Open questions sit in the table at the end, with the milestone they block. Style
   spike 1 adds a 20+ concurrent-user load test. Whether an embedding model fits the 2 GiB host is NOT VERIFIED and may
   become a cost decision before A.5.
 
+## D11 — 2026-12-05 — Terr is a platform: per-company configuration, starter templates, sandboxes in the MVP
+- Decision (Juan: "a CRM that each company decides, like Salesforce, different sandboxes"): each company is a tenant
+  that configures its own CRM (objects, fields, record types, pipelines, roles, sharing, Pages, policies) as data.
+  New tenants start from versioned **starter templates**. **Configuration-only sandboxes** (separate tenants linked to
+  production) and **change sets** (three-way diff, conflicts, dependency checks, risky items confirmed, human-approved,
+  audited, reversible) are **in the MVP** as milestone **S** after P. Design: `docs/tenancy-and-sandboxes.md`.
+- A `platform_admin` principal manages tenants and limits and cannot read tenant records. Juan's company is tenant one.
+- Post-MVP: sample-data and full-copy sandboxes, self-service sign-up, billing, support access.
+- Consequences: business questions in `docs/domain-model.md` become per-tenant setup; every configuration item gets a
+  stable `api_name`; no sandbox, change-set or config tool over MCP or for Omy. Before a second company's data arrives
+  Juan needs a DPA per customer and a sub-processor list (he becomes a GDPR processor). Hosting cost per extra tenant
+  and sandbox is NOT VERIFIED.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

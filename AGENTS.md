@@ -58,7 +58,8 @@ Older standalone HTML studies are visual references, not production components o
 
 ## Milestones
 J0 (Juan's decisions, `docs/decisions.md`) -> A0 spikes (`docs/spikes.md`) -> A foundations (local) ->
-A.5 AWS landing zone (needs go) -> B core domain -> C approvals + MCP + OAuth -> D thin UI -> E Omy + LLM routing -> P Pages (D6) = MVP.
+A.5 AWS landing zone (needs go) -> B core domain -> C approvals + MCP + OAuth -> D thin UI -> E Omy + LLM routing -> P Pages (D6) -> S sandboxes (D11) = MVP.
+Each company configures its own CRM as data (D11): never hard-code a tenant's business setup.
 MCP stays in Node for the MVP; a Rust gateway is a later, measured migration (D7).
 Status lives in `docs/milestones.md`; decisions in `docs/decisions.md` (D-numbered); keep both current.
 
