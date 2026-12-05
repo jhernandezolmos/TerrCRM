@@ -1,0 +1,63 @@
+{
+  "version": "1.0.0",
+  "source": "Original vector reconstruction of approved-logo.png; no font files embedded",
+  "assets": [
+    {
+      "file": "terr-logo-light.svg",
+      "background": "light",
+      "viewBox": "0 0 272 66"
+    },
+    {
+      "file": "terr-logo-dark.svg",
+      "background": "midnight",
+      "viewBox": "0 0 272 66"
+    },
+    {
+      "file": "terr-logo-mono.svg",
+      "background": "light",
+      "viewBox": "0 0 272 66"
+    },
+    {
+      "file": "terr-mark.svg",
+      "background": "transparent",
+      "viewBox": "0 0 64 64"
+    },
+    {
+      "file": "terr-favicon.svg",
+      "background": "transparent",
+      "viewBox": "-4 -4 72 72"
+    },
+    {
+      "file": "terr-logo-light.png",
+      "background": "transparent, for light surface",
+      "width": 1088,
+      "height": 264
+    },
+    {
+      "file": "terr-logo-dark.png",
+      "background": "transparent, for midnight surface",
+      "width": 1088,
+      "height": 264
+    },
+    {
+      "file": "terr-app-icon-192.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "terr-app-icon-512.png",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "file": "terr-apple-touch-icon.png",
+      "width": 180,
+      "height": 180
+    },
+    {
+      "file": "terr-favicon-32.png",
+      "width": 32,
+      "height": 32
+    }
+  ]
+}

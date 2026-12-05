@@ -3,6 +3,7 @@
 | Document | What it is | Update when |
 |---|---|---|
 | [../AGENTS.md](../AGENTS.md) | Rules for coding agents (canonical) | a rule changes |
+| [../design/terr-app/system/README.md](../design/terr-app/system/README.md) | Coding-agent design kit: selected logo, tokens, components, page patterns and assets | Reusable visual rules change |
 | [../design/terr-app/README.md](../design/terr-app/README.md) | App design prototype, visual direction, screenshots and validation | UI design changes |
 | [development.md](development.md) | Set up, run, test, debug, workflow | tooling or commands change |
 | [architecture.md](architecture.md) | Components, data flow, security model | the design changes |

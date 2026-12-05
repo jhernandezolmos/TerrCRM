@@ -1,0 +1,2467 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Terr — Record design options</title>
+    <style>
+      :root {
+        --ink: #28334a;
+        --muted: #758095;
+        --line: #e6e9f1;
+        --canvas: #f7f8fc;
+        --purple: #6c59cd;
+        --mist: #eeebfb;
+        --nav: #192239;
+        --green: #417a67;
+        font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+        font-size: 13px;
+        color: var(--ink);
+        background: var(--canvas);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      a {
+        touch-action: manipulation;
+      }
+      button {
+        cursor: pointer;
+        border: 0;
+        background: none;
+      }
+      a {
+        text-decoration: none;
+        color: inherit;
+      }
+      button:focus-visible,
+      a:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      textarea:focus-visible {
+        outline: 3px solid #b2a1ed;
+        outline-offset: 3px;
+      }
+      button:hover,
+      a:hover {
+        filter: brightness(0.96);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 30px;
+        font-weight: 550;
+        letter-spacing: -1px;
+      }
+      h2 {
+        font-size: 16px;
+        letter-spacing: -0.3px;
+        font-weight: 600;
+      }
+      h3 {
+        font-size: 13px;
+        font-weight: 600;
+      }
+      small {
+        font-size: 11px;
+        color: var(--muted);
+      }
+      svg {
+        flex-shrink: 0;
+      }
+      .study-bar {
+        height: 52px;
+        background: #fff;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 25px;
+        gap: 15px;
+      }
+      .study-brand {
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 1.6px;
+        color: #7a8297;
+      }
+      .study-tabs {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .study-tabs a {
+        padding: 8px 13px;
+        border-radius: 5px;
+        color: #7b8396;
+        font-size: 11px;
+        white-space: nowrap;
+      }
+      .study-tabs a.active {
+        background: #eeeafa;
+        color: #6854b3;
+      }
+      .study-note {
+        font-size: 10px;
+        color: #9a9fb0;
+      }
+      .shell {
+        min-height: calc(100vh - 52px);
+        display: flex;
+      }
+      .sidebar {
+        width: 205px;
+        flex-shrink: 0;
+        background: var(--nav);
+        padding: 29px 16px 18px;
+        display: flex;
+        flex-direction: column;
+        min-height: calc(100vh - 52px);
+        color: #a7b0c7;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        font-size: 31px;
+        color: #fafaff;
+        letter-spacing: -1.5px;
+        font-weight: 650;
+        gap: 9px;
+        padding: 0 12px;
+      }
+      .brand i {
+        font-family: Georgia, serif;
+        font-size: 29px;
+        border-radius: 7px;
+        background: #b8a7f1;
+        color: #202841;
+        font-weight: 600;
+        width: 29px;
+        height: 30px;
+        display: grid;
+        place-items: center;
+      }
+      .brand em {
+        font-style: normal;
+        color: #b8a7f1;
+        margin-left: -9px;
+      }
+      .workspace-id {
+        font-size: 11px;
+        color: #c6cce0;
+        border: 1px solid #374058;
+        border-radius: 6px;
+        padding: 12px 10px;
+        margin: 30px 0;
+      }
+      .workspace-id span {
+        float: right;
+        color: #7c88a5;
+      }
+      .nav-eyebrow {
+        font-size: 9px;
+        letter-spacing: 1.7px;
+        color: #74819e;
+        margin: 5px 12px 12px;
+      }
+      .nav-button {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        width: 100%;
+        padding: 12px;
+        margin: 3px 0;
+        border-radius: 6px;
+        font-size: 12px;
+        color: #aab3cb;
+        text-align: left;
+      }
+      .nav-button.active {
+        background: #343450;
+        color: #e8e1ff;
+      }
+      .nav-button b {
+        margin-left: auto;
+        background: #45415e;
+        font-weight: 400;
+        border-radius: 4px;
+        padding: 1px 5px;
+        font-size: 10px;
+      }
+      .sidebar-spacer {
+        flex: 1;
+        min-height: 50px;
+      }
+      .saved-view {
+        font-size: 11px;
+        color: #9fa8bf;
+        padding: 10px 12px;
+      }
+      .saved-view span {
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        background: #ae9adc;
+        border-radius: 50%;
+        margin-right: 12px;
+      }
+      .owner {
+        border-top: 1px solid #343d54;
+        margin-top: 24px;
+        padding-top: 18px;
+        display: flex;
+        gap: 9px;
+        align-items: center;
+        font-size: 12px;
+        color: #dce1ed;
+      }
+      .owner small {
+        display: block;
+        color: #9ba5bd;
+        font-size: 10px;
+        margin-top: 3px;
+      }
+      .initial {
+        width: 34px;
+        height: 34px;
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        border-radius: 50%;
+        background: #e8e2f6;
+        color: #806aaf;
+        font-size: 11px;
+      }
+      .initial.blue {
+        background: #e4ecf8;
+        color: #6788b4;
+      }
+      .initial.green {
+        background: #e2eee8;
+        color: #6b9581;
+      }
+      .initial.sand {
+        background: #ede8dc;
+        color: #9c895f;
+      }
+      .initial.large {
+        width: 66px;
+        height: 66px;
+        font-size: 22px;
+        border-radius: 18px;
+      }
+      .main {
+        flex: 1;
+        min-width: 0;
+      }
+      .topbar {
+        height: 62px;
+        background: #fff;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 31px;
+      }
+      .crumb {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 11px;
+        color: #8a91a1;
+      }
+      .crumb strong {
+        font-weight: 500;
+        color: #434c63;
+      }
+      .crumb span {
+        color: #c6cad5;
+      }
+      .top-search {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        color: #9ba1b1;
+        font-size: 11px;
+      }
+      .top-search input {
+        border: 0;
+        outline: none;
+        background: none;
+        width: 165px;
+        font-size: 11px;
+      }
+      .key {
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 2px 5px;
+        color: #959cad;
+        font-size: 10px;
+      }
+      .demo {
+        border: 1px solid #e8e7f0;
+        color: #9a8aaf;
+        font-size: 9px;
+        padding: 5px 8px;
+        border-radius: 4px;
+      }
+      .page {
+        padding: 27px 31px 25px;
+      }
+      .back-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: #8e91a4;
+        font-size: 11px;
+        margin-bottom: 25px;
+        padding: 0;
+      }
+      .record-hero {
+        display: flex;
+        align-items: center;
+        gap: 17px;
+      }
+      .record-hero h1 {
+        margin-bottom: 5px;
+      }
+      .record-hero p {
+        font-size: 12px;
+        color: #8a91a3;
+      }
+      .record-hero p a {
+        color: #7c69b6;
+      }
+      .hero-actions {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-left: auto;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 10px 13px;
+        border: 1px solid #dedfe9;
+        background: #fff;
+        color: #6c7489;
+        border-radius: 6px;
+        font-size: 11px;
+        white-space: nowrap;
+      }
+      .btn.primary {
+        background: var(--purple);
+        border-color: var(--purple);
+        color: white;
+      }
+      .btn.soft {
+        background: #f5f2fd;
+        border-color: #e5ddf6;
+        color: #8c76b2;
+      }
+      .text-btn {
+        color: #8871ba;
+        font-size: 11px;
+        padding: 0;
+      }
+      .record-meta {
+        display: flex;
+        gap: 20px;
+        align-items: center;
+        margin: 24px 0;
+        color: #8d95a6;
+        font-size: 10px;
+      }
+      .record-meta > span {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border-radius: 5px;
+        padding: 5px 8px;
+        font-size: 10px;
+        background: #eeebf9;
+        color: #8c77b8;
+        white-space: nowrap;
+      }
+      .pill::before {
+        content: "";
+        width: 4px;
+        height: 4px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .pill.green {
+        background: #e8f1ec;
+        color: #5a8b73;
+      }
+      .pill.amber {
+        background: #f4eee2;
+        color: #a58a52;
+      }
+      .tabs {
+        display: flex;
+        gap: 27px;
+        border-bottom: 1px solid var(--line);
+        margin: 7px 0 25px;
+      }
+      .tabs button {
+        padding: 0 0 13px;
+        color: #9398a8;
+        position: relative;
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      .tabs button.selected {
+        color: #7160b7;
+      }
+      .tabs button.selected:after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: #8b78d5;
+        bottom: -1px;
+      }
+      .tabs button span {
+        font-size: 9px;
+        background: #ebe8f3;
+        padding: 1px 5px;
+        border-radius: 4px;
+        margin-left: 4px;
+      }
+      .dossier-grid {
+        display: grid;
+        grid-template-columns: 235px minmax(0, 1fr) 260px;
+        gap: 22px;
+      }
+      .panel {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        overflow: hidden;
+      }
+      .panel-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 18px 18px 15px;
+      }
+      .panel-heading h2 {
+        font-size: 13px;
+      }
+      .panel-heading .count {
+        font-size: 10px;
+        color: #a09aad;
+      }
+      .fields {
+        padding: 0 18px 6px;
+      }
+      .field {
+        padding: 12px 0;
+        border-bottom: 1px solid #f0f1f5;
+      }
+      .field:last-child {
+        border: 0;
+      }
+      .field dt {
+        font-size: 9px;
+        color: #9a9faf;
+        margin-bottom: 7px;
+      }
+      .field dd {
+        font-size: 11px;
+        color: #69748a;
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .field dd .initial {
+        width: 19px;
+        height: 19px;
+        font-size: 8px;
+      }
+      .field .email {
+        font-size: 10px;
+        color: #8773b5;
+      }
+      .subtle-label {
+        font-size: 8px;
+        letter-spacing: 1.4px;
+        color: #a0a5b4;
+      }
+      .record-type {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin: 16px 0 0;
+        padding: 13px 15px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        font-size: 10px;
+        color: #8a91a1;
+      }
+      .record-type b {
+        font-weight: 500;
+        color: #717a8d;
+      }
+      .note-card {
+        padding: 19px;
+        background: #f2effa;
+        border: 1px solid #e6dff3;
+        border-radius: 7px;
+        margin-bottom: 23px;
+      }
+      .note-card h3 {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        color: #8d78b0;
+        font-size: 10px;
+        margin-bottom: 12px;
+      }
+      .note-card p {
+        color: #6e6684;
+        font-size: 12px;
+        line-height: 1.9;
+      }
+      .note-card small {
+        display: block;
+        font-size: 9px;
+        color: #9e90b3;
+        margin-top: 12px;
+      }
+      .feed-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin: 0 0 17px;
+      }
+      .feed-heading h2 {
+        font-size: 14px;
+      }
+      .feed-tools {
+        display: flex;
+        gap: 7px;
+      }
+      .feed-tools button {
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 5px 8px;
+        color: #9399a8;
+        font-size: 9px;
+        background: #fff;
+      }
+      .feed-tools button.active {
+        background: #ece8f8;
+        color: #8671b2;
+      }
+      .timeline {
+        position: relative;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .timeline:before {
+        content: "";
+        position: absolute;
+        left: 14px;
+        top: 24px;
+        bottom: 40px;
+        width: 1px;
+        background: #e6e5ef;
+      }
+      .event {
+        position: relative;
+        display: flex;
+        gap: 12px;
+        padding: 9px 0 22px;
+      }
+      .event-icon {
+        display: grid;
+        place-items: center;
+        width: 29px;
+        height: 29px;
+        flex-shrink: 0;
+        background: #f0edf8;
+        color: #a493c0;
+        border: 3px solid var(--canvas);
+        border-radius: 50%;
+        z-index: 1;
+      }
+      .event-body {
+        flex: 1;
+        padding-top: 3px;
+      }
+      .event-title {
+        font-size: 11px;
+        font-weight: 550;
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .event-title time {
+        font-weight: 400;
+        font-size: 9px;
+        color: #a0a5b3;
+      }
+      .event-body p {
+        font-size: 10px;
+        line-height: 1.8;
+        color: #9298a8;
+        margin-top: 7px;
+      }
+      .event-file {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        margin-top: 10px;
+        padding: 7px 10px;
+        color: #9394a6;
+        font-size: 9px;
+      }
+      .related-list {
+        padding: 0 15px 3px;
+      }
+      .related-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 0;
+        border-top: 1px solid #efeff5;
+        width: 100%;
+        text-align: left;
+      }
+      .related-row > div {
+        flex: 1;
+      }
+      .related-row strong {
+        display: block;
+        font-size: 11px;
+        font-weight: 500;
+      }
+      .related-row small {
+        display: block;
+        font-size: 9px;
+        margin-top: 4px;
+      }
+      .square-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 7px;
+        display: grid;
+        place-items: center;
+        background: #f1eef8;
+        color: #9a87bc;
+      }
+      .square-icon.green {
+        background: #eaf1ed;
+        color: #88a696;
+      }
+      .related-row > svg {
+        color: #bbb6c7;
+      }
+      .stack {
+        display: flex;
+        flex-direction: column;
+        gap: 17px;
+      }
+      .omy-card {
+        border: 1px solid #e2d9f4;
+        background: #f4f0fc;
+        border-radius: 8px;
+        padding: 18px;
+      }
+      .omy-card h3 {
+        font-size: 11px;
+        color: #8b73b6;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        margin-bottom: 13px;
+      }
+      .omy-card p {
+        font-size: 11px;
+        color: #89809b;
+        line-height: 1.8;
+      }
+      .omy-card .diff {
+        margin: 13px 0;
+        font-size: 11px;
+        color: #7d67a8;
+        background: #fcfbff;
+        border: 1px solid #e5dcf4;
+        padding: 10px;
+        border-radius: 5px;
+      }
+      .omy-card .diff s {
+        color: #aaa0ba;
+        font-size: 10px;
+        display: block;
+        margin-bottom: 7px;
+      }
+      .omy-card .btn {
+        width: 100%;
+        font-size: 10px;
+      }
+      .omy-card small {
+        display: block;
+        text-align: center;
+        margin-top: 9px;
+        font-size: 8px;
+        color: #a79ab8;
+      }
+      .bottom-caption {
+        display: flex;
+        justify-content: space-between;
+        border-top: 1px solid var(--line);
+        padding-top: 17px;
+        margin-top: 24px;
+        font-size: 9px;
+        color: #a4a8b6;
+      }
+      .wide-related {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+      }
+      .related-card {
+        padding: 22px;
+      }
+      .related-card h2 {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 19px;
+      }
+      .related-card .related-row {
+        padding: 18px 0;
+      }
+      .activity-only {
+        max-width: 760px;
+        margin: auto;
+      }
+      .access-box {
+        max-width: 750px;
+        margin: auto;
+        padding: 25px;
+      }
+      .access-box > p {
+        font-size: 12px;
+        color: #8790a3;
+        line-height: 1.8;
+        margin: 10px 0 20px;
+      }
+      .access-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 16px 0;
+        border-top: 1px solid var(--line);
+      }
+      .access-row div {
+        flex: 1;
+      }
+      .access-row strong {
+        display: block;
+        font-size: 12px;
+      }
+      .access-row small {
+        display: block;
+        margin-top: 4px;
+      }
+      .access-row > span {
+        font-size: 11px;
+        color: #9b8cb6;
+      }
+      .mini-rail {
+        width: 65px;
+        background: #1a233b;
+        display: flex;
+        align-items: center;
+        flex-direction: column;
+        padding: 23px 10px;
+        gap: 17px;
+        flex-shrink: 0;
+      }
+      .mini-rail .brand {
+        padding: 0;
+        margin-bottom: 30px;
+      }
+      .mini-rail button {
+        display: grid;
+        place-items: center;
+        width: 39px;
+        height: 39px;
+        color: #8e9bb7;
+        border-radius: 8px;
+      }
+      .mini-rail button.active {
+        color: #d8cdf9;
+        background: #35354f;
+      }
+      .mini-rail .initial {
+        margin-top: auto;
+        background: #c9b8ab;
+        color: #46435a;
+        width: 30px;
+        height: 30px;
+      }
+      .directory {
+        width: 255px;
+        flex-shrink: 0;
+        background: #fff;
+        border-right: 1px solid var(--line);
+        padding: 25px 13px;
+      }
+      .directory-title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 10px;
+        margin-bottom: 20px;
+      }
+      .directory-title h2 {
+        font-size: 16px;
+      }
+      .directory-title button {
+        color: #9e91ba;
+        padding: 0;
+      }
+      .directory-search {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: #9ba1b3;
+        padding: 10px;
+        margin: 0 5px 15px;
+        background: #f6f7fb;
+        border: 1px solid #ececf4;
+        border-radius: 6px;
+      }
+      .directory-search input {
+        min-width: 0;
+        width: 100%;
+        border: 0;
+        outline: none;
+        background: transparent;
+        font-size: 11px;
+      }
+      .directory-filter {
+        display: flex;
+        justify-content: space-between;
+        font-size: 9px;
+        color: #9a9fb0;
+        padding: 7px 10px 15px;
+      }
+      .person {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        text-align: left;
+        border-radius: 7px;
+        padding: 15px 10px;
+        margin: 4px 0;
+      }
+      .person.active {
+        background: #eeeafa;
+        box-shadow: inset 2px 0 #9c87d5;
+      }
+      .person strong {
+        display: block;
+        font-size: 11px;
+        font-weight: 550;
+      }
+      .person small {
+        display: block;
+        margin-top: 4px;
+        font-size: 9px;
+      }
+      .person > span:last-child {
+        margin-left: auto;
+        color: #b4a9cc;
+        font-size: 9px;
+      }
+      .directory-foot {
+        font-size: 9px;
+        color: #a9aabb;
+        border-top: 1px solid var(--line);
+        padding: 17px 10px;
+        margin-top: 20px;
+        line-height: 1.8;
+      }
+      .workbench-body {
+        display: flex;
+        min-width: 0;
+        flex: 1;
+      }
+      .workbench-record {
+        flex: 1;
+        min-width: 0;
+      }
+      .workbench-record .page {
+        padding: 28px;
+      }
+      .workbench-record .record-hero .initial {
+        width: 48px;
+        height: 48px;
+        border-radius: 13px;
+        font-size: 17px;
+      }
+      .workbench-record h1 {
+        font-size: 26px;
+      }
+      .workbench-record .record-hero p {
+        font-size: 11px;
+      }
+      .workbench-record .tabs {
+        gap: 20px;
+        margin-top: 25px;
+      }
+      .workbench-record .hero-actions .btn {
+        padding: 8px 10px;
+        font-size: 10px;
+      }
+      .compact-properties {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 15px;
+        padding: 16px 0 22px;
+        margin-top: 20px;
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+      }
+      .compact-properties span {
+        font-size: 9px;
+        color: #9b9fb0;
+        display: block;
+        margin-bottom: 8px;
+      }
+      .compact-properties b {
+        font-size: 11px;
+        font-weight: 500;
+        color: #737b90;
+      }
+      .composer {
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: #fff;
+        padding: 14px;
+        margin-bottom: 21px;
+      }
+      .composer textarea {
+        display: block;
+        resize: vertical;
+        min-height: 55px;
+        width: 100%;
+        border: 0;
+        outline: none;
+        font-size: 11px;
+        padding: 0;
+        color: #7a8194;
+      }
+      .composer > div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-top: 1px solid #f0eef5;
+        padding-top: 9px;
+      }
+      .composer small {
+        font-size: 9px;
+      }
+      .composer .btn {
+        padding: 6px 11px;
+        font-size: 10px;
+      }
+      .context-rail {
+        width: 268px;
+        flex-shrink: 0;
+        border-left: 1px solid var(--line);
+        background: #fafafe;
+        padding: 25px 18px;
+      }
+      .context-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 19px;
+      }
+      .context-heading h2 {
+        font-size: 12px;
+      }
+      .context-heading span {
+        font-size: 9px;
+        color: #a69ab8;
+      }
+      .context-rail .panel {
+        margin-bottom: 17px;
+      }
+      .context-rail .panel-heading {
+        padding: 16px 13px;
+      }
+      .context-rail .related-list {
+        padding: 0 12px;
+      }
+      .context-rail .omy-card {
+        padding: 15px;
+      }
+      .jump-button {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 12px;
+        color: #8d8a9e;
+        font-size: 10px;
+        background: #fff;
+        margin-top: 15px;
+      }
+      .atlas-shell {
+        display: block;
+      }
+      .atlas-top {
+        background: #fff;
+        height: 69px;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        gap: 45px;
+        padding: 0 35px;
+      }
+      .atlas-top .brand {
+        color: #2e3551;
+        font-size: 27px;
+        padding: 0;
+      }
+      .atlas-top .brand i {
+        height: 27px;
+        width: 26px;
+        font-size: 26px;
+      }
+      .atlas-nav {
+        display: flex;
+        gap: 25px;
+        align-items: center;
+        height: 100%;
+      }
+      .atlas-nav button {
+        height: 100%;
+        font-size: 12px;
+        color: #8b91a2;
+        position: relative;
+      }
+      .atlas-nav button.active {
+        color: #7560b3;
+      }
+      .atlas-nav button.active:after {
+        content: "";
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: #9c85d7;
+      }
+      .atlas-top .top-search {
+        margin-left: auto;
+      }
+      .atlas-top .initial {
+        width: 29px;
+        height: 29px;
+        background: #ded4cd;
+        color: #8d7a71;
+      }
+      .atlas-page {
+        padding: 27px 35px;
+      }
+      .atlas-breadcrumb {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 25px;
+      }
+      .atlas-layout {
+        display: grid;
+        grid-template-columns: 262px minmax(0, 1fr);
+        gap: 23px;
+      }
+      .company-profile {
+        padding: 24px 20px;
+      }
+      .company-logo {
+        width: 63px;
+        height: 63px;
+        display: grid;
+        place-items: center;
+        background: #e8e4f4;
+        color: #8d78b4;
+        border-radius: 15px;
+        font-family: Georgia, serif;
+        font-size: 37px;
+        font-style: italic;
+        margin-bottom: 18px;
+      }
+      .company-profile h1 {
+        font-size: 25px;
+      }
+      .company-profile > p {
+        font-size: 11px;
+        color: #9a94aa;
+        margin-top: 7px;
+        line-height: 1.8;
+      }
+      .company-profile .pill {
+        margin: 15px 0 20px;
+      }
+      .company-profile .fields {
+        padding: 0;
+      }
+      .company-profile .field {
+        padding: 15px 0;
+      }
+      .company-profile .btn {
+        width: 100%;
+        margin-top: 19px;
+      }
+      .profile-note {
+        font-family: Georgia, serif;
+        font-size: 17px;
+        line-height: 1.65;
+        color: #8e829f;
+        margin: 20px 0 0;
+        padding: 18px;
+        border-left: 2px solid #b8a6da;
+        background: #f1edf8;
+        border-radius: 0 5px 5px 0;
+      }
+      .profile-note small {
+        font-family: "Avenir Next", sans-serif;
+        display: block;
+        font-size: 9px;
+        margin-top: 11px;
+        color: #ab9db9;
+      }
+      .atlas-center {
+        min-width: 0;
+      }
+      .atlas-center .tabs {
+        margin-top: 3px;
+        margin-bottom: 18px;
+      }
+      .map-panel {
+        position: relative;
+        min-height: 345px;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        overflow: hidden;
+        background-image: radial-gradient(#e7e4f0 0.8px, transparent 0.8px);
+        background-size: 18px 18px;
+      }
+      .map-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        position: relative;
+        z-index: 2;
+        padding: 19px 21px;
+      }
+      .map-heading h2 {
+        font-size: 12px;
+      }
+      .map-heading span {
+        font-size: 9px;
+        color: #a59aae;
+      }
+      .relation-map {
+        height: 280px;
+        position: relative;
+        max-width: 940px;
+        margin: auto;
+      }
+      .connectors {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        inset: 0;
+      }
+      .map-node {
+        position: absolute;
+        border: 1px solid #e8e2f0;
+        background: #fff;
+        border-radius: 8px;
+        box-shadow: 0 3px 9px #40305a05;
+        padding: 13px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        text-align: left;
+        min-width: 177px;
+      }
+      .map-node strong {
+        display: block;
+        font-size: 11px;
+        font-weight: 550;
+      }
+      .map-node small {
+        display: block;
+        font-size: 9px;
+        margin-top: 4px;
+      }
+      .map-node.company {
+        left: 38%;
+        top: 92px;
+        background: #f2edf9;
+        border-color: #ccbee8;
+        width: 200px;
+        z-index: 2;
+      }
+      .map-node.company .square-icon {
+        font-family: Georgia, serif;
+        font-size: 27px;
+        background: #e3daf2;
+        color: #8f78b9;
+      }
+      .map-node.alex {
+        left: 5%;
+        top: 18px;
+      }
+      .map-node.robin {
+        left: 5%;
+        top: 182px;
+      }
+      .map-node.project {
+        right: 4%;
+        top: 18px;
+      }
+      .map-node.note {
+        right: 4%;
+        top: 182px;
+      }
+      .relation-tag {
+        position: absolute;
+        font-size: 8px;
+        color: #aa9bbd;
+        background: #fff;
+        padding: 3px 6px;
+        border: 1px solid #eee9f5;
+        border-radius: 3px;
+        z-index: 3;
+      }
+      .relation-tag.a {
+        top: 79px;
+        left: 26%;
+      }
+      .relation-tag.b {
+        top: 194px;
+        left: 27%;
+      }
+      .relation-tag.c {
+        top: 77px;
+        right: 25%;
+      }
+      .relation-tag.d {
+        top: 196px;
+        right: 26%;
+      }
+      .map-caption {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 11px 20px 16px;
+        color: #a69bb6;
+        font-size: 9px;
+      }
+      .map-caption span {
+        margin-left: auto;
+      }
+      .map-caption i {
+        display: inline-block;
+        background: #bba6db;
+        height: 5px;
+        width: 5px;
+        border-radius: 50%;
+        margin-right: 4px;
+      }
+      .atlas-bottom {
+        display: grid;
+        grid-template-columns: 1.15fr 1fr;
+        gap: 20px;
+        margin-top: 20px;
+      }
+      .atlas-bottom .panel-heading {
+        padding: 18px 18px 5px;
+      }
+      .atlas-bottom .related-list {
+        padding: 0 18px;
+      }
+      .atlas-bottom .related-row {
+        padding: 14px 0;
+      }
+      .atlas-bottom .related-row:first-child {
+        border: 0;
+      }
+      .up-next {
+        padding: 18px;
+      }
+      .up-next .subtle-label {
+        margin-bottom: 13px;
+      }
+      .up-next h3 {
+        font-size: 13px;
+        line-height: 1.5;
+      }
+      .up-next p {
+        font-size: 11px;
+        line-height: 1.8;
+        margin-top: 7px;
+        color: #9297a7;
+      }
+      .up-next-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 18px;
+        padding-top: 12px;
+        border-top: 1px solid var(--line);
+        font-size: 9px;
+        color: #a69ab7;
+      }
+      .up-next-footer .btn {
+        padding: 7px 10px;
+        font-size: 9px;
+      }
+      .atlas-context-banner {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: #eeebf8;
+        border: 1px solid #e3dcf1;
+        padding: 13px 16px;
+        border-radius: 6px;
+        margin-top: 20px;
+        color: #8975ab;
+        font-size: 10px;
+      }
+      .atlas-context-banner .text-btn {
+        margin-left: auto;
+      }
+      .table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 11px;
+      }
+      .table th {
+        font-weight: 500;
+        font-size: 10px;
+        color: #9898a9;
+        background: #f6f5fa;
+        text-align: left;
+        padding: 13px;
+      }
+      .table td {
+        padding: 17px 13px;
+        border-bottom: 1px solid var(--line);
+        color: #7e7b90;
+      }
+      .table td:first-child {
+        font-weight: 550;
+        color: #615774;
+      }
+      .empty {
+        padding: 30px;
+        color: #9a90aa;
+        font-size: 12px;
+      }
+      .note-added {
+        border: 1px solid #e3dcf0;
+        background: #f4f0fc;
+        border-radius: 6px;
+        padding: 12px;
+        margin-bottom: 18px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        color: #8f7da7;
+        font-size: 11px;
+      }
+      dialog {
+        border: 1px solid #dfd8ec;
+        border-radius: 11px;
+        box-shadow: 0 24px 70px #1c203c25;
+        padding: 29px;
+        width: 460px;
+        max-width: calc(100% - 30px);
+        color: var(--ink);
+      }
+      dialog::backdrop {
+        background: #1b223b60;
+        backdrop-filter: blur(3px);
+      }
+      dialog h2 {
+        font-size: 22px;
+        letter-spacing: -0.6px;
+        margin-bottom: 10px;
+      }
+      dialog p {
+        font-size: 11px;
+        line-height: 1.8;
+        color: #9790a4;
+        margin-bottom: 18px;
+      }
+      .dialog-close {
+        position: absolute;
+        right: 12px;
+        top: 12px;
+        color: #9d91b1;
+      }
+      .dialog-fields {
+        display: grid;
+        gap: 15px;
+      }
+      .dialog-fields label {
+        font-size: 10px;
+        color: #8c809f;
+        display: block;
+      }
+      .dialog-fields input,
+      .dialog-fields select {
+        width: 100%;
+        display: block;
+        padding: 10px;
+        margin-top: 6px;
+        background: #faf9fd;
+        border: 1px solid #e5dfee;
+        border-radius: 5px;
+        font-size: 12px;
+      }
+      .dialog-actions {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+        margin-top: 23px;
+      }
+      .dialog-footnote {
+        font-size: 9px;
+        margin-top: 16px;
+        color: #a79bb5;
+      }
+      .toast {
+        position: fixed;
+        bottom: 22px;
+        left: 50%;
+        transform: translateX(-50%);
+        border-radius: 7px;
+        background: #2c3049;
+        color: #efebf8;
+        box-shadow: 0 6px 20px #20203825;
+        font-size: 12px;
+        padding: 13px 18px;
+        z-index: 20;
+        max-width: calc(100% - 30px);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+      }
+      .skip:focus {
+        position: fixed;
+        left: 15px;
+        top: 15px;
+        z-index: 30;
+        background: #fff;
+        padding: 8px;
+      }
+      .skip:not(:focus) {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+      }
+      @media (min-width: 1500px) {
+        .dossier-grid {
+          grid-template-columns: 260px minmax(0, 1fr) 285px;
+        }
+        .page {
+          padding: 35px 40px;
+        }
+        .topbar {
+          padding: 0 40px;
+        }
+        .event {
+          padding-bottom: 30px;
+        }
+        .note-card {
+          padding: 24px;
+        }
+        .atlas-layout {
+          grid-template-columns: 285px minmax(0, 1fr);
+        }
+        .atlas-page {
+          padding: 33px 40px;
+        }
+        .map-panel {
+          min-height: 380px;
+        }
+        .relation-map {
+          height: 310px;
+        }
+      }
+      @media (max-width: 1180px) {
+        .dossier-grid {
+          grid-template-columns: 215px minmax(0, 1fr);
+        }
+        .dossier-grid > .stack {
+          grid-column: 1/-1;
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+        }
+        .sidebar {
+          width: 180px;
+        }
+        .page {
+          padding: 25px 23px;
+        }
+        .topbar {
+          padding: 0 23px;
+        }
+        .directory {
+          width: 215px;
+        }
+        .context-rail {
+          width: 235px;
+          padding: 20px 13px;
+        }
+        .workbench-record .record-hero {
+          flex-wrap: wrap;
+        }
+        .workbench-record .hero-actions {
+          margin-left: 0;
+        }
+        .map-node {
+          min-width: 145px;
+          padding: 10px;
+        }
+        .map-node.company {
+          width: 165px;
+          left: 37%;
+        }
+        .map-node.alex,
+        .map-node.robin {
+          left: 2%;
+        }
+        .map-node.project,
+        .map-node.note {
+          right: 2%;
+        }
+        .map-node .initial {
+          width: 26px;
+          height: 26px;
+        }
+        .atlas-top {
+          gap: 25px;
+        }
+        .atlas-nav {
+          gap: 18px;
+        }
+        .atlas-layout {
+          grid-template-columns: 230px minmax(0, 1fr);
+        }
+      }
+      @media (max-width: 950px) {
+        .study-note {
+          display: none;
+        }
+        .workbench-body {
+          display: block;
+        }
+        .context-rail {
+          width: auto;
+          border-top: 1px solid var(--line);
+          border-left: 0;
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 16px;
+        }
+        .context-heading {
+          grid-column: 1/-1;
+          margin-bottom: 0;
+        }
+        .context-rail .panel {
+          margin: 0;
+        }
+        .context-rail > .jump-button {
+          grid-column: 1/-1;
+        }
+        .atlas-top .top-search {
+          display: none;
+        }
+        .atlas-top > .initial {
+          margin-left: auto;
+        }
+        .atlas-layout {
+          grid-template-columns: 215px minmax(0, 1fr);
+        }
+        .atlas-bottom {
+          grid-template-columns: 1fr;
+        }
+        .map-panel {
+          overflow: auto;
+        }
+        .relation-map {
+          min-width: 650px;
+        }
+        .map-heading {
+          min-width: 650px;
+        }
+        .atlas-nav {
+          gap: 15px;
+        }
+        .hero-actions {
+          flex-wrap: wrap;
+        }
+        .record-hero {
+          flex-wrap: wrap;
+        }
+        .record-hero > .hero-actions {
+          margin-left: 83px;
+        }
+        .workbench-record .hero-actions {
+          margin-left: 0;
+        }
+        .wide-related {
+          grid-template-columns: 1fr;
+        }
+        .dossier-grid {
+          gap: 17px;
+        }
+        .study-bar {
+          padding-inline: 15px;
+        }
+      }
+      @media (max-width: 700px) {
+        .study-bar {
+          height: auto;
+          min-height: 82px;
+          align-items: flex-start;
+          flex-direction: column;
+          padding: 12px 15px;
+          gap: 7px;
+        }
+        .study-brand {
+          font-size: 8px;
+        }
+        .study-tabs {
+          gap: 0;
+          flex-wrap: wrap;
+        }
+        .study-tabs a {
+          font-size: 10px;
+          padding: 7px 10px;
+        }
+        .shell {
+          display: block;
+          min-height: calc(100vh - 82px);
+        }
+        .sidebar {
+          width: 100%;
+          min-height: 0;
+          padding: 12px 15px;
+          flex-direction: row;
+          align-items: center;
+          gap: 15px;
+          overflow: auto;
+        }
+        .sidebar .brand {
+          font-size: 25px;
+          padding: 0;
+        }
+        .sidebar .brand i {
+          height: 25px;
+          width: 24px;
+          font-size: 24px;
+        }
+        .sidebar .workspace-id,
+        .nav-eyebrow,
+        .sidebar-spacer,
+        .saved-view,
+        .sidebar .owner {
+          display: none;
+        }
+        .sidebar nav {
+          display: flex;
+          gap: 5px;
+        }
+        .nav-button {
+          width: auto;
+          font-size: 11px;
+          gap: 7px;
+          padding: 9px;
+          white-space: nowrap;
+        }
+        .nav-button b {
+          font-size: 8px;
+        }
+        .nav-button svg {
+          display: none;
+        }
+        .topbar {
+          height: 54px;
+          padding: 0 17px;
+        }
+        .top-search {
+          display: none;
+        }
+        .crumb {
+          font-size: 10px;
+          gap: 9px;
+        }
+        .page {
+          padding: 22px 18px;
+        }
+        .back-link {
+          margin-bottom: 20px;
+        }
+        .initial.large {
+          width: 53px;
+          height: 53px;
+          border-radius: 13px;
+          font-size: 18px;
+        }
+        h1 {
+          font-size: 26px;
+        }
+        .record-hero {
+          gap: 13px;
+        }
+        .record-hero p {
+          font-size: 11px;
+        }
+        .record-hero > .hero-actions {
+          margin-left: 0;
+          width: 100%;
+          margin-top: 5px;
+        }
+        .record-meta {
+          gap: 14px;
+          flex-wrap: wrap;
+          font-size: 9px;
+          margin: 19px 0;
+        }
+        .tabs {
+          gap: 24px;
+          overflow: auto;
+          margin-bottom: 20px;
+        }
+        .tabs button {
+          font-size: 11px;
+        }
+        .dossier-grid {
+          grid-template-columns: 1fr;
+        }
+        .dossier-grid > .stack {
+          grid-column: auto;
+          display: flex;
+        }
+        .fields {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 0 20px;
+        }
+        .record-type {
+          margin-bottom: 3px;
+        }
+        .wide-related {
+          grid-template-columns: 1fr;
+        }
+        .bottom-caption {
+          font-size: 8px;
+          gap: 10px;
+          line-height: 1.7;
+        }
+        .mini-rail {
+          width: 100%;
+          flex-direction: row;
+          padding: 10px 15px;
+          gap: 10px;
+        }
+        .mini-rail .brand {
+          margin: 0 20px 0 0;
+        }
+        .mini-rail .initial {
+          margin-left: auto;
+          margin-top: 0;
+        }
+        .mini-rail button {
+          width: 32px;
+          height: 32px;
+        }
+        .directory {
+          width: 100%;
+          border-bottom: 1px solid var(--line);
+          padding: 15px;
+          display: flex;
+          overflow: auto;
+          align-items: center;
+          gap: 5px;
+        }
+        .directory-title {
+          display: none;
+        }
+        .directory-search {
+          min-width: 150px;
+          max-width: 150px;
+          margin: 0 10px 0 0;
+        }
+        .directory-filter,
+        .directory-foot {
+          display: none;
+        }
+        .person {
+          min-width: 155px;
+          margin: 0;
+          padding: 10px;
+        }
+        .person .initial {
+          width: 27px;
+          height: 27px;
+          font-size: 9px;
+        }
+        .person strong {
+          font-size: 10px;
+        }
+        .person small {
+          font-size: 8px;
+        }
+        .person > span:last-child {
+          display: none;
+        }
+        .workbench-body {
+          display: block;
+        }
+        .workbench-record .page {
+          padding: 22px 18px;
+        }
+        .context-rail {
+          grid-template-columns: 1fr;
+          padding: 20px 18px;
+        }
+        .context-rail .fields {
+          display: block;
+        }
+        .context-heading {
+          grid-column: auto;
+        }
+        .context-rail > .jump-button {
+          grid-column: auto;
+        }
+        .atlas-top {
+          height: auto;
+          padding: 15px 18px;
+          gap: 19px;
+          flex-wrap: wrap;
+        }
+        .atlas-nav {
+          order: 3;
+          flex-basis: 100%;
+          height: 30px;
+          justify-content: space-between;
+          gap: 10px;
+        }
+        .atlas-nav button {
+          font-size: 11px;
+        }
+        .atlas-page {
+          padding: 22px 18px;
+        }
+        .atlas-breadcrumb {
+          gap: 10px;
+        }
+        .atlas-layout {
+          grid-template-columns: 1fr;
+        }
+        .company-profile {
+          padding: 20px;
+          display: grid;
+          grid-template-columns: 53px 1fr;
+          gap: 0 15px;
+        }
+        .company-logo {
+          width: 53px;
+          height: 53px;
+          grid-row: 1/4;
+          margin: 0;
+          border-radius: 12px;
+        }
+        .company-profile h1 {
+          font-size: 24px;
+        }
+        .company-profile > p {
+          margin-top: 4px;
+        }
+        .company-profile > .pill {
+          justify-self: start;
+          margin: 12px 0 0;
+          grid-column: 2;
+        }
+        .company-profile .fields {
+          grid-column: 1/-1;
+          margin-top: 15px;
+        }
+        .company-profile > .btn {
+          grid-column: 1/-1;
+        }
+        .company-profile .field {
+          padding: 12px 0;
+        }
+        .profile-note {
+          margin-top: 15px;
+          font-size: 15px;
+        }
+        .map-panel {
+          min-height: 320px;
+        }
+        .map-caption {
+          min-width: 650px;
+        }
+        .atlas-context-banner {
+          flex-wrap: wrap;
+          font-size: 10px;
+          line-height: 1.8;
+        }
+        .atlas-context-banner .text-btn {
+          margin-left: 25px;
+        }
+        .atlas-bottom {
+          grid-template-columns: 1fr;
+        }
+        .compact-properties {
+          gap: 10px;
+        }
+        .compact-properties b {
+          font-size: 10px;
+        }
+        .event-title {
+          font-size: 11px;
+        }
+        .event-title time {
+          white-space: nowrap;
+        }
+        .study-bar,
+        .shell,
+        .main,
+        .workbench-body,
+        .workbench-record,
+        .atlas-center {
+          min-width: 0;
+        }
+        .table-scroll {
+          overflow: auto;
+          position: relative;
+        }
+        .table {
+          min-width: 540px;
+        }
+        .record-meta span:nth-child(3) {
+          display: none;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          scroll-behavior: auto !important;
+          transition: none !important;
+          animation: none !important;
+        }
+      }
+      .mini-rail .brand {
+        font-size: 0;
+        gap: 0;
+        letter-spacing: 0;
+      }
+      .mini-rail .brand em {
+        display: none;
+      }
+      .mini-rail .brand i {
+        font-size: 29px;
+      }
+      .atlas-shell > .main > .topbar {
+        height: 48px;
+      }
+      .atlas-shell > .main > .topbar .top-search {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to record</a>
+    <header class="study-bar">
+      <span class="study-brand">TERR / RECORD DESIGN STUDIES</span>
+      <nav class="study-tabs" aria-label="Design options">
+        <a href="?option=dossier" data-option="dossier">A · Top-bar record</a
+        ><a href="?option=workbench" data-option="workbench"
+          >B · Split workspace</a
+        ><a href="?option=atlas" data-option="atlas">C · Relationship map</a>
+      </nav>
+      <span class="study-note">FICTIONAL DATA · LOCAL DESIGN EXPLORATION</span>
+    </header>
+    <div id="app"></div>
+    <dialog id="modal" aria-labelledby="modal-title">
+      <button class="dialog-close" aria-label="Close dialog">✕</button>
+      <div id="modal-content"></div>
+    </dialog>
+    <div class="toast" role="status" hidden></div>
+    <script>
+      const iconPaths = {
+        people:
+          '<circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M21 21v-3a6 6 0 0 0-3-5"/>',
+        building:
+          '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h1m4 0h1M9 11h1m4 0h1M9 15h1m4 0h1M10 21v-3h4v3"/>',
+        spark:
+          '<path d="m12 3 2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3Z"/>',
+        search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
+        arrow: '<path d="M5 12h14m-5-5 5 5-5 5"/>',
+        chevron: '<path d="m9 6 6 6-6 6"/>',
+        note: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+        clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+        lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+        share:
+          '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10 6-3M9 14l6 3"/>',
+        plus: '<path d="M12 5v14M5 12h14"/>',
+        link: '<path d="m10 13 4-4M7 14l-2 2a3 3 0 0 0 4 4l4-4M11 8l4-4a3 3 0 0 1 4 4l-2 2"/>',
+        grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+        mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7"/>',
+        check: '<path d="m5 12 4 4L19 6"/>',
+      };
+      const I = (name, size = 17) =>
+        `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name] || iconPaths.note}</svg>`;
+      const people = [
+        {
+          name: "Alex Morgan",
+          role: "Founder",
+          company: "Forma Studio",
+          initials: "AM",
+          tone: "",
+          email: "alex@forma.example",
+          stage: "In conversation",
+        },
+        {
+          name: "Jamie Park",
+          role: "Head of partnerships",
+          company: "Orbit Labs",
+          initials: "JP",
+          tone: "blue",
+          email: "jamie@orbit.example",
+          stage: "Customer",
+        },
+        {
+          name: "Sam Rivera",
+          role: "Operations lead",
+          company: "Common Ground",
+          initials: "SR",
+          tone: "sand",
+          email: "sam@common.example",
+          stage: "New lead",
+        },
+        {
+          name: "Robin Chen",
+          role: "Co-founder",
+          company: "Forma Studio",
+          initials: "RC",
+          tone: "green",
+          email: "robin@forma.example",
+          stage: "In conversation",
+        },
+        {
+          name: "Taylor Brooks",
+          role: "Creative director",
+          company: "Sunday Office",
+          initials: "TB",
+          tone: "",
+          email: "taylor@sunday.example",
+          stage: "Customer",
+        },
+      ];
+      let rejected = false;
+      let option =
+        new URLSearchParams(location.search).get("option") || "dossier";
+      if (!["dossier", "workbench", "atlas"].includes(option))
+        option = "dossier";
+      let selected = 0,
+        tab = "Overview",
+        activityFilter = "All",
+        notes = [],
+        approved = false;
+      const app = document.querySelector("#app");
+      const modal = document.querySelector("#modal");
+      const esc = (value) =>
+        String(value).replace(
+          /[&<>"']/g,
+          (c) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            })[c],
+        );
+      function avatar(p, large = false) {
+        return `<span class="initial ${p.tone} ${large ? "large" : ""}">${p.initials}</span>`;
+      }
+      function brand() {
+        return '<a class="brand" href="?option=dossier" aria-label="Terr design studies"><i>t</i>terr<em>.</em></a>';
+      }
+      function sidebar() {
+        return `<aside class="sidebar">${brand()}<div class="workspace-id">Terr workspace <span>⌄</span></div><div class="nav-eyebrow">WORKSPACE</div><nav aria-label="Workspace"><button class="nav-button active" data-action="directory">${I("people")}Contacts</button><button class="nav-button" data-action="company">${I("building")}Companies</button><button class="nav-button" data-action="review">${I("spark")}Approvals <b>${approved || rejected ? 0 : 1}</b></button></nav><div class="nav-eyebrow" style="margin-top:36px">YOUR VIEWS</div><button class="saved-view" data-action="shared"><span></span>Shared with me</button><button class="saved-view" data-action="recent"><span style="background:#8aa8a6"></span>Recently viewed</button><div class="sidebar-spacer"></div><div class="owner"><span class="initial sand">J</span><div>Juan<small>Workspace owner</small></div></div></aside>`;
+      }
+      function topbar() {
+        return `<header class="topbar"><div class="crumb">Contacts <span>/</span><strong>${esc(people[selected].name)}</strong></div><div class="top-search">${I("search", 15)}<span>Search your workspace</span><span class="key">⌘ K</span></div><span class="demo">Design preview</span></header>`;
+      }
+      function hero() {
+        const p = people[selected];
+        return `<div class="record-hero">${avatar(p, true)}<div><h1>${p.name}</h1><p>${p.role} at <a href="#company" data-action="company">${p.company}</a></p></div><div class="hero-actions"><button class="btn" data-action="share">${I("share", 14)}Share</button><button class="btn" data-action="edit">Edit details</button><button class="btn primary" data-action="add-note">${I("plus", 14)}Add note</button></div></div>`;
+      }
+      function tabs(labels = ["Overview", "Activity", "Related", "Access"]) {
+        return `<nav class="tabs" aria-label="Record sections">${labels.map((name) => `<button data-tab="${name}" class="${tab === name ? "selected" : ""}" aria-current="${tab === name ? "page" : "false"}">${name}${name === "Related" ? "<span>5</span>" : ""}</button>`).join("")}</nav>`;
+      }
+      function fields() {
+        const p = people[selected];
+        return `<dl class="fields"><div class="field"><dt>Email</dt><dd class="email">${p.email}</dd></div><div class="field"><dt>Company</dt><dd><button class="text-btn" data-action="company">${p.company} ↗</button></dd></div><div class="field"><dt>Job title</dt><dd>${p.role}</dd></div><div class="field"><dt>Relationship stage</dt><dd><span class="pill ${p.stage === "Customer" ? "green" : ""}">${p.stage}</span></dd></div><div class="field"><dt>Record owner</dt><dd><span class="initial sand">J</span>Juan</dd></div><div class="field"><dt>Location</dt><dd>Berlin, Germany</dd></div><div class="field"><dt>Record type</dt><dd>Business contact</dd></div></dl>`;
+      }
+      function timeline() {
+        return `<div class="feed-heading"><h2>Activity</h2><div class="feed-tools">${["All", "Notes", "Changes"].map((name) => `<button class="${activityFilter === name ? "active" : ""}" data-filter="${name}">${name}</button>`).join("")}</div></div>${notes.map((n) => `<div class="note-added">${esc(n)}</div>`).join("")}<ol class="timeline">${activityFilter === "Changes" ? "" : `<li class="event"><span class="event-icon">${I("note", 14)}</span><div class="event-body"><div class="event-title">Discovery conversation <time>Dec 5 · 10:30</time></div><p>Discussed the studio’s partnership plans.<br>Next step: put together a short project outline.</p><button class="event-file" data-action="meeting">${I("note", 12)}Demo meeting note ${I("chevron", 10)}</button></div></li><li class="event"><span class="event-icon">${I("note", 14)}</span><div class="event-body"><div class="event-title">A useful introduction <time>Dec 3</time></div><p>Robin introduced us to explore a studio collaboration.</p></div></li>`}${activityFilter === "Notes" ? "" : `<li class="event"><span class="event-icon">${I("check", 14)}</span><div class="event-body"><div class="event-title">Stage moved to In conversation <time>Dec 3</time></div><p>Updated by Juan · New lead → In conversation</p></div></li><li class="event"><span class="event-icon">${I("people", 14)}</span><div class="event-body"><div class="event-title">Contact added <time>Dec 1</time></div><p>Added to the workspace by Juan.</p></div></li>`}</ol>`;
+      }
+      function relatedRow(
+        icon,
+        title,
+        subtitle,
+        action = "related",
+        tone = "",
+      ) {
+        return `<button class="related-row" data-action="${action}"><span class="square-icon ${tone}">${I(icon, 15)}</span><div><strong>${title}</strong><small>${subtitle}</small></div>${I("chevron", 13)}</button>`;
+      }
+      function relatedPanel() {
+        return `<section class="panel"><div class="panel-heading"><h2>Related records</h2><span class="count">5</span></div><div class="related-list">${relatedRow("building", people[selected].company, "Company · Primary relationship", "company")}${relatedRow("link", "Studio collaboration", "Opportunity · Discovery", "opportunity")}${relatedRow("people", "Robin Chen", "Introduced by · Forma Studio", "robin", "green")}</div><div style="padding:3px 16px 16px"><button class="text-btn" data-action="all-related">View all relationships ${I("arrow", 12)}</button></div></section>`;
+      }
+      function omy() {
+        return `<section class="omy-card"><h3>${I("spark", 15)}Omy · A suggestion for you</h3><p>${rejected ? "You rejected this suggestion. The contact is unchanged." : approved ? "You reviewed this suggestion. The fictional contact is updated." : "Update Alex’s role to match the demo meeting note."}</p><div class="diff"><s>Founder</s>Founder & CEO</div><button class="btn soft" data-action="review">${approved || rejected ? "View decision" : "Review suggestion"} ${I("arrow", 13)}</button><small>One record. Your approval.</small></section>`;
+      }
+      function relatedPage() {
+        return `<div class="wide-related"><section class="panel related-card"><h2>${I("building", 18)}Companies <small>1</small></h2>${relatedRow("building", people[selected].company, "Primary company · Since Dec 1", "company")}</section><section class="panel related-card"><h2>${I("people", 18)}People <small>2</small></h2>${relatedRow("people", "Robin Chen", "Co-founder · Introduced this contact", "robin", "green")}${relatedRow("people", "Jamie Park", "Head of partnerships · Mutual contact", "jamie")}</section><section class="panel related-card"><h2>${I("link", 18)}Opportunities <small>1</small></h2>${relatedRow("link", "Studio collaboration", "Discovery · Owner: Juan", "opportunity")}</section><section class="panel related-card"><h2>${I("note", 18)}Notes <small>1</small></h2>${relatedRow("note", "Discovery conversation", "Demo meeting note · Dec 5", "meeting")}</section></div>`;
+      }
+      function accessPage() {
+        return `<section class="panel access-box"><h2>Who can access this record</h2><p>Private to its owner, with access shared individually. Field permissions still apply to every person.</p><div class="access-row"><span class="initial sand">J</span><div><strong>Juan</strong><small>Record owner</small></div><span>Owner</span></div><div class="access-row"><span class="initial blue">P</span><div><strong>Partnerships team</strong><small>Example manual share · No expiry</small></div><span>Can view</span></div><button class="btn primary" style="margin-top:22px" data-action="share">${I("share", 14)}Share record</button><p class="dialog-footnote">Design example only. Sharing is restricted to people and teams.</p></section>`;
+      }
+      function footer() {
+        return '<footer class="bottom-caption"><span>Terr / A place for the whole relationship.</span><span>Fictional data · Changes stay in this preview</span></footer>';
+      }
+      function recordTopNav() {
+        return `<header class="atlas-top">${brand()}<nav class="atlas-nav" aria-label="Workspace"><button class="active" data-action="directory">Contacts</button><button data-action="company">Companies</button><button data-action="review">Approvals</button><button data-action="recent">Recent records</button></nav><div class="top-search">${I("search", 15)}Search your workspace <span class="key">⌘ K</span></div><span class="initial">J</span></header>`;
+      }
+      function dossier() {
+        const p = people[selected];
+        return `<div class="shell atlas-shell">${recordTopNav()}<div class="main">${topbar()}<main class="page" id="content"><button class="back-link" data-action="directory">← All contacts</button>${hero()}<div class="record-meta"><span class="pill ${p.stage === "Customer" ? "green" : ""}">${p.stage}</span><span>${I("lock", 12)}Private record</span><span>Owner: Juan</span><span>Last contact: Dec 5</span></div>${tabs()}${tab === "Related" ? relatedPage() : tab === "Access" ? accessPage() : tab === "Activity" ? `<div class="activity-only">${timeline()}</div>` : `<div class="dossier-grid"><div><section class="panel"><div class="panel-heading"><h2>Contact details</h2><button class="text-btn" data-action="edit">Edit</button></div>${fields()}</section><div class="record-type">Visibility <b>${I("lock", 11)} Private</b></div></div><section><div class="note-card"><h3>${I("note", 13)}PINNED CONTEXT</h3><p>Exploring a studio partnership. Keep the first proposal focused on a small collaboration.</p><small>Demo note · Added by Juan on Dec 5</small></div>${timeline()}</section><aside class="stack">${relatedPanel()}${omy()}</aside></div>`}${footer()}</main></div></div>`;
+      }
+      function directory() {
+        return `<aside class="directory"><div class="directory-title"><h2>Contacts <small>5</small></h2><button aria-label="Browse contacts" data-action="directory">${I("people", 18)}</button></div><label class="directory-search">${I("search", 14)}<input id="contact-search" aria-label="Search contacts" placeholder="Find a person…"></label><div class="directory-filter"><span>All contacts</span><span>Name A–Z ↓</span></div>${people.map((p, n) => `<button class="person ${n === selected ? "active" : ""}" data-person="${n}" data-name="${p.name.toLowerCase()}">${avatar(p)}<div><strong>${p.name}</strong><small>${p.company}</small></div><span>›</span></button>`).join("")}<div class="directory-foot">5 fictional contacts<br>Choose a person to keep browsing.</div></aside>`;
+      }
+      function workbench() {
+        const p = people[selected];
+        return `<div class="shell"><aside class="mini-rail">${brand()}<button aria-label="Contacts" class="active" data-action="directory">${I("people", 20)}</button><button aria-label="Companies" data-action="company">${I("building", 20)}</button><button aria-label="Approvals" data-action="review">${I("spark", 20)}</button><button aria-label="Sharing" data-action="share">${I("share", 19)}</button><span class="initial">J</span></aside>${directory()}<div class="main">${topbar()}<div class="workbench-body"><main class="workbench-record" id="content"><div class="page"><div class="subtle-label" style="margin-bottom:19px">CONTACT / BUSINESS RELATIONSHIP</div>${hero()}<div class="compact-properties"><div><span>Stage</span><b>${p.stage}</b></div><div><span>Email</span><b>${p.email}</b></div><div><span>Owner</span><b>Juan · Private record</b></div></div>${tabs(["Overview", "Activity", "Related", "Access"])}${tab === "Related" ? relatedPage() : tab === "Access" ? accessPage() : `<section><div class="note-card"><h3>${I("note", 13)}THE STORY SO FAR</h3><p>${selected === 0 ? "Exploring a studio partnership. Start with a small collaboration and build from there." : "A fictional relationship to explore this layout. Add a note to keep the context together."}</p></div><form class="composer" id="note-composer"><label class="sr-only" for="quick-note">Add a note</label><textarea id="quick-note" required placeholder="What should you remember about this conversation?" maxlength="1500"></textarea><div><small>Private note · Demo only</small><button class="btn" type="submit">Add note</button></div></form>${timeline()}</section>`}${footer()}</div></main><aside class="context-rail"><div class="context-heading"><h2>Connected to this person</h2><span>RELATIONSHIPS</span></div>${relatedPanel()}${omy()}<button class="jump-button" data-action="share">${I("lock", 13)}Record access${I("chevron", 12)}</button></aside></div></div></div>`;
+      }
+      function companyProfile() {
+        return `<section class="panel company-profile"><div class="company-logo">f</div><h1>Forma Studio</h1><p>Independent design studio<br>Berlin, Germany</p><span class="pill">In conversation</span><dl class="fields"><div class="field"><dt>Website</dt><dd>forma.example</dd></div><div class="field"><dt>Industry</dt><dd>Design & creative services</dd></div><div class="field"><dt>Record owner</dt><dd><span class="initial sand">J</span>Juan</dd></div><div class="field"><dt>Record type</dt><dd>Potential partner</dd></div></dl><button class="btn" data-action="share">${I("share", 14)}Share company</button></section>`;
+      }
+      function relationMap() {
+        return `<section class="map-panel" aria-label="Forma Studio relationship map"><div class="map-heading"><h2>One company. The whole picture.</h2><span>Click a record to explore</span></div><div class="relation-map"><svg class="connectors" viewBox="0 0 900 280" preserveAspectRatio="none" aria-hidden="true"><path d="M210 50 C300 50 280 128 440 128M210 212 C300 212 280 128 440 128M500 128 C620 128 600 50 730 50M500 128 C620 128 600 212 730 212" fill="none" stroke="#d8cde9" stroke-width="1.3"/></svg><button class="map-node company" data-action="company"><span class="square-icon">f</span><div><strong>Forma Studio</strong><small>Company · Potential partner</small></div></button><button class="map-node alex" data-action="alex">${avatar(people[0])}<div><strong>Alex Morgan</strong><small>Founder</small></div></button><button class="map-node robin" data-action="robin">${avatar(people[3])}<div><strong>Robin Chen</strong><small>Co-founder</small></div></button><button class="map-node project" data-action="opportunity"><span class="square-icon">${I("link", 15)}</span><div><strong>Studio collaboration</strong><small>Opportunity · Discovery</small></div></button><button class="map-node note" data-action="meeting"><span class="square-icon green">${I("note", 15)}</span><div><strong>Discovery conversation</strong><small>Note · Dec 5</small></div></button><span class="relation-tag a">works at</span><span class="relation-tag b">works at</span><span class="relation-tag c">exploring</span><span class="relation-tag d">context from</span></div><div class="map-caption"><div><i></i>Existing relationships only</div><span>Fictional records · No inferred connections</span></div></section>`;
+      }
+      function atlasTable() {
+        return `<section class="panel table-scroll"><table class="table"><thead><tr><th>Related record</th><th>Type</th><th>Relationship</th><th></th></tr></thead><tbody>${[
+          ["Alex Morgan", "Contact", "Founder", "alex"],
+          ["Robin Chen", "Contact", "Co-founder", "robin"],
+          ["Studio collaboration", "Opportunity", "Discovery", "opportunity"],
+          ["Discovery conversation", "Note", "Meeting context", "meeting"],
+        ]
+          .map(
+            (r) =>
+              `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td><button class="text-btn" data-action="${r[3]}">Open →</button></td></tr>`,
+          )
+          .join("")}</tbody></table></section>`;
+      }
+      function atlas() {
+        return `<div class="shell atlas-shell"><header class="atlas-top">${brand()}<nav class="atlas-nav" aria-label="Workspace"><button data-action="directory">Contacts</button><button class="active" data-action="company">Companies</button><button data-action="review">Approvals</button><button data-action="recent">Recent records</button></nav><div class="top-search">${I("search", 15)}Search your workspace <span class="key">⌘ K</span></div><span class="initial">J</span></header><main class="atlas-page" id="content"><div class="atlas-breadcrumb"><div class="crumb">Companies <span>/</span><strong>Forma Studio</strong></div><span class="demo">Design preview</span></div><div class="atlas-layout"><aside>${companyProfile()}<blockquote class="profile-note">“Start with something small. Make it worth building on.”<small>Fictional meeting note · Dec 5</small></blockquote></aside><div class="atlas-center">${tabs(["Relationships", "List view", "Activity", "Access"])}${tab === "List view" ? atlasTable() : tab === "Access" ? accessPage() : tab === "Activity" ? `<div class="activity-only">${timeline()}</div>` : relationMap()}<div class="atlas-bottom"><section class="panel"><div class="panel-heading"><h2>People at Forma Studio</h2><span class="count">2 contacts</span></div><div class="related-list">${relatedRow("people", "Alex Morgan", "Founder · Primary contact", "alex")}${relatedRow("people", "Robin Chen", "Co-founder · Introduced the relationship", "robin", "green")}</div></section><section class="panel up-next"><div class="subtle-label">NEXT STEP / DISCOVERY</div><h3>Outline the studio collaboration</h3><p>A focused first project, based on the discovery conversation with Alex.</p><div class="up-next-footer"><span>Owner: Juan</span><button class="btn" data-action="opportunity">Open opportunity ${I("arrow", 11)}</button></div></section></div><div class="atlas-context-banner">${I("spark", 15)}<span>Omy has a proposed update for Alex Morgan.</span><button class="text-btn" data-action="review">Review suggestion →</button></div></div></div>${footer()}</main></div>`;
+      }
+      function render() {
+        document.querySelectorAll("[data-option]").forEach((a) => {
+          a.classList.toggle("active", a.dataset.option === option);
+          if (a.dataset.option === option)
+            a.setAttribute("aria-current", "page");
+        });
+        app.innerHTML =
+          option === "workbench"
+            ? workbench()
+            : option === "atlas"
+              ? atlas()
+              : dossier();
+      }
+      function toast(message) {
+        const el = document.querySelector(".toast");
+        el.textContent = message;
+        el.hidden = false;
+        clearTimeout(window.toastTimer);
+        window.toastTimer = setTimeout(() => (el.hidden = true), 4000);
+      }
+      function openModal(title, body) {
+        document.querySelector("#modal-content").innerHTML =
+          `<h2 id="modal-title">${title}</h2>${body}`;
+        modal.showModal();
+      }
+      function recordModal(name, type, body) {
+        openModal(
+          name,
+          `<p>${type} · Fictional design record</p>${body}<div class="dialog-actions"><button class="btn" data-action="close">Back to record</button></div>`,
+        );
+      }
+      function review() {
+        openModal(
+          "Review Alex’s job title",
+          `<p>Omy proposes updating one field on Alex Morgan, based on a fictional meeting note. Only you can approve this change.</p><div class="dialog-fields"><label>Snapshot<input value="Founder" readonly></label><label>Proposed job title<input id="proposal-title" value="Founder & CEO" ${approved || rejected ? "readonly" : ""}></label></div><p class="dialog-footnote">Source: Demo meeting note · Dec 5. Changes affect only this preview.</p><div class="dialog-actions">${approved || rejected ? '<button class="btn" data-action="close">Already reviewed</button>' : '<button class="btn" data-action="reject">Reject</button><button class="btn primary" data-action="approve">Approve change</button>'}</div>`,
+        );
+      }
+      function share() {
+        openModal(
+          "Share this record",
+          `<p>Give a person or team access to this record. Their field permissions still apply.</p><form id="share-form"><div class="dialog-fields"><label>Person or team<select name="grantee"><option>Partnerships team</option><option>Demo colleague</option></select></label><label>Access<select name="access"><option>Can view</option><option>Can edit</option></select></label><label>Expires on (optional)<input type="date" name="expires"></label></div><p class="dialog-footnote">Preview only. This does not grant access to any live record.</p><div class="dialog-actions"><button class="btn" type="button" data-action="close">Cancel</button><button class="btn primary" type="submit">Preview share</button></div></form>`,
+        );
+      }
+      function directoryModal() {
+        openModal(
+          "Your contacts",
+          `<p>Choose a fictional contact to open their record.</p>${people.map((p, n) => `<button class="related-row" data-person="${n}">${avatar(p)}<div><strong>${p.name}</strong><small>${p.company}</small></div>${I("chevron", 13)}</button>`).join("")}`,
+        );
+      }
+      document.addEventListener("click", (event) => {
+        const target = event.target.closest("button,a");
+        if (!target) return;
+        if (target.dataset.person !== undefined) {
+          selected = Number(target.dataset.person);
+          if (option === "atlas") {
+            location.href = "?option=dossier&person=" + selected;
+            return;
+          }
+          tab = "Overview";
+          if (modal.open) modal.close();
+          render();
+          return;
+        }
+        if (target.dataset.tab) {
+          tab = target.dataset.tab;
+          render();
+          return;
+        }
+        if (target.dataset.filter) {
+          activityFilter = target.dataset.filter;
+          render();
+          return;
+        }
+        const action = target.dataset.action;
+        if (!action) return;
+        event.preventDefault();
+        if (action === "close") {
+          modal.close();
+          return;
+        }
+        if (action === "share") {
+          share();
+          return;
+        }
+        if (action === "review") {
+          review();
+          return;
+        }
+        if (
+          action === "directory" ||
+          action === "recent" ||
+          action === "shared"
+        ) {
+          directoryModal();
+          return;
+        }
+        if (action === "company") {
+          if (option !== "atlas") {
+            location.href = "?option=atlas";
+            return;
+          }
+          recordModal(
+            "Forma Studio",
+            "Company",
+            "<p>Independent design studio · Berlin<br>Owner: Juan · Private record<br>Two fictional contacts are connected to this company.</p>",
+          );
+          return;
+        }
+        if (action === "all-related") {
+          tab = "Related";
+          render();
+          return;
+        }
+        if (action === "alex" || action === "robin" || action === "jamie") {
+          selected = action === "alex" ? 0 : action === "robin" ? 3 : 1;
+          if (option === "atlas") {
+            location.href = "?option=dossier&person=" + selected;
+            return;
+          }
+          tab = "Overview";
+          render();
+          return;
+        }
+        if (action === "meeting") {
+          recordModal(
+            "Discovery conversation",
+            "Note",
+            '<p>Discussed a small studio collaboration with Alex. Alex is described as Founder & CEO. Juan will prepare a short project outline.</p><div class="pill">Demo source · Dec 5</div>',
+          );
+          return;
+        }
+        if (action === "opportunity" || action === "related") {
+          recordModal(
+            "Studio collaboration",
+            "Opportunity",
+            '<div class="pill">Discovery</div><p style="margin-top:15px">Company: Forma Studio<br>Primary contact: Alex Morgan<br>Owner: Juan<br>Next step: Outline a small first project.</p>',
+          );
+          return;
+        }
+        if (action === "add-note") {
+          openModal(
+            "Add a note",
+            `<p>Use fictional content. Notes stay in this browser session.</p><form id="note-form"><div class="dialog-fields"><label>Note<textarea id="new-note" required maxlength="1500" style="width:100%;min-height:140px;padding:12px;border:1px solid #e5dfee;border-radius:5px;margin-top:7px"></textarea></label></div><div class="dialog-actions"><button class="btn primary" type="submit">Add note</button></div></form>`,
+          );
+          return;
+        }
+        if (action === "edit") {
+          const p = people[selected];
+          openModal(
+            "Edit contact details",
+            `<p>Changes stay in this preview. Only fictional details are used.</p><form id="edit-form"><div class="dialog-fields"><label>Name<input name="name" value="${esc(p.name)}" readonly></label><label>Job title<input name="role" value="${esc(p.role)}" maxlength="100" required></label></div><div class="dialog-actions"><button class="btn" type="button" data-action="close">Cancel</button><button class="btn primary" type="submit">Save demo changes</button></div></form>`,
+          );
+          return;
+        }
+        if (action === "approve") {
+          if (people[0].role !== "Founder") {
+            toast("This record changed. A fresh proposal is needed.");
+            return;
+          }
+          const value = document.querySelector("#proposal-title").value.trim();
+          if (!value) {
+            toast("Enter a proposed job title.");
+            return;
+          }
+          people[0].role = value;
+          approved = true;
+          modal.close();
+          render();
+          toast("Demo change approved by you.");
+          return;
+        }
+        if (action === "reject") {
+          rejected = true;
+          modal.close();
+          render();
+          toast("Demo suggestion rejected. The contact is unchanged.");
+        }
+      });
+      document.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (event.target.id === "share-form") {
+          modal.close();
+          toast("Share preview complete. No live access was changed.");
+        }
+        if (event.target.id === "edit-form") {
+          people[selected].role = new FormData(event.target).get("role").trim();
+          modal.close();
+          render();
+          toast("Demo contact updated.");
+        }
+        if (
+          event.target.id === "note-form" ||
+          event.target.id === "note-composer"
+        ) {
+          const value = document
+            .querySelector(
+              event.target.id === "note-form" ? "#new-note" : "#quick-note",
+            )
+            .value.trim();
+          if (!value) return;
+          notes.unshift(value);
+          if (modal.open) modal.close();
+          render();
+          toast("Demo note added.");
+        }
+      });
+      document.addEventListener("input", (event) => {
+        if (event.target.id === "contact-search") {
+          const q = event.target.value.toLowerCase();
+          document
+            .querySelectorAll("[data-name]")
+            .forEach((row) => (row.hidden = !row.dataset.name.includes(q)));
+        }
+      });
+      modal
+        .querySelector(".dialog-close")
+        .addEventListener("click", () => modal.close());
+      modal.addEventListener("click", (event) => {
+        if (event.target === modal) modal.close();
+      });
+      const personParam = Number(
+        new URLSearchParams(location.search).get("person") || 0,
+      );
+      if (
+        Number.isInteger(personParam) &&
+        personParam >= 0 &&
+        personParam < people.length
+      )
+        selected = personParam;
+      if (option === "atlas") tab = "Relationships";
+      render();
+    </script>
+  </body>
+</html>

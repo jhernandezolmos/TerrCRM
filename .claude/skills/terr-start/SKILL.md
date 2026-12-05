@@ -12,6 +12,7 @@ description: Orientation for Terr CRM work - what to read first, where things li
 ## Map
 | You want to... | Go to | Skill |
 |---|---|---|
+| UI, branding or page layout | `design/terr-app/system/AGENT-GUIDE.md` | design kit + relevant implementation skill |
 | add a write/read operation | `packages/core/src/commands` + a domain package | terr-add-command |
 | add a table or policy | `packages/db/migrations` | terr-migration |
 | expose something over MCP | the command's `mcp` field (`packages/mcp` generates the tool) | terr-add-command, mcp-server-design |

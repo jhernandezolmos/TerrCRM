@@ -1,0 +1,157 @@
+/* Terr Pages light-theme CSS reference v1.0.0.
+ * Supply tokens.css first. In a future sandbox renderer, inline both files;
+ * published items must not link to local files or import network stylesheets.
+ * This defines appearance, not sandbox, bridge or permission behavior. */
+.t-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--terr-space-2);
+  min-height: var(--terr-size-control);
+  padding: var(--terr-space-2) var(--terr-space-4);
+  border: 1px solid var(--terr-color-border-control);
+  border-radius: var(--terr-radius-control);
+  background: var(--terr-color-background-surface);
+  color: var(--terr-color-text-primary);
+  font: 500 var(--terr-type-body) / var(--terr-line-height-ui)
+    var(--terr-font-ui);
+  text-decoration: none;
+  cursor: pointer;
+}
+.t-btn--primary {
+  color: var(--terr-color-text-inverse);
+  background: var(--terr-color-brand-violet);
+  border-color: var(--terr-color-brand-violet);
+}
+.t-btn--primary:hover:not(:disabled) {
+  background: var(--terr-color-brand-violet-hover);
+}
+.t-btn--danger {
+  color: var(--terr-color-status-danger-text);
+  background: var(--terr-color-status-danger-surface);
+  border-color: var(--terr-color-status-danger-text);
+}
+.t-btn--small {
+  min-height: var(--terr-size-compact-control);
+  padding: var(--terr-space-1) var(--terr-space-3);
+  font-size: var(--terr-type-label);
+}
+.t-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.t-btn:focus-visible,
+.t-input:focus-visible,
+.t-select:focus-visible {
+  outline: 2px solid var(--terr-color-border-focus);
+  outline-offset: 3px;
+}
+.t-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--terr-space-1);
+  padding: var(--terr-space-1) var(--terr-space-2);
+  border-radius: var(--terr-radius-small);
+  background: var(--terr-color-status-info-surface);
+  color: var(--terr-color-status-info-text);
+  font: 500 var(--terr-type-caption) / var(--terr-line-height-ui)
+    var(--terr-font-ui);
+}
+.t-input,
+.t-select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--terr-size-control);
+  padding: var(--terr-space-2) var(--terr-space-3);
+  border: 1px solid var(--terr-color-border-control);
+  border-radius: var(--terr-radius-control);
+  background: var(--terr-color-background-surface);
+  color: var(--terr-color-text-primary);
+  font: 400 var(--terr-type-body) / var(--terr-line-height-ui)
+    var(--terr-font-ui);
+}
+.t-input[aria-invalid="true"],
+.t-select[aria-invalid="true"] {
+  border-color: var(--terr-color-status-danger-text);
+}
+.t-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--terr-space-2);
+  font: 500 var(--terr-type-label) / var(--terr-line-height-ui)
+    var(--terr-font-ui);
+}
+.t-field small {
+  font-size: var(--terr-type-caption);
+  font-weight: 400;
+  color: var(--terr-color-text-secondary);
+}
+.t-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font: 400 var(--terr-type-body) / var(--terr-line-height-ui)
+    var(--terr-font-ui);
+}
+.t-table th,
+.t-table td {
+  padding: var(--terr-space-3);
+  border-bottom: 1px solid var(--terr-color-border-subtle);
+}
+.t-table th {
+  font-size: var(--terr-type-label);
+  font-weight: 500;
+  color: var(--terr-color-text-secondary);
+}
+.t-card {
+  padding: var(--terr-space-6);
+  border: 1px solid var(--terr-color-border-subtle);
+  border-radius: var(--terr-radius-card);
+  background: var(--terr-color-background-surface);
+  color: var(--terr-color-text-primary);
+}
+.t-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--terr-space-4);
+}
+.t-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--terr-space-3);
+}
+.t-muted {
+  color: var(--terr-color-text-secondary);
+}
+.t-stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--terr-space-1);
+  font: 600 var(--terr-type-record) / var(--terr-line-height-tight)
+    var(--terr-font-ui);
+}
+.t-stat small {
+  font: 400 var(--terr-type-caption) / var(--terr-line-height-ui)
+    var(--terr-font-ui);
+  color: var(--terr-color-text-secondary);
+}
+.t-empty {
+  padding: var(--terr-space-6);
+  text-align: center;
+  color: var(--terr-color-text-secondary);
+  font: 400 var(--terr-type-body) / var(--terr-line-height-prose)
+    var(--terr-font-ui);
+}
+@media (max-width: 640px) {
+  .t-btn {
+    min-height: var(--terr-size-touch-target);
+  }
+  .t-input,
+  .t-select {
+    font-size: 16px;
+  }
+  .t-card {
+    padding: var(--terr-space-4);
+  }
+}

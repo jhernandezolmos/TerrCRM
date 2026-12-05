@@ -1,0 +1,2495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>terr. — Alex Morgan · Contact Record</title>
+  <style>
+    :root {
+      /* Brand Palette */
+      --midnight: #171f36;
+      --ink: #28334a;
+      --muted: #5c667d;
+      --subtle: #828ca3;
+      --ground: #f7f8fc;
+      --surface: #ffffff;
+      --surface-soft: #fafbfe;
+      --violet: #6c59cd;
+      --violet-hover: #5b48bc;
+      --violet-mark: #8b7de0;
+      --mist: #eeebfb;
+      --mist-hover: #e5e0fa;
+      --border: #e6e9f1;
+      --border-strong: #d5dae7;
+
+      /* Semantic Pills */
+      --pill-green-bg: #e6f6ee;
+      --pill-green-ink: #176c47;
+      --pill-amber-bg: #fef4e6;
+      --pill-amber-ink: #8a520e;
+      --pill-rose-bg: #fdecec;
+      --pill-rose-ink: #9e2a2b;
+
+      /* Type */
+      --font-sans: 'Avenir Next', 'Avenir', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-serif: Georgia, 'Times New Roman', serif;
+
+      /* Radii & Shadows */
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --radius-pill: 999px;
+      --shadow-card: 0 1px 2px rgba(23, 31, 54, 0.04);
+      --shadow-peek: -8px 0 32px rgba(23, 31, 54, 0.08);
+      --shadow-dialog: 0 20px 50px rgba(23, 31, 54, 0.14);
+
+      /* Motion */
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--ground);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--violet);
+      outline-offset: 2px;
+    }
+
+    /* Skip Link */
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 8px;
+      background: var(--midnight);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      z-index: 1000;
+      text-decoration: none;
+    }
+    .skip-link:focus {
+      left: 12px;
+    }
+
+    /* Top Bar Navigation */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      min-height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 0 24px;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      text-decoration: none;
+      color: var(--midnight);
+      background: none;
+      border: 0;
+      padding: 4px 2px;
+      border-radius: var(--radius-sm);
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--violet-mark);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-wordmark {
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--midnight);
+      line-height: 1;
+    }
+
+    .brand-wordmark span {
+      color: var(--violet-mark);
+    }
+
+    .topbar-nav {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .nav-btn {
+      position: relative;
+      background: transparent;
+      border: 0;
+      padding: 8px 13px;
+      border-radius: var(--radius-sm);
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--muted);
+      transition: color 160ms var(--ease), background 160ms var(--ease);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .nav-btn:hover {
+      color: var(--midnight);
+      background: var(--ground);
+    }
+
+    .nav-btn[aria-current="page"] {
+      color: var(--midnight);
+      background: var(--mist);
+      font-weight: 600;
+    }
+
+    .nav-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--violet);
+      display: inline-block;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .search-wrap {
+      position: relative;
+      width: 220px;
+    }
+
+    .search-wrap svg {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--subtle);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 34px;
+      padding: 0 12px 0 32px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--ground);
+      font-size: 13px;
+      color: var(--midnight);
+      transition: border-color 160ms var(--ease), background 160ms var(--ease);
+    }
+
+    .search-input::placeholder {
+      color: var(--subtle);
+    }
+
+    .search-input:focus {
+      background: var(--surface);
+      border-color: var(--violet);
+      outline: none;
+    }
+
+    .search-results {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      width: 280px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-dialog);
+      padding: 6px;
+      display: none;
+      z-index: 60;
+    }
+
+    .search-results.open {
+      display: block;
+    }
+
+    .search-item {
+      width: 100%;
+      text-align: left;
+      background: none;
+      border: 0;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .search-item:hover {
+      background: var(--ground);
+    }
+
+    .search-item-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--midnight);
+    }
+
+    .search-item-type {
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--ground);
+      padding: 2px 7px;
+      border-radius: var(--radius-pill);
+    }
+
+    .workspace-id {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-left: 12px;
+      border-left: 1px solid var(--border);
+    }
+
+    .workspace-name {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .avatar-sm {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--midnight);
+      color: #fff;
+      font-size: 11.5px;
+      font-weight: 600;
+      display: grid;
+      place-items: center;
+      letter-spacing: 0.02em;
+      flex-shrink: 0;
+    }
+
+    /* Main Container */
+    .shell {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 20px 24px 56px;
+    }
+
+    /* Return Banner (when navigated from another record) */
+    .return-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--mist);
+      border: 1px solid #dcd5f7;
+      border-radius: var(--radius-md);
+      padding: 9px 14px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      color: var(--midnight);
+    }
+
+    .return-bar.visible {
+      display: flex;
+    }
+
+    .return-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 5px 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--violet);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .return-btn:hover {
+      background: var(--ground);
+    }
+
+    /* Breadcrumb Row */
+    .breadcrumb-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .breadcrumb button {
+      background: none;
+      border: 0;
+      padding: 2px 4px;
+      border-radius: 4px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .breadcrumb button:hover {
+      color: var(--midnight);
+      background: var(--surface);
+    }
+
+    .breadcrumb-current {
+      color: var(--midnight);
+      font-weight: 600;
+    }
+
+    .record-pager {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pager-count {
+      font-size: 12px;
+      color: var(--subtle);
+      margin-right: 4px;
+    }
+
+    .icon-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      transition: border-color 150ms var(--ease), background 150ms var(--ease);
+    }
+
+    .icon-btn:hover {
+      border-color: var(--border-strong);
+      background: var(--ground);
+    }
+
+    /* Record Identity Header */
+    .record-header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 22px 24px 0;
+      box-shadow: var(--shadow-card);
+      margin-bottom: 20px;
+    }
+
+    .record-header-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+      padding-bottom: 18px;
+    }
+
+    .identity-block {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .record-avatar {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: var(--mist);
+      color: var(--violet);
+      border: 1px solid #ddd6f8;
+      font-size: 18px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      letter-spacing: -0.01em;
+    }
+
+    .record-avatar.company {
+      border-radius: 14px;
+      background: #eef2ff;
+      color: #3f4ea8;
+      border-color: #d9e0f8;
+    }
+
+    .identity-text {
+      min-width: 0;
+    }
+
+    .identity-name-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .record-name {
+      margin: 0;
+      font-size: 30px;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      color: var(--midnight);
+      line-height: 1.15;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+
+    .pill-status {
+      background: var(--pill-green-bg);
+      color: var(--pill-green-ink);
+    }
+
+    .pill-violet {
+      background: var(--mist);
+      color: var(--violet);
+    }
+
+    .pill-neutral {
+      background: var(--ground);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .pill-amber {
+      background: var(--pill-amber-bg);
+      color: var(--pill-amber-ink);
+    }
+
+    .pill-rose {
+      background: var(--pill-rose-bg);
+      color: var(--pill-rose-ink);
+    }
+
+    .identity-sub {
+      margin: 4px 0 0;
+      font-size: 14px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .identity-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--subtle);
+    }
+
+    .dot-sep {
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: var(--border-strong);
+      display: inline-block;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      height: 34px;
+      padding: 0 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--midnight);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 150ms var(--ease), border-color 150ms var(--ease), transform 120ms var(--ease);
+    }
+
+    .btn:hover {
+      background: var(--ground);
+      border-color: var(--border-strong);
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: var(--violet);
+      border-color: var(--violet);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--violet-hover);
+      border-color: var(--violet-hover);
+    }
+
+    .btn-sm {
+      height: 30px;
+      padding: 0 10px;
+      font-size: 12.5px;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Record Section Tabs */
+    .tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      border-top: 1px solid var(--border);
+      margin: 0 -24px;
+      padding: 0 20px;
+      overflow-x: auto;
+    }
+
+    .tab-btn {
+      position: relative;
+      background: none;
+      border: 0;
+      padding: 12px 14px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--muted);
+      white-space: nowrap;
+      transition: color 150ms var(--ease);
+    }
+
+    .tab-btn:hover {
+      color: var(--midnight);
+    }
+
+    .tab-btn[aria-selected="true"] {
+      color: var(--violet);
+      font-weight: 600;
+    }
+
+    .tab-btn[aria-selected="true"]::after {
+      content: '';
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 0;
+      height: 2px;
+      background: var(--violet);
+      border-radius: 2px 2px 0 0;
+    }
+
+    .tab-count {
+      font-size: 11.5px;
+      color: var(--subtle);
+      margin-left: 4px;
+      font-weight: 500;
+    }
+
+    /* Asymmetric Overview Layout */
+    .overview-grid {
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr) 290px;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .card + .card {
+      margin-top: 16px;
+    }
+
+    .card-title {
+      margin: 0 0 14px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .context-heading {
+      font-family: var(--font-serif);
+      font-size: 17px;
+      font-weight: 400;
+      color: var(--midnight);
+      margin: 0 0 8px;
+      line-height: 1.35;
+    }
+
+    .context-body {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--ink);
+      line-height: 1.55;
+    }
+
+    /* Properties List */
+    .prop-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin: 0;
+    }
+
+    .prop-row {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--ground);
+    }
+
+    .prop-row:last-child {
+      padding-bottom: 0;
+      border-bottom: 0;
+    }
+
+    .prop-label {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--subtle);
+    }
+
+    .prop-value {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--midnight);
+      word-break: break-word;
+    }
+
+    .prop-link {
+      background: none;
+      border: 0;
+      padding: 0;
+      color: var(--violet);
+      font-weight: 600;
+      font-size: 13.5px;
+      text-align: left;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .prop-link:hover {
+      text-decoration: underline;
+    }
+
+    /* Omy Suggestion Card */
+    .omy-card {
+      background: var(--surface);
+      border: 1px solid #dcd5f7;
+      border-left: 3px solid var(--violet);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-card);
+      margin-bottom: 16px;
+    }
+
+    .omy-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .omy-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--violet);
+      letter-spacing: 0.01em;
+    }
+
+    .omy-text {
+      margin: 0 0 12px;
+      font-size: 13.5px;
+      color: var(--midnight);
+      font-weight: 500;
+    }
+
+    .diff-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: var(--ground);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 12px;
+      margin-bottom: 12px;
+      font-size: 13px;
+    }
+
+    .diff-label {
+      font-size: 11.5px;
+      color: var(--subtle);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-weight: 600;
+    }
+
+    .diff-old {
+      color: var(--muted);
+      text-decoration: line-through;
+    }
+
+    .diff-new {
+      color: var(--midnight);
+      font-weight: 700;
+      background: var(--mist);
+      padding: 1px 7px;
+      border-radius: 4px;
+    }
+
+    .omy-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .omy-btn-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sim-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .sim-toggle input {
+      accent-color: var(--violet);
+    }
+
+    .omy-alert {
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      display: none;
+    }
+
+    .omy-alert.visible {
+      display: block;
+    }
+
+    .omy-alert.blocked {
+      background: var(--pill-rose-bg);
+      color: var(--pill-rose-ink);
+      border: 1px solid #f5c6c6;
+    }
+
+    .omy-alert.approved {
+      background: var(--pill-green-bg);
+      color: var(--pill-green-ink);
+      border: 1px solid #bde5d1;
+    }
+
+    .omy-alert.rejected {
+      background: var(--ground);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    /* Timeline */
+    .timeline {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .timeline-item {
+      position: relative;
+      padding-left: 18px;
+      border-left: 2px solid var(--border);
+    }
+
+    .timeline-item::before {
+      content: '';
+      position: absolute;
+      left: -5px;
+      top: 5px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--violet);
+    }
+
+    .timeline-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+      flex-wrap: wrap;
+    }
+
+    .timeline-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--midnight);
+      margin: 0;
+    }
+
+    .timeline-time {
+      font-size: 12px;
+      color: var(--subtle);
+    }
+
+    .timeline-body {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--ink);
+      line-height: 1.55;
+    }
+
+    /* Related Records List (Right Rail & Full Related Tab) */
+    .related-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .related-item {
+      width: 100%;
+      text-align: left;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 11px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: border-color 150ms var(--ease), background 150ms var(--ease);
+    }
+
+    .related-item:hover {
+      border-color: var(--violet);
+      background: var(--mist);
+    }
+
+    .related-item-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .related-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--violet);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .related-meta {
+      min-width: 0;
+    }
+
+    .related-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--midnight);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .related-sub {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Full Related Section */
+    .related-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      background: transparent;
+      border: 0;
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background: var(--mist);
+      color: var(--violet);
+    }
+
+    .related-groups {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .map-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      text-align: center;
+    }
+
+    .map-svg {
+      width: 100%;
+      max-width: 760px;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+
+    .map-node {
+      cursor: pointer;
+    }
+
+    .map-node rect {
+      transition: stroke 160ms var(--ease), fill 160ms var(--ease);
+    }
+
+    .map-node:hover rect {
+      stroke: var(--violet);
+      fill: var(--mist);
+    }
+
+    /* Access Tab */
+    .access-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .access-table th {
+      text-align: left;
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--subtle);
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .access-table td {
+      padding: 12px 10px;
+      border-bottom: 1px solid var(--ground);
+      font-size: 13.5px;
+      color: var(--midnight);
+    }
+
+    .access-table tr:last-child td {
+      border-bottom: 0;
+    }
+
+    /* Side Peek Drawer */
+    .peek-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(23, 31, 54, 0.16);
+      z-index: 70;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms var(--ease);
+    }
+
+    .peek-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .peek-drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 400px;
+      max-width: 100vw;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      box-shadow: var(--shadow-peek);
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 240ms var(--ease);
+    }
+
+    .peek-drawer.open {
+      transform: translateX(0);
+    }
+
+    .peek-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .peek-body {
+      padding: 20px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .peek-title {
+      margin: 10px 0 4px;
+      font-size: 22px;
+      font-weight: 600;
+      color: var(--midnight);
+      letter-spacing: -0.02em;
+    }
+
+    .peek-sub {
+      margin: 0 0 18px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .peek-footer {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface-soft);
+    }
+
+    /* Native Dialog */
+    dialog {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 0;
+      width: 440px;
+      max-width: calc(100vw - 32px);
+      box-shadow: var(--shadow-dialog);
+      color: var(--ink);
+      background: var(--surface);
+    }
+
+    dialog::backdrop {
+      background: rgba(23, 31, 54, 0.35);
+    }
+
+    .dialog-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .dialog-head h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--midnight);
+    }
+
+    .dialog-body {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--midnight);
+    }
+
+    .field input, .field select, .field textarea {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 13.5px;
+      background: var(--surface);
+      color: var(--midnight);
+    }
+
+    .field textarea {
+      min-height: 84px;
+      resize: vertical;
+    }
+
+    .dialog-note {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--ground);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      margin: 0;
+    }
+
+    .dialog-foot {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      background: var(--surface-soft);
+    }
+
+    /* Approvals View */
+    .approvals-wrap {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    /* Footer Demo Notice */
+    .demo-footer {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 0 24px 28px;
+      font-size: 12px;
+      color: var(--subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Responsive */
+    @media (max-width: 1024px) {
+      .overview-grid {
+        grid-template-columns: 240px minmax(0, 1fr);
+      }
+      .related-rail {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .topbar {
+        flex-wrap: wrap;
+        padding: 10px 16px;
+        gap: 10px;
+      }
+      .topbar-nav {
+        order: 3;
+        width: 100%;
+        overflow-x: auto;
+        padding-top: 4px;
+        border-top: 1px solid var(--ground);
+      }
+      .search-wrap {
+        width: 160px;
+      }
+      .workspace-name {
+        display: none;
+      }
+      .shell {
+        padding: 16px 16px 40px;
+      }
+      .overview-grid, .related-groups {
+        grid-template-columns: 1fr;
+      }
+      .record-header {
+        padding: 16px 16px 0;
+      }
+      .tabs {
+        margin: 0 -16px;
+        padding: 0 12px;
+      }
+      .record-name {
+        font-size: 24px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to record</a>
+
+  <!-- Full-width White Top Navigation -->
+  <header class="topbar" role="banner">
+    <div class="topbar-left">
+      <button type="button" class="brand" id="brandHome" aria-label="terr. home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <text x="7" y="19" fill="#ffffff" font-family="Georgia, serif" font-style="italic" font-size="21" font-weight="400">t</text>
+          </svg>
+        </span>
+        <span class="brand-wordmark">terr<span>.</span></span>
+      </button>
+    </div>
+
+    <nav class="topbar-nav" aria-label="Primary">
+      <button type="button" class="nav-btn" data-nav="contacts" aria-current="page">Contacts</button>
+      <button type="button" class="nav-btn" data-nav="companies">Companies</button>
+      <button type="button" class="nav-btn" data-nav="approvals">
+        Approvals
+        <span class="nav-dot" id="approvalNavDot" aria-label="1 pending"></span>
+      </button>
+    </nav>
+
+    <div class="topbar-right">
+      <div class="search-wrap">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="search" class="search-input" id="globalSearch" placeholder="Search records…" aria-label="Search workspace records" autocomplete="off" />
+        <div class="search-results" id="searchResults" role="listbox" aria-label="Search matches"></div>
+      </div>
+
+      <div class="workspace-id">
+        <span class="workspace-name">Juan's Studio</span>
+        <div class="avatar-sm" title="Juan (Owner)" aria-label="Owner Juan">JU</div>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="shell">
+    <!-- Return Bar for Related-Record Navigation -->
+    <div class="return-bar" id="returnBar" role="status">
+      <span id="returnText">Viewing connected record</span>
+      <button type="button" class="return-btn" id="returnBtn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="19" y1="12" x2="5" y2="12"></line>
+          <polyline points="12 19 5 12 12 5"></polyline>
+        </svg>
+        <span id="returnBtnLabel">Back to Alex Morgan</span>
+      </button>
+    </div>
+
+    <!-- RECORD VIEW (Contacts & Companies) -->
+    <section id="recordView" aria-label="Record workspace">
+      <!-- Breadcrumb & Prev/Next -->
+      <div class="breadcrumb-row">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <button type="button" id="crumbParent">Contacts</button>
+          <span aria-hidden="true">/</span>
+          <span class="breadcrumb-current" id="crumbCurrent">Alex Morgan</span>
+        </nav>
+        <div class="record-pager">
+          <span class="pager-count" id="pagerCount">1 of 2</span>
+          <button type="button" class="icon-btn" id="prevRecordBtn" aria-label="Previous record" title="Previous record">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+          </button>
+          <button type="button" class="icon-btn" id="nextRecordBtn" aria-label="Next record" title="Next record">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Record Identity Header -->
+      <header class="record-header">
+        <div class="record-header-top">
+          <div class="identity-block">
+            <div class="record-avatar" id="recAvatar" aria-hidden="true">AM</div>
+            <div class="identity-text">
+              <div class="identity-name-row">
+                <h1 class="record-name" id="recName">Alex Morgan</h1>
+                <span class="pill pill-status" id="recStatus">In conversation</span>
+              </div>
+              <p class="identity-sub">
+                <span id="recSubtitle">Founder at Forma Studio</span>
+                <span class="dot-sep" aria-hidden="true"></span>
+                <span class="identity-meta">Owner: Juan</span>
+                <span class="dot-sep" aria-hidden="true"></span>
+                <span class="identity-meta">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="4" y="11" width="16" height="10" rx="2"></rect>
+                    <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+                  </svg>
+                  Private record
+                </span>
+              </p>
+            </div>
+          </div>
+
+          <div class="header-actions">
+            <button type="button" class="btn" id="openShareBtn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="18" cy="5" r="3"></circle>
+                <circle cx="6" cy="12" r="3"></circle>
+                <circle cx="18" cy="19" r="3"></circle>
+                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+              </svg>
+              Share
+            </button>
+            <button type="button" class="btn" id="openEditBtn">Edit details</button>
+            <button type="button" class="btn btn-primary" id="openNoteBtn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              Add note
+            </button>
+          </div>
+        </div>
+
+        <!-- Record-Section Tabs -->
+        <div class="tabs" role="tablist" aria-label="Record sections">
+          <button type="button" class="tab-btn" role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview" data-tab="overview">Overview</button>
+          <button type="button" class="tab-btn" role="tab" id="tab-activity" aria-selected="false" aria-controls="panel-activity" data-tab="activity">Activity <span class="tab-count" id="activityCount">2</span></button>
+          <button type="button" class="tab-btn" role="tab" id="tab-related" aria-selected="false" aria-controls="panel-related" data-tab="related">Related <span class="tab-count" id="relatedCount">4</span></button>
+          <button type="button" class="tab-btn" role="tab" id="tab-access" aria-selected="false" aria-controls="panel-access" data-tab="access">Access</button>
+        </div>
+      </header>
+
+      <!-- TAB PANEL: OVERVIEW -->
+      <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+        <div class="overview-grid">
+          <!-- Left: Compact Properties Panel -->
+          <aside class="card" aria-label="Record properties">
+            <h2 class="card-title">Properties</h2>
+            <dl class="prop-list" id="propertiesList"></dl>
+          </aside>
+
+          <!-- Center: Pinned Context, Omy Suggestion & Timeline -->
+          <div>
+            <section class="card" aria-label="Pinned relationship context">
+              <h2 class="card-title">Pinned context</h2>
+              <h3 class="context-heading" id="contextHeading">Warm studio introduction</h3>
+              <p class="context-body" id="contextBody">Met at the March design conference. Exploring a studio collaboration with Forma Studio for Q3.</p>
+            </section>
+
+            <!-- Omy Suggestion Inline Card (shown on Alex Morgan) -->
+            <section class="omy-card" id="omyInlineCard" aria-label="Omy suggestion">
+              <div class="omy-header">
+                <span class="omy-badge">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3z"></path>
+                  </svg>
+                  Omy suggestion · Human review required
+                </span>
+                <span class="pill pill-violet" id="omyStatusPill">Pending</span>
+              </div>
+              <p class="omy-text">Update Alex's job title to match the demo meeting note.</p>
+              <div class="diff-row">
+                <span class="diff-label">Title</span>
+                <span class="diff-old">Founder</span>
+                <span aria-hidden="true">→</span>
+                <span class="diff-new">Founder &amp; CEO</span>
+              </div>
+              <div class="omy-actions">
+                <div class="omy-btn-group">
+                  <button type="button" class="btn btn-primary btn-sm" id="omyApproveBtn">Approve</button>
+                  <button type="button" class="btn btn-sm" id="omyRejectBtn">Reject</button>
+                </div>
+                <label class="sim-toggle">
+                  <input type="checkbox" id="simChangedCheckbox" />
+                  Simulate changed record
+                </label>
+              </div>
+              <div class="omy-alert" id="omyAlert" role="status"></div>
+            </section>
+
+            <!-- Main Timeline -->
+            <section class="card" aria-label="Recent timeline">
+              <h2 class="card-title">
+                <span>Timeline</span>
+                <button type="button" class="prop-link" id="viewAllActivityBtn" style="font-size:12px;">All activity</button>
+              </h2>
+              <div class="timeline" id="overviewTimeline"></div>
+            </section>
+          </div>
+
+          <!-- Right: Related Records Panel -->
+          <aside class="card related-rail" aria-label="Related records">
+            <h2 class="card-title">
+              <span>Related records</span>
+              <button type="button" class="prop-link" id="viewAllRelatedBtn" style="font-size:12px;">Explore all</button>
+            </h2>
+            <div class="related-list" id="overviewRelatedList"></div>
+          </aside>
+        </div>
+      </div>
+
+      <!-- TAB PANEL: ACTIVITY -->
+      <div id="panel-activity" role="tabpanel" aria-labelledby="tab-activity" class="hidden">
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:12px;flex-wrap:wrap;">
+            <h2 class="card-title" style="margin:0;">Full activity log</h2>
+            <button type="button" class="btn btn-primary btn-sm" id="activityAddNoteBtn">Add note</button>
+          </div>
+          <div class="timeline" id="fullTimeline"></div>
+        </div>
+      </div>
+
+      <!-- TAB PANEL: RELATED -->
+      <div id="panel-related" role="tabpanel" aria-labelledby="tab-related" class="hidden">
+        <div class="related-toolbar">
+          <div style="font-size:13.5px;color:var(--muted);">
+            Connected records for <strong id="relatedSubjectName" style="color:var(--midnight);">Alex Morgan</strong> — select any item to peek or open.
+          </div>
+          <div class="segmented" role="group" aria-label="Related view mode">
+            <button type="button" class="seg-btn" id="relatedModeList" aria-pressed="true">Grouped list</button>
+            <button type="button" class="seg-btn" id="relatedModeMap" aria-pressed="false">Relationship map</button>
+          </div>
+        </div>
+
+        <div id="relatedGroupedView" class="related-groups"></div>
+        <div id="relatedMapView" class="map-card hidden"></div>
+      </div>
+
+      <!-- TAB PANEL: ACCESS -->
+      <div id="panel-access" role="tabpanel" aria-labelledby="tab-access" class="hidden">
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:12px;flex-wrap:wrap;">
+            <div>
+              <h2 class="card-title" style="margin:0 0 4px;">Record access</h2>
+              <div style="font-size:13px;color:var(--muted);">Private by default. Only humans or teams may be granted access.</div>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="accessShareBtn">Share record</button>
+          </div>
+
+          <table class="access-table">
+            <thead>
+              <tr>
+                <th>Person or team</th>
+                <th>Role</th>
+                <th>Access</th>
+                <th>Expiry</th>
+              </tr>
+            </thead>
+            <tbody id="accessTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- APPROVALS VIEW (Top Nav: Approvals) -->
+    <section id="approvalsView" class="approvals-wrap hidden" aria-label="Omy approvals">
+      <div class="breadcrumb-row">
+        <div class="breadcrumb">
+          <span class="breadcrumb-current">Approvals</span>
+          <span aria-hidden="true">·</span>
+          <span>One record at a time</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h1 class="context-heading" style="font-size:22px;margin-bottom:6px;">Human-only review queue</h1>
+        <p style="margin:0 0 18px;font-size:13.5px;color:var(--muted);">
+          Omy proposes updates from notes and conversations. Agents cannot auto-approve, and any record modified since the snapshot is blocked.
+        </p>
+
+        <div class="omy-card" style="margin-bottom:0;">
+          <div class="omy-header">
+            <span class="omy-badge">Alex Morgan · Contact</span>
+            <span class="pill pill-violet" id="queueStatusPill">Pending</span>
+          </div>
+          <p class="omy-text">Update Alex's job title to match the demo meeting note.</p>
+          <div class="diff-row">
+            <span class="diff-label">Snapshot</span>
+            <span class="diff-old">Founder</span>
+            <span aria-hidden="true">→</span>
+            <span class="diff-label">Proposed</span>
+            <span class="diff-new">Founder &amp; CEO</span>
+          </div>
+          <div class="omy-actions">
+            <div class="omy-btn-group">
+              <button type="button" class="btn btn-primary btn-sm" id="queueApproveBtn">Approve</button>
+              <button type="button" class="btn btn-sm" id="queueRejectBtn">Reject</button>
+              <button type="button" class="btn btn-sm" id="queueOpenRecordBtn">Open Alex Morgan</button>
+            </div>
+            <label class="sim-toggle">
+              <input type="checkbox" id="queueSimChanged" />
+              Simulate changed record
+            </label>
+          </div>
+          <div class="omy-alert" id="queueAlert" role="status"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="demo-footer">
+    <span>terr. design preview · Fictional workspace &amp; .example emails only</span>
+    <span>Demo interactions reset on reload</span>
+  </footer>
+
+  <!-- IN-PAGE SIDE PEEK DRAWER -->
+  <div class="peek-backdrop" id="peekBackdrop" aria-hidden="true"></div>
+  <aside class="peek-drawer" id="peekDrawer" role="dialog" aria-modal="true" aria-labelledby="peekTitle" aria-hidden="true">
+    <div class="peek-header">
+      <span class="pill pill-violet" id="peekType">Company</span>
+      <button type="button" class="icon-btn" id="closePeekBtn" aria-label="Close side peek">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div class="peek-body">
+      <h2 class="peek-title" id="peekTitle">Forma Studio</h2>
+      <p class="peek-sub" id="peekSub">Relationship: Founder</p>
+      <dl class="prop-list" id="peekFields"></dl>
+    </div>
+    <div class="peek-footer">
+      <button type="button" class="btn btn-sm" id="peekCloseSecondary">Close</button>
+      <button type="button" class="btn btn-primary btn-sm" id="peekOpenFullBtn">Open full record</button>
+    </div>
+  </aside>
+
+  <!-- NATIVE DIALOG: SHARE -->
+  <dialog id="shareDialog" aria-labelledby="shareDialogTitle">
+    <form method="dialog" id="shareForm">
+      <div class="dialog-head">
+        <h2 id="shareDialogTitle">Share record</h2>
+        <button type="button" class="icon-btn" data-close-dialog="shareDialog" aria-label="Close">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <div class="field">
+          <label for="shareTarget">Human or team</label>
+          <input id="shareTarget" type="text" placeholder="e.g. Maya Lin or Design Team" required />
+        </div>
+        <div class="field">
+          <label for="shareLevel">Permission</label>
+          <select id="shareLevel">
+            <option value="Can view">Can view</option>
+            <option value="Can edit">Can edit</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="shareExpiry">Expiry (optional)</label>
+          <input id="shareExpiry" type="date" />
+        </div>
+        <p class="dialog-note">Demo only — no live grants are created. Only humans or teams may be selected. Resets on reload.</p>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="btn btn-sm" data-close-dialog="shareDialog">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Add demo share</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- NATIVE DIALOG: EDIT DETAILS -->
+  <dialog id="editDialog" aria-labelledby="editDialogTitle">
+    <form method="dialog" id="editForm">
+      <div class="dialog-head">
+        <h2 id="editDialogTitle">Edit details</h2>
+        <button type="button" class="icon-btn" data-close-dialog="editDialog" aria-label="Close">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <div class="field">
+          <label for="editRole">Title / Focus</label>
+          <input id="editRole" type="text" required />
+        </div>
+        <div class="field">
+          <label for="editStatus">Status</label>
+          <select id="editStatus">
+            <option value="In conversation">In conversation</option>
+            <option value="Active partner">Active partner</option>
+            <option value="Warm intro">Warm intro</option>
+          </select>
+        </div>
+        <p class="dialog-note">Demo edit — updates this preview in memory and resets on reload.</p>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="btn btn-sm" data-close-dialog="editDialog">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- NATIVE DIALOG: ADD NOTE -->
+  <dialog id="noteDialog" aria-labelledby="noteDialogTitle">
+    <form method="dialog" id="noteForm">
+      <div class="dialog-head">
+        <h2 id="noteDialogTitle">Add note</h2>
+        <button type="button" class="icon-btn" data-close-dialog="noteDialog" aria-label="Close">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <div class="field">
+          <label for="noteTitle">Title</label>
+          <input id="noteTitle" type="text" placeholder="e.g. Follow-up call" required />
+        </div>
+        <div class="field">
+          <label for="noteBody">Note</label>
+          <textarea id="noteBody" placeholder="Capture context from your conversation…" required></textarea>
+        </div>
+        <p class="dialog-note">Demo note — resets on reload.</p>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="btn btn-sm" data-close-dialog="noteDialog">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save note</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    (function () {
+      const records = {
+        'alex-morgan': {
+          id: 'alex-morgan',
+          kind: 'contact',
+          parentLabel: 'Contacts',
+          initials: 'AM',
+          name: 'Alex Morgan',
+          role: 'Founder',
+          companyId: 'forma-studio',
+          companyName: 'Forma Studio',
+          status: 'In conversation',
+          contextHeading: 'Warm studio introduction',
+          contextBody: 'Met at the March design conference. Exploring a studio collaboration with Forma Studio for Q3. Prefers concise async updates.',
+          properties: [
+            { label: 'Company', value: 'Forma Studio', peekId: 'forma-studio' },
+            { label: 'Email', value: 'alex@formastudio.example' },
+            { label: 'Title', value: 'Founder', key: 'role' },
+            { label: 'Location', value: 'Portland, OR' },
+            { label: 'Source', value: 'Design conference referral' }
+          ],
+          timeline: [
+            {
+              title: 'Discovery conversation',
+              time: 'Today · 9:15 AM',
+              body: 'Intro call with Alex. Discussed Forma Studio’s upcoming studio collaboration and noted Alex is now operating as Founder & CEO.'
+            },
+            {
+              title: 'Intro email',
+              time: 'Mar 12 · 2:10 PM',
+              body: 'Followed up after the conference panel and shared workspace overview.'
+            }
+          ],
+          related: [
+            { id: 'forma-studio', group: 'Companies', type: 'Company', name: 'Forma Studio', rel: 'Founder', canOpenFull: true,
+              fields: [
+                { label: 'Domain', value: 'formastudio.example' },
+                { label: 'Focus', value: 'Brand & product design studio' },
+                { label: 'Location', value: 'Portland, OR' }
+              ]
+            },
+            { id: 'robin-chen', group: 'People', type: 'Contact', name: 'Robin Chen', rel: 'Colleague · Design Director', canOpenFull: true,
+              fields: [
+                { label: 'Company', value: 'Forma Studio' },
+                { label: 'Email', value: 'robin@formastudio.example' },
+                { label: 'Status', value: 'Warm intro' }
+              ]
+            },
+            { id: 'studio-collab', group: 'Opportunities', type: 'Opportunity', name: 'Studio collaboration', rel: 'Early discussion', canOpenFull: false,
+              fields: [
+                { label: 'Stage', value: 'Discovery' },
+                { label: 'Company', value: 'Forma Studio' },
+                { label: 'Next step', value: 'Scope workshop in April' }
+              ]
+            },
+            { id: 'note-discovery', group: 'Notes', type: 'Note', name: 'Discovery conversation', rel: 'Today · Linked note', canOpenFull: false,
+              fields: [
+                { label: 'Recorded', value: 'Today · 9:15 AM' },
+                { label: 'Summary', value: 'Walked through Forma Studio needs; Alex mentioned stepping into Founder & CEO role.' }
+              ]
+            }
+          ]
+        },
+
+        'robin-chen': {
+          id: 'robin-chen',
+          kind: 'contact',
+          parentLabel: 'Contacts',
+          initials: 'RC',
+          name: 'Robin Chen',
+          role: 'Design Director',
+          companyId: 'forma-studio',
+          companyName: 'Forma Studio',
+          status: 'Warm intro',
+          contextHeading: 'Design systems lead at Forma Studio',
+          contextBody: 'Introduced by Alex Morgan as the day-to-day partner for the Studio collaboration.',
+          properties: [
+            { label: 'Company', value: 'Forma Studio', peekId: 'forma-studio' },
+            { label: 'Email', value: 'robin@formastudio.example' },
+            { label: 'Title', value: 'Design Director', key: 'role' },
+            { label: 'Location', value: 'Portland, OR' },
+            { label: 'Source', value: 'Introduced by Alex Morgan' }
+          ],
+          timeline: [
+            {
+              title: 'Added via Forma Studio',
+              time: 'Yesterday · 4:40 PM',
+              body: 'Alex looped Robin into the thread ahead of the April scope workshop.'
+            }
+          ],
+          related: [
+            { id: 'forma-studio', group: 'Companies', type: 'Company', name: 'Forma Studio', rel: 'Design Director', canOpenFull: true,
+              fields: [
+                { label: 'Domain', value: 'formastudio.example' },
+                { label: 'Location', value: 'Portland, OR' }
+              ]
+            },
+            { id: 'alex-morgan', group: 'People', type: 'Contact', name: 'Alex Morgan', rel: 'Colleague · Founder', canOpenFull: true,
+              fields: [
+                { label: 'Company', value: 'Forma Studio' },
+                { label: 'Email', value: 'alex@formastudio.example' }
+              ]
+            },
+            { id: 'studio-collab', group: 'Opportunities', type: 'Opportunity', name: 'Studio collaboration', rel: 'Contributor', canOpenFull: false,
+              fields: [
+                { label: 'Stage', value: 'Discovery' },
+                { label: 'Next step', value: 'Scope workshop in April' }
+              ]
+            }
+          ]
+        },
+
+        'forma-studio': {
+          id: 'forma-studio',
+          kind: 'company',
+          parentLabel: 'Companies',
+          initials: 'FS',
+          name: 'Forma Studio',
+          role: 'Brand & product design studio',
+          companyId: null,
+          companyName: null,
+          status: 'Active partner',
+          contextHeading: 'Independent design studio in Portland',
+          contextBody: 'Small multidisciplinary team exploring a Q3 collaboration with Juan’s Studio.',
+          properties: [
+            { label: 'Domain', value: 'formastudio.example' },
+            { label: 'Focus', value: 'Brand & product design', key: 'role' },
+            { label: 'Location', value: 'Portland, OR' },
+            { label: 'Primary contact', value: 'Alex Morgan', peekId: 'alex-morgan' }
+          ],
+          timeline: [
+            {
+              title: 'Discovery conversation',
+              time: 'Today · 9:15 AM',
+              body: 'Reviewed studio collaboration goals with Alex Morgan.'
+            }
+          ],
+          related: [
+            { id: 'alex-morgan', group: 'People', type: 'Contact', name: 'Alex Morgan', rel: 'Founder', canOpenFull: true,
+              fields: [
+                { label: 'Email', value: 'alex@formastudio.example' },
+                { label: 'Status', value: 'In conversation' }
+              ]
+            },
+            { id: 'robin-chen', group: 'People', type: 'Contact', name: 'Robin Chen', rel: 'Design Director', canOpenFull: true,
+              fields: [
+                { label: 'Email', value: 'robin@formastudio.example' },
+                { label: 'Status', value: 'Warm intro' }
+              ]
+            },
+            { id: 'studio-collab', group: 'Opportunities', type: 'Opportunity', name: 'Studio collaboration', rel: 'Active thread', canOpenFull: false,
+              fields: [
+                { label: 'Stage', value: 'Discovery' },
+                { label: 'Next step', value: 'Scope workshop in April' }
+              ]
+            },
+            { id: 'note-discovery', group: 'Notes', type: 'Note', name: 'Discovery conversation', rel: 'Today · Linked note', canOpenFull: false,
+              fields: [
+                { label: 'Recorded', value: 'Today · 9:15 AM' },
+                { label: 'Summary', value: 'Walked through Forma Studio needs and next steps.' }
+              ]
+            }
+          ]
+        }
+      };
+
+      const contactOrder = ['alex-morgan', 'robin-chen'];
+      const accessGrants = [
+        { target: 'Juan', role: 'Owner', level: 'Full access', expiry: '—' },
+        { target: 'Design Team', role: 'Team (demo share)', level: 'Can view', expiry: 'May 30, 2026' }
+      ];
+
+      let currentSection = 'contacts'; // 'contacts' | 'companies' | 'approvals'
+      let currentRecordId = 'alex-morgan';
+      let originRecordId = null;
+      let currentTab = 'overview';
+      let relatedMode = 'list';
+      let currentPeekItem = null;
+      let omyState = 'pending'; // 'pending' | 'approved' | 'rejected'
+      let simChanged = false;
+
+      // Elements
+      const recordView = document.getElementById('recordView');
+      const approvalsView = document.getElementById('approvalsView');
+      const returnBar = document.getElementById('returnBar');
+      const returnText = document.getElementById('returnText');
+      const returnBtn = document.getElementById('returnBtn');
+      const returnBtnLabel = document.getElementById('returnBtnLabel');
+
+      function iconForType(type) {
+        if (type === 'Company') {
+          return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"></rect><line x1="9" y1="8" x2="9" y2="8.01"></line><line x1="15" y1="8" x2="15" y2="8.01"></line><line x1="9" y1="12" x2="9" y2="12.01"></line><line x1="15" y1="12" x2="15" y2="12.01"></line><line x1="9" y1="17" x2="15" y2="17"></line></svg>';
+        }
+        if (type === 'Contact') {
+          return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M5 20a7 7 0 0 1 14 0"></path></svg>';
+        }
+        if (type === 'Opportunity') {
+          return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 3 15 9 21 10 16.5 14.5 17.5 21 12 18 6.5 21 7.5 14.5 3 10 9 9 12 3"></polygon></svg>';
+        }
+        return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l5 5v13H6z"></path><polyline points="14 3 14 8 20 8"></polyline></svg>';
+      }
+
+      function renderNav() {
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          btn.setAttribute('aria-current', btn.dataset.nav === currentSection ? 'page' : 'false');
+        });
+        document.getElementById('approvalNavDot').style.display = omyState === 'pending' ? 'inline-block' : 'none';
+      }
+
+      function renderRecord() {
+        const rec = records[currentRecordId];
+        if (!rec) return;
+
+        recordView.classList.remove('hidden');
+        approvalsView.classList.add('hidden');
+
+        // Breadcrumb & Pager
+        document.getElementById('crumbParent').textContent = rec.parentLabel;
+        document.getElementById('crumbCurrent').textContent = rec.name;
+
+        const pagerWrap = document.querySelector('.record-pager');
+        if (rec.kind === 'contact') {
+          pagerWrap.classList.remove('hidden');
+          const idx = contactOrder.indexOf(rec.id);
+          document.getElementById('pagerCount').textContent = (idx + 1) + ' of ' + contactOrder.length;
+        } else {
+          pagerWrap.classList.add('hidden');
+        }
+
+        // Return bar
+        if (originRecordId && originRecordId !== currentRecordId) {
+          const orig = records[originRecordId];
+          returnText.textContent = 'Viewing ' + rec.name + ' (navigated from ' + orig.name + ')';
+          returnBtnLabel.textContent = 'Back to ' + orig.name;
+          returnBar.classList.add('visible');
+        } else {
+          returnBar.classList.remove('visible');
+        }
+
+        // Header Identity
+        const avatar = document.getElementById('recAvatar');
+        avatar.textContent = rec.initials;
+        avatar.classList.toggle('company', rec.kind === 'company');
+        document.getElementById('recName').textContent = rec.name;
+        document.getElementById('recStatus').textContent = rec.status;
+        document.getElementById('recSubtitle').textContent = rec.companyName ? (rec.role + ' at ' + rec.companyName) : rec.role;
+
+        // Tab counts
+        document.getElementById('activityCount').textContent = rec.timeline.length;
+        document.getElementById('relatedCount').textContent = rec.related.length;
+
+        // Properties
+        const propList = document.getElementById('propertiesList');
+        propList.innerHTML = '';
+        rec.properties.forEach(p => {
+          const row = document.createElement('div');
+          row.className = 'prop-row';
+          const valHtml = p.peekId
+            ? '<button type="button" class="prop-link" data-peek-id="' + p.peekId + '">' + p.value + ' ›</button>'
+            : '<span class="prop-value">' + p.value + '</span>';
+          row.innerHTML = '<dt class="prop-label">' + p.label + '</dt><dd style="margin:0;">' + valHtml + '</dd>';
+          propList.appendChild(row);
+        });
+
+        // Context
+        document.getElementById('contextHeading').textContent = rec.contextHeading;
+        document.getElementById('contextBody').textContent = rec.contextBody;
+
+        // Omy card only on Alex Morgan
+        document.getElementById('omyInlineCard').classList.toggle('hidden', rec.id !== 'alex-morgan');
+        renderOmyState();
+
+        // Timelines
+        const renderTimelineInto = (el, items) => {
+          el.innerHTML = items.map(item => (
+            '<article class="timeline-item">' +
+              '<div class="timeline-head">' +
+                '<h3 class="timeline-title">' + item.title + '</h3>' +
+                '<span class="timeline-time">' + item.time + '</span>' +
+              '</div>' +
+              '<p class="timeline-body">' + item.body + '</p>' +
+            '</article>'
+          )).join('');
+        };
+        renderTimelineInto(document.getElementById('overviewTimeline'), rec.timeline.slice(0, 3));
+        renderTimelineInto(document.getElementById('fullTimeline'), rec.timeline);
+
+        // Overview Related Rail
+        const rail = document.getElementById('overviewRelatedList');
+        rail.innerHTML = rec.related.map((item, idx) => (
+          '<button type="button" class="related-item" data-rel-index="' + idx + '">' +
+            '<span class="related-item-left">' +
+              '<span class="related-icon" aria-hidden="true">' + iconForType(item.type) + '</span>' +
+              '<span class="related-meta">' +
+                '<span class="related-name" style="display:block;">' + item.name + '</span>' +
+                '<span class="related-sub" style="display:block;">' + item.type + ' · ' + item.rel + '</span>' +
+              '</span>' +
+            '</span>' +
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--subtle);flex-shrink:0;"><polyline points="9 18 15 12 9 6"></polyline></svg>' +
+          '</button>'
+        )).join('');
+
+        // Full Related Tab
+        document.getElementById('relatedSubjectName').textContent = rec.name;
+        renderRelatedTab(rec);
+        renderAccessTab();
+        switchTab(currentTab);
+      }
+
+      function renderRelatedTab(rec) {
+        const groups = {};
+        rec.related.forEach((item, idx) => {
+          if (!groups[item.group]) groups[item.group] = [];
+          groups[item.group].push({ item, idx });
+        });
+
+        const groupedEl = document.getElementById('relatedGroupedView');
+        groupedEl.innerHTML = Object.keys(groups).map(groupName => (
+          '<section class="card">' +
+            '<h3 class="card-title">' + groupName + ' (' + groups[groupName].length + ')</h3>' +
+            '<div class="related-list">' +
+              groups[groupName].map(({ item, idx }) => (
+                '<button type="button" class="related-item" data-rel-index="' + idx + '">' +
+                  '<span class="related-item-left">' +
+                    '<span class="related-icon" aria-hidden="true">' + iconForType(item.type) + '</span>' +
+                    '<span class="related-meta">' +
+                      '<span class="related-name" style="display:block;">' + item.name + '</span>' +
+                      '<span class="related-sub" style="display:block;">' + item.rel + '</span>' +
+                    '</span>' +
+                  '</span>' +
+                  '<span class="pill pill-neutral" style="font-size:11px;">Peek</span>' +
+                '</button>'
+              )).join('') +
+            '</div>' +
+          '</section>'
+        )).join('');
+
+        // Compact Relationship Map SVG
+        const mapEl = document.getElementById('relatedMapView');
+        const positions = [
+          { x: 110, y: 70 },
+          { x: 590, y: 70 },
+          { x: 110, y: 230 },
+          { x: 590, y: 230 }
+        ];
+        const lines = rec.related.map((item, i) => {
+          const p = positions[i % positions.length];
+          return '<line x1="350" y1="150" x2="' + p.x + '" y2="' + p.y + '" stroke="#d5dae7" stroke-width="1.75" />';
+        }).join('');
+
+        const nodes = rec.related.map((item, i) => {
+          const p = positions[i % positions.length];
+          return (
+            '<g class="map-node" tabindex="0" role="button" aria-label="Peek ' + item.name + '" data-rel-index="' + i + '">' +
+              '<rect x="' + (p.x - 95) + '" y="' + (p.y - 26) + '" width="190" height="52" rx="10" fill="#ffffff" stroke="#e6e9f1" stroke-width="1.5" />' +
+              '<text x="' + p.x + '" y="' + (p.y - 4) + '" text-anchor="middle" fill="#171f36" font-size="13" font-weight="600">' + item.name + '</text>' +
+              '<text x="' + p.x + '" y="' + (p.y + 14) + '" text-anchor="middle" fill="#5c667d" font-size="11">' + item.type + ' · ' + item.rel + '</text>' +
+            '</g>'
+          );
+        }).join('');
+
+        mapEl.innerHTML = (
+          '<svg class="map-svg" viewBox="0 0 700 300" role="img" aria-label="Relationship map for ' + rec.name + '">' +
+            lines +
+            '<g>' +
+              '<rect x="260" y="122" width="180" height="56" rx="12" fill="#eeebfb" stroke="#6c59cd" stroke-width="1.75" />' +
+              '<text x="350" y="147" text-anchor="middle" fill="#171f36" font-size="14" font-weight="700">' + rec.name + '</text>' +
+              '<text x="350" y="165" text-anchor="middle" fill="#6c59cd" font-size="11.5" font-weight="600">Current record</text>' +
+            '</g>' +
+            nodes +
+          '</svg>' +
+          '<p style="margin:12px 0 0;font-size:12.5px;color:var(--muted);">Select any connected node to open its side peek.</p>'
+        );
+      }
+
+      function renderAccessTab() {
+        const tbody = document.getElementById('accessTableBody');
+        tbody.innerHTML = accessGrants.map(g => (
+          '<tr>' +
+            '<td><strong>' + g.target + '</strong></td>' +
+            '<td>' + g.role + '</td>' +
+            '<td><span class="pill pill-neutral">' + g.level + '</span></td>' +
+            '<td>' + g.expiry + '</td>' +
+          '</tr>'
+        )).join('');
+      }
+
+      function renderOmyState() {
+        const pill1 = document.getElementById('omyStatusPill');
+        const pill2 = document.getElementById('queueStatusPill');
+        const alert1 = document.getElementById('omyAlert');
+        const alert2 = document.getElementById('queueAlert');
+        const approveBtns = [document.getElementById('omyApproveBtn'), document.getElementById('queueApproveBtn')];
+        const rejectBtns = [document.getElementById('omyRejectBtn'), document.getElementById('queueRejectBtn')];
+
+        document.getElementById('simChangedCheckbox').checked = simChanged;
+        document.getElementById('queueSimChanged').checked = simChanged;
+
+        [alert1, alert2].forEach(a => { a.className = 'omy-alert'; a.textContent = ''; });
+
+        if (omyState === 'approved') {
+          [pill1, pill2].forEach(p => { p.textContent = 'Approved'; p.className = 'pill pill-status'; });
+          approveBtns.forEach(b => b.disabled = true);
+          rejectBtns.forEach(b => b.disabled = true);
+          [alert1, alert2].forEach(a => {
+            a.textContent = 'Approved by Juan. Alex Morgan’s title updated to Founder & CEO (demo only).';
+            a.classList.add('visible', 'approved');
+          });
+        } else if (omyState === 'rejected') {
+          [pill1, pill2].forEach(p => { p.textContent = 'Rejected'; p.className = 'pill pill-neutral'; });
+          approveBtns.forEach(b => b.disabled = true);
+          rejectBtns.forEach(b => b.disabled = true);
+          [alert1, alert2].forEach(a => {
+            a.textContent = 'Suggestion rejected by Juan. Snapshot remains unchanged.';
+            a.classList.add('visible', 'rejected');
+          });
+        } else if (simChanged) {
+          [pill1, pill2].forEach(p => { p.textContent = 'Blocked'; p.className = 'pill pill-rose'; });
+          approveBtns.forEach(b => b.disabled = true);
+          rejectBtns.forEach(b => b.disabled = false);
+          [alert1, alert2].forEach(a => {
+            a.textContent = 'Approval blocked: this record changed after Omy’s snapshot. Re-review required — no agent auto-approval.';
+            a.classList.add('visible', 'blocked');
+          });
+        } else {
+          [pill1, pill2].forEach(p => { p.textContent = 'Pending'; p.className = 'pill pill-violet'; });
+          approveBtns.forEach(b => b.disabled = false);
+          rejectBtns.forEach(b => b.disabled = false);
+        }
+        renderNav();
+      }
+
+      function switchTab(tabName) {
+        currentTab = tabName;
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.setAttribute('aria-selected', btn.dataset.tab === tabName ? 'true' : 'false');
+        });
+        ['overview', 'activity', 'related', 'access'].forEach(t => {
+          document.getElementById('panel-' + t).classList.toggle('hidden', t !== tabName);
+        });
+      }
+
+      // Side Peek
+      function openPeek(item) {
+        currentPeekItem = item;
+        document.getElementById('peekType').textContent = item.type;
+        document.getElementById('peekTitle').textContent = item.name;
+        document.getElementById('peekSub').textContent = 'Relationship: ' + item.rel;
+
+        const fieldsEl = document.getElementById('peekFields');
+        fieldsEl.innerHTML = (item.fields || []).map(f => (
+          '<div class="prop-row"><dt class="prop-label">' + f.label + '</dt><dd class="prop-value" style="margin:0;">' + f.value + '</dd></div>'
+        )).join('');
+
+        const openFullBtn = document.getElementById('peekOpenFullBtn');
+        if (item.canOpenFull && records[item.id]) {
+          openFullBtn.classList.remove('hidden');
+          openFullBtn.textContent = 'Open full record';
+        } else {
+          openFullBtn.classList.add('hidden');
+        }
+
+        document.getElementById('peekBackdrop').classList.add('open');
+        const drawer = document.getElementById('peekDrawer');
+        drawer.classList.add('open');
+        drawer.setAttribute('aria-hidden', 'false');
+        document.getElementById('closePeekBtn').focus();
+      }
+
+      function closePeek() {
+        document.getElementById('peekBackdrop').classList.remove('open');
+        const drawer = document.getElementById('peekDrawer');
+        drawer.classList.remove('open');
+        drawer.setAttribute('aria-hidden', 'true');
+      }
+
+      // Event Listeners
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentSection = btn.dataset.nav;
+          if (currentSection === 'contacts') {
+            currentRecordId = 'alex-morgan';
+            originRecordId = null;
+            renderRecord();
+          } else if (currentSection === 'companies') {
+            currentRecordId = 'forma-studio';
+            originRecordId = null;
+            renderRecord();
+          } else if (currentSection === 'approvals') {
+            recordView.classList.add('hidden');
+            approvalsView.classList.remove('hidden');
+            returnBar.classList.remove('visible');
+            renderOmyState();
+          }
+          renderNav();
+        });
+      });
+
+      document.getElementById('brandHome').addEventListener('click', () => {
+        currentSection = 'contacts';
+        currentRecordId = 'alex-morgan';
+        originRecordId = null;
+        currentTab = 'overview';
+        renderRecord();
+        renderNav();
+      });
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById('viewAllActivityBtn').addEventListener('click', () => switchTab('activity'));
+      document.getElementById('viewAllRelatedBtn').addEventListener('click', () => switchTab('related'));
+
+      // Related list & map clicks
+      document.addEventListener('click', e => {
+        const relBtn = e.target.closest('[data-rel-index]');
+        if (relBtn) {
+          const rec = records[currentRecordId];
+          const item = rec.related[Number(relBtn.dataset.relIndex)];
+          if (item) openPeek(item);
+          return;
+        }
+        const peekProp = e.target.closest('[data-peek-id]');
+        if (peekProp) {
+          const rec = records[currentRecordId];
+          const found = rec.related.find(r => r.id === peekProp.dataset.peekId);
+          if (found) openPeek(found);
+        }
+      });
+
+      // Related Mode Toggle
+      document.getElementById('relatedModeList').addEventListener('click', () => {
+        relatedMode = 'list';
+        document.getElementById('relatedModeList').setAttribute('aria-pressed', 'true');
+        document.getElementById('relatedModeMap').setAttribute('aria-pressed', 'false');
+        document.getElementById('relatedGroupedView').classList.remove('hidden');
+        document.getElementById('relatedMapView').classList.add('hidden');
+      });
+
+      document.getElementById('relatedModeMap').addEventListener('click', () => {
+        relatedMode = 'map';
+        document.getElementById('relatedModeList').setAttribute('aria-pressed', 'false');
+        document.getElementById('relatedModeMap').setAttribute('aria-pressed', 'true');
+        document.getElementById('relatedGroupedView').classList.add('hidden');
+        document.getElementById('relatedMapView').classList.remove('hidden');
+      });
+
+      // Peek controls
+      document.getElementById('closePeekBtn').addEventListener('click', closePeek);
+      document.getElementById('peekCloseSecondary').addEventListener('click', closePeek);
+      document.getElementById('peekBackdrop').addEventListener('click', closePeek);
+
+      document.getElementById('peekOpenFullBtn').addEventListener('click', () => {
+        if (!currentPeekItem || !records[currentPeekItem.id]) return;
+        if (!originRecordId) originRecordId = currentRecordId;
+        currentRecordId = currentPeekItem.id;
+        currentSection = records[currentRecordId].kind === 'company' ? 'companies' : 'contacts';
+        currentTab = 'overview';
+        closePeek();
+        renderRecord();
+        renderNav();
+      });
+
+      returnBtn.addEventListener('click', () => {
+        if (!originRecordId) return;
+        currentRecordId = originRecordId;
+        originRecordId = null;
+        currentSection = records[currentRecordId].kind === 'company' ? 'companies' : 'contacts';
+        currentTab = 'overview';
+        renderRecord();
+        renderNav();
+      });
+
+      // Prev / Next Record
+      document.getElementById('prevRecordBtn').addEventListener('click', () => {
+        const idx = contactOrder.indexOf(currentRecordId);
+        currentRecordId = contactOrder[(idx - 1 + contactOrder.length) % contactOrder.length];
+        originRecordId = null;
+        renderRecord();
+      });
+
+      document.getElementById('nextRecordBtn').addEventListener('click', () => {
+        const idx = contactOrder.indexOf(currentRecordId);
+        currentRecordId = contactOrder[(idx + 1) % contactOrder.length];
+        originRecordId = null;
+        renderRecord();
+      });
+
+      // Omy Approve / Reject / Simulate Changed
+      const handleApprove = () => {
+        if (simChanged) return;
+        omyState = 'approved';
+        records['alex-morgan'].role = 'Founder & CEO';
+        const roleProp = records['alex-morgan'].properties.find(p => p.key === 'role');
+        if (roleProp) roleProp.value = 'Founder & CEO';
+        renderOmyState();
+        if (currentSection !== 'approvals') renderRecord();
+      };
+
+      const handleReject = () => {
+        omyState = 'rejected';
+        renderOmyState();
+      };
+
+      document.getElementById('omyApproveBtn').addEventListener('click', handleApprove);
+      document.getElementById('queueApproveBtn').addEventListener('click', handleApprove);
+      document.getElementById('omyRejectBtn').addEventListener('click', handleReject);
+      document.getElementById('queueRejectBtn').addEventListener('click', handleReject);
+
+      document.getElementById('simChangedCheckbox').addEventListener('change', e => {
+        simChanged = e.target.checked;
+        renderOmyState();
+      });
+      document.getElementById('queueSimChanged').addEventListener('change', e => {
+        simChanged = e.target.checked;
+        renderOmyState();
+      });
+      document.getElementById('queueOpenRecordBtn').addEventListener('click', () => {
+        currentSection = 'contacts';
+        currentRecordId = 'alex-morgan';
+        renderRecord();
+        renderNav();
+      });
+
+      // Native Dialogs
+      document.querySelectorAll('[data-close-dialog]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById(btn.dataset.closeDialog).close();
+        });
+      });
+
+      const openShare = () => document.getElementById('shareDialog').showModal();
+      document.getElementById('openShareBtn').addEventListener('click', openShare);
+      document.getElementById('accessShareBtn').addEventListener('click', openShare);
+
+      document.getElementById('shareForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const target = document.getElementById('shareTarget').value.trim();
+        const level = document.getElementById('shareLevel').value;
+        const expiry = document.getElementById('shareExpiry').value || 'No expiry';
+        if (target) {
+          accessGrants.push({ target, role: 'Human / team (demo)', level, expiry });
+          renderAccessTab();
+        }
+        e.target.reset();
+        document.getElementById('shareDialog').close();
+        switchTab('access');
+      });
+
+      document.getElementById('openEditBtn').addEventListener('click', () => {
+        const rec = records[currentRecordId];
+        document.getElementById('editRole').value = rec.role;
+        document.getElementById('editStatus').value = rec.status;
+        document.getElementById('editDialog').showModal();
+      });
+
+      document.getElementById('editForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const rec = records[currentRecordId];
+        rec.role = document.getElementById('editRole').value.trim() || rec.role;
+        rec.status = document.getElementById('editStatus').value;
+        const roleProp = rec.properties.find(p => p.key === 'role');
+        if (roleProp) roleProp.value = rec.role;
+        document.getElementById('editDialog').close();
+        renderRecord();
+      });
+
+      const openNote = () => document.getElementById('noteDialog').showModal();
+      document.getElementById('openNoteBtn').addEventListener('click', openNote);
+      document.getElementById('activityAddNoteBtn').addEventListener('click', openNote);
+
+      document.getElementById('noteForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const title = document.getElementById('noteTitle').value.trim();
+        const body = document.getElementById('noteBody').value.trim();
+        if (title && body) {
+          records[currentRecordId].timeline.unshift({ title, time: 'Just now (demo)', body });
+          renderRecord();
+        }
+        e.target.reset();
+        document.getElementById('noteDialog').close();
+      });
+
+      // Global Search
+      const searchInput = document.getElementById('globalSearch');
+      const searchResults = document.getElementById('searchResults');
+      const searchable = [
+        { id: 'alex-morgan', name: 'Alex Morgan', type: 'Contact' },
+        { id: 'robin-chen', name: 'Robin Chen', type: 'Contact' },
+        { id: 'forma-studio', name: 'Forma Studio', type: 'Company' }
+      ];
+
+      searchInput.addEventListener('input', () => {
+        const q = searchInput.value.trim().toLowerCase();
+        if (!q) {
+          searchResults.classList.remove('open');
+          return;
+        }
+        const matches = searchable.filter(s => s.name.toLowerCase().includes(q) || s.type.toLowerCase().includes(q));
+        searchResults.innerHTML = matches.length
+          ? matches.map(m => '<button type="button" class="search-item" data-jump-id="' + m.id + '"><span class="search-item-name">' + m.name + '</span><span class="search-item-type">' + m.type + '</span></button>').join('')
+          : '<div style="padding:8px 10px;font-size:12.5px;color:var(--muted);">No matching demo records</div>';
+        searchResults.classList.add('open');
+      });
+
+      searchResults.addEventListener('click', e => {
+        const btn = e.target.closest('[data-jump-id]');
+        if (!btn) return;
+        currentRecordId = btn.dataset.jumpId;
+        currentSection = records[currentRecordId].kind === 'company' ? 'companies' : 'contacts';
+        originRecordId = null;
+        searchInput.value = '';
+        searchResults.classList.remove('open');
+        renderRecord();
+        renderNav();
+      });
+
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          closePeek();
+          searchResults.classList.remove('open');
+        }
+      });
+
+      // Initial render
+      renderRecord();
+      renderNav();
+    })();
+  </script>
+</body>
+</html>

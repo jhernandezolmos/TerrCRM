@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Terr — Plain HTML widget specimen</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="pages-kit.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        background: var(--terr-color-background-canvas);
+        font: 14px/1.5 var(--terr-font-ui);
+        color: var(--terr-color-text-primary);
+      }
+      main {
+        max-width: 480px;
+        margin: auto;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0;
+      }
+      h2 {
+        font-size: 16px;
+        margin: 0;
+      }
+      p {
+        margin: 0;
+      }
+      small {
+        font-size: 12px;
+      }
+      .t-muted {
+        margin-bottom: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="t-stack">
+      <h1>Plain HTML, native Terr styling.</h1>
+      <p class="t-muted">
+        Static widget specimen. No live bridge, record data, storage or action.
+      </p>
+      <section class="t-card t-stack">
+        <div class="t-row">
+          <h2>Relationship context</h2>
+          <span class="t-badge">Demo</span>
+        </div>
+        <p>
+          Keep a short note beside the record. The real widget would read
+          permitted data through the viewer’s bridge.
+        </p>
+        <label class="t-field"
+          >Next step<input
+            class="t-input"
+            value="Outline the studio collaboration"
+            readonly
+          /><small
+            >Fictional example · Editing is disabled in this specimen.</small
+          ></label
+        >
+        <div class="t-row">
+          <button class="t-btn t-btn--primary" type="button" disabled>
+            Save note</button
+          ><button class="t-btn t-btn--small" type="button" disabled>
+            Open context
+          </button>
+        </div>
+      </section>
+      <section class="t-card">
+        <div class="t-empty">
+          <strong>No tasks to display.</strong>
+          <p>
+            A production widget must distinguish no results from loading,
+            unavailable data or missing permission.
+          </p>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

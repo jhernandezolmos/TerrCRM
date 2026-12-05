@@ -1,0 +1,72 @@
+{
+  "method": "WCAG relative luminance, sRGB, opaque colors",
+  "date": "2026-12-05",
+  "pairs": [
+    {
+      "pair": "Body on white",
+      "foreground": "#28334A",
+      "background": "#FFFFFF",
+      "ratio": 12.63
+    },
+    {
+      "pair": "Secondary on canvas",
+      "foreground": "#667188",
+      "background": "#F7F8FC",
+      "ratio": 4.62
+    },
+    {
+      "pair": "Quiet on canvas",
+      "foreground": "#687186",
+      "background": "#F7F8FC",
+      "ratio": 4.61
+    },
+    {
+      "pair": "White on violet",
+      "foreground": "#FFFFFF",
+      "background": "#6954C7",
+      "ratio": 5.69
+    },
+    {
+      "pair": "Midnight on lilac",
+      "foreground": "#171F36",
+      "background": "#AC9AF0",
+      "ratio": 6.72
+    },
+    {
+      "pair": "Info",
+      "foreground": "#6550AE",
+      "background": "#EEEBFB",
+      "ratio": 5.41
+    },
+    {
+      "pair": "Success",
+      "foreground": "#2F7157",
+      "background": "#E8F3ED",
+      "ratio": 5.1
+    },
+    {
+      "pair": "Warning",
+      "foreground": "#866017",
+      "background": "#FBF1D9",
+      "ratio": 5.05
+    },
+    {
+      "pair": "Danger",
+      "foreground": "#B03049",
+      "background": "#FCEBF0",
+      "ratio": 5.43
+    },
+    {
+      "pair": "Control border on white",
+      "foreground": "#818BA1",
+      "background": "#FFFFFF",
+      "ratio": 3.42
+    },
+    {
+      "pair": "Focus on white",
+      "foreground": "#6954C7",
+      "background": "#FFFFFF",
+      "ratio": 5.69
+    }
+  ]
+}

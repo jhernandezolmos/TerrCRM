@@ -68,6 +68,12 @@ Open questions sit in the table at the end, with the milestone they block. Style
   of several sandboxed iframes on one record screen is NOT VERIFIED: measure in milestone P (widgets load lazily,
   max 8 per screen as an initial default).
 
+## D9 — 2026-12-05 — Terr identity and UI reference kit
+- Decision (Juan): keep the lilac tile with an italic lowercase t, the upright bold terr wordmark and lilac period; preserve the italic/upright contrast. Prefer top navigation for the app.
+- Material: `design/terr-app/system/` is the coding-agent reference kit: source image, vector/raster assets, JSON/CSS tokens, brand/type rules, component contracts, page patterns, implementation notes and a local visual reference.
+- Scope: logo direction and top-navigation preference are user choices. Vector reconstruction, measurements and detailed token/component defaults are authored implementation guidance, not additional user approvals or a claim that the original font is identified. Earlier sidebar/Canva alternatives do not override the selected direction.
+- Consequences: UI agents start with `design/terr-app/system/AGENT-GUIDE.md`. Visual artifacts do not close milestone D or authorize missing domain/backend behavior. Security and command contracts continue to govern every action.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

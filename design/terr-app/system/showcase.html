@@ -1,0 +1,932 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#171f36" />
+    <title>Terr — Design reference kit</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="icon" href="assets/terr-favicon.svg" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--terr-color-text-primary);
+        background: var(--terr-color-background-canvas);
+        font: var(--terr-weight-regular) var(--terr-type-body) /
+          var(--terr-line-height-ui) var(--terr-font-ui);
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      a:focus-visible,
+      button:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--terr-color-border-focus);
+        outline-offset: 3px;
+      }
+      header {
+        height: var(--terr-size-topbar);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 40px;
+        border-bottom: 1px solid var(--terr-color-border-subtle);
+        background: var(--terr-color-background-surface);
+        gap: 20px;
+      }
+      header img {
+        display: block;
+        width: 132px;
+        height: auto;
+      }
+      header nav {
+        display: flex;
+        gap: 26px;
+        font-size: var(--terr-type-caption);
+        color: var(--terr-color-text-secondary);
+      }
+      .version {
+        font-size: var(--terr-type-caption);
+        color: var(--terr-color-text-quiet);
+      }
+      main {
+        max-width: 1280px;
+        padding: 48px 40px;
+        margin: auto;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: var(--terr-type-display);
+        font-weight: 500;
+        line-height: 1.2;
+        letter-spacing: -1.5px;
+      }
+      h2 {
+        font-size: var(--terr-type-section);
+        font-weight: 600;
+        letter-spacing: -0.3px;
+      }
+      h3 {
+        font-size: var(--terr-type-body);
+        font-weight: 600;
+      }
+      .eyebrow {
+        font-size: var(--terr-type-caption);
+        color: var(--terr-color-text-quiet);
+        letter-spacing: 1.6px;
+        margin-bottom: 14px;
+      }
+      .intro {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 30px;
+        margin-bottom: 32px;
+      }
+      .intro p {
+        max-width: 470px;
+        color: var(--terr-color-text-secondary);
+        line-height: 1.7;
+      }
+      .intro em {
+        font-family: var(--terr-font-editorial);
+        font-weight: 400;
+      }
+      .logo-pair {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        border: 1px solid var(--terr-color-border-subtle);
+        border-radius: 16px;
+        overflow: hidden;
+      }
+      .logo-tile {
+        min-height: 240px;
+        padding: 30px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        position: relative;
+        background: var(--terr-color-background-surface);
+      }
+      .logo-tile.dark {
+        background: var(--terr-color-brand-midnight);
+        color: white;
+      }
+      .logo-tile > img {
+        width: 280px;
+        max-width: 100%;
+        height: auto;
+      }
+      .logo-caption {
+        position: absolute;
+        left: 25px;
+        bottom: 20px;
+        font-size: 12px;
+        color: var(--terr-color-text-secondary);
+      }
+      .dark .logo-caption {
+        color: #c6c1de;
+      }
+      .logo-comment {
+        font-size: 12px;
+        color: var(--terr-color-text-secondary);
+        padding: 16px 0;
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+      }
+      .section-title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin: 38px 0 20px;
+      }
+      .section-title span {
+        font-size: 12px;
+        color: var(--terr-color-text-quiet);
+      }
+      .type-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+      }
+      .card {
+        padding: 24px;
+        border: 1px solid var(--terr-color-border-subtle);
+        border-radius: var(--terr-radius-card);
+        background: var(--terr-color-background-surface);
+      }
+      .type-example {
+        font-size: 32px;
+        font-weight: 600;
+        letter-spacing: -0.9px;
+        line-height: 1.25;
+        margin: 15px 0;
+      }
+      .editorial {
+        font-family: var(--terr-font-editorial);
+        font-weight: 400;
+      }
+      .type-example em {
+        font-weight: 400;
+      }
+      .meta {
+        font-size: 12px;
+        color: var(--terr-color-text-secondary);
+        line-height: 1.7;
+      }
+      .caps {
+        font-size: 12px;
+        color: var(--terr-color-text-secondary);
+        font-weight: 500;
+      }
+      .palette {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 14px;
+      }
+      .swatch {
+        border-radius: 8px;
+        overflow: hidden;
+        background: white;
+        border: 1px solid var(--terr-color-border-subtle);
+      }
+      .swatch-color {
+        height: 68px;
+      }
+      .swatch-info {
+        padding: 12px;
+        font-size: 12px;
+      }
+      .swatch-info strong {
+        display: block;
+        font-weight: 500;
+      }
+      .swatch-info code {
+        display: block;
+        color: var(--terr-color-text-secondary);
+        font-size: 11px;
+        margin-top: 3px;
+      }
+      .component-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 20px;
+      }
+      .component-grid h3 {
+        margin-bottom: 20px;
+      }
+      .button-row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+      }
+      button,
+      .button {
+        font: 500 13px/1.5 var(--terr-font-ui);
+        padding: 9px 13px;
+        min-height: 40px;
+        border-radius: var(--terr-radius-control);
+        border: 1px solid var(--terr-color-border-control);
+        background: var(--terr-color-background-surface);
+        color: var(--terr-color-text-primary);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+      .primary {
+        color: white;
+        background: var(--terr-color-brand-violet);
+        border-color: var(--terr-color-brand-violet);
+      }
+      button {
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .quiet {
+        border-color: transparent;
+        background: transparent;
+        color: var(--terr-color-brand-violet);
+      }
+      .danger {
+        color: var(--terr-color-status-danger-text);
+        background: var(--terr-color-status-danger-surface);
+        border-color: var(--terr-color-status-danger-text);
+      }
+      .focused {
+        outline: 2px solid var(--terr-color-border-focus);
+        outline-offset: 3px;
+      }
+      .field-label {
+        font-size: 13px;
+        font-weight: 500;
+        display: block;
+        margin-bottom: 8px;
+      }
+      input {
+        font: 400 14px/1.5 var(--terr-font-ui);
+        padding: 9px 12px;
+        border: 1px solid var(--terr-color-border-control);
+        border-radius: 6px;
+        min-height: 40px;
+        width: 100%;
+        color: var(--terr-color-text-primary);
+      }
+      input[aria-invalid="true"] {
+        border-color: var(--terr-color-status-danger-text);
+      }
+      .field-help {
+        font-size: 12px;
+        color: var(--terr-color-text-secondary);
+        margin: 7px 0 15px;
+      }
+      .field-error {
+        font-size: 12px;
+        color: var(--terr-color-status-danger-text);
+        margin-top: 7px;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border-radius: 5px;
+        padding: 4px 8px;
+        font-size: 12px;
+        background: var(--terr-color-status-info-surface);
+        color: var(--terr-color-status-info-text);
+        margin: 0 6px 10px 0;
+      }
+      .badge:before {
+        content: "";
+        width: 4px;
+        height: 4px;
+        background: currentColor;
+        border-radius: 50%;
+      }
+      .success {
+        background: var(--terr-color-status-success-surface);
+        color: var(--terr-color-status-success-text);
+      }
+      .warning {
+        background: var(--terr-color-status-warning-surface);
+        color: var(--terr-color-status-warning-text);
+      }
+      .error {
+        background: var(--terr-color-status-danger-surface);
+        color: var(--terr-color-status-danger-text);
+      }
+      .record-demo {
+        padding: 0;
+        overflow: hidden;
+      }
+      .demo-topbar {
+        display: flex;
+        align-items: center;
+        gap: 30px;
+        padding: 17px 24px;
+        border-bottom: 1px solid var(--terr-color-border-subtle);
+        font-size: 12px;
+      }
+      .demo-topbar img {
+        width: 105px;
+        height: auto;
+      }
+      .demo-topbar span {
+        color: var(--terr-color-text-secondary);
+      }
+      .demo-topbar .active {
+        color: var(--terr-color-brand-violet);
+        font-weight: 600;
+      }
+      .demo-topbar small {
+        margin-left: auto;
+        color: var(--terr-color-text-quiet);
+      }
+      .demo-content {
+        padding: 24px;
+      }
+      .breadcrumb {
+        font-size: 12px;
+        color: var(--terr-color-text-secondary);
+        margin-bottom: 20px;
+      }
+      .record-title {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+      }
+      .avatar {
+        height: 54px;
+        width: 54px;
+        display: grid;
+        place-items: center;
+        background: var(--terr-color-brand-mist);
+        color: var(--terr-color-brand-violet);
+        border-radius: 14px;
+        font-size: 18px;
+      }
+      .record-title h2 {
+        font-size: 28px;
+      }
+      .record-title p {
+        font-size: 12px;
+        color: var(--terr-color-text-secondary);
+        margin-top: 4px;
+      }
+      .record-title .button {
+        margin-left: auto;
+      }
+      .tabs {
+        display: flex;
+        gap: 25px;
+        border-bottom: 1px solid var(--terr-color-border-subtle);
+        margin: 25px 0;
+        font-size: 13px;
+        color: var(--terr-color-text-secondary);
+      }
+      .tabs span {
+        padding-bottom: 12px;
+      }
+      .tabs .active {
+        color: var(--terr-color-brand-violet);
+        border-bottom: 2px solid var(--terr-color-brand-violet);
+      }
+      .record-columns {
+        display: grid;
+        grid-template-columns: 210px minmax(0, 1fr) 230px;
+        gap: 20px;
+      }
+      .property {
+        font-size: 12px;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--terr-color-border-subtle);
+      }
+      .property span {
+        display: block;
+        color: var(--terr-color-text-secondary);
+        margin-bottom: 6px;
+      }
+      .context {
+        border: 1px solid #d2c8ee;
+        background: var(--terr-color-brand-mist);
+        border-radius: 8px;
+        padding: 20px;
+      }
+      .context p {
+        font-size: 23px;
+        font-family: var(--terr-font-editorial);
+        line-height: 1.4;
+        margin: 8px 0 12px;
+      }
+      .context small {
+        color: var(--terr-color-text-secondary);
+        font-size: 12px;
+      }
+      .related {
+        border: 1px solid var(--terr-color-border-subtle);
+        border-radius: 8px;
+        padding: 16px;
+      }
+      .related h3 {
+        margin-bottom: 15px;
+      }
+      .related div {
+        padding: 12px 0;
+        border-top: 1px solid var(--terr-color-border-subtle);
+        font-size: 13px;
+      }
+      .related small {
+        display: block;
+        color: var(--terr-color-text-secondary);
+        font-size: 12px;
+        margin-top: 3px;
+      }
+      .record-rule {
+        margin-top: 18px;
+        font-size: 12px;
+        color: var(--terr-color-text-secondary);
+      }
+      .rules {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+      }
+      .rules ul {
+        margin: 14px 0 0;
+        padding-left: 17px;
+        color: var(--terr-color-text-secondary);
+        font-size: 13px;
+        line-height: 1.9;
+      }
+      .rules a {
+        text-decoration: underline;
+      }
+      .asset-row {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        margin-top: 18px;
+        flex-wrap: wrap;
+      }
+      .asset-row img {
+        width: 44px;
+        height: 44px;
+      }
+      .asset-row a {
+        font-size: 12px;
+        color: var(--terr-color-brand-violet);
+        text-decoration: underline;
+      }
+      footer {
+        margin-top: 35px;
+        padding-top: 20px;
+        border-top: 1px solid var(--terr-color-border-subtle);
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+        font-size: 12px;
+        color: var(--terr-color-text-secondary);
+      }
+      @media (max-width: 960px) {
+        .intro {
+          display: block;
+        }
+        .intro p {
+          margin-top: 20px;
+        }
+        .palette {
+          grid-template-columns: repeat(3, 1fr);
+        }
+        .component-grid {
+          grid-template-columns: 1fr 1fr;
+        }
+        .component-grid > .card:last-child {
+          grid-column: 1/-1;
+        }
+        .record-columns {
+          grid-template-columns: 170px minmax(0, 1fr);
+        }
+        .record-columns > .related {
+          grid-column: 1/-1;
+        }
+        .record-columns > .related div {
+          display: inline-block;
+          margin-right: 20px;
+          min-width: 160px;
+        }
+        .record-columns > .related h3 {
+          margin-bottom: 5px;
+        }
+      }
+      @media (max-width: 640px) {
+        header {
+          height: auto;
+          min-height: 64px;
+          padding: 16px 20px;
+          flex-wrap: wrap;
+          gap: 15px;
+        }
+        header nav {
+          gap: 15px;
+        }
+        header .version {
+          display: none;
+        }
+        main {
+          padding: 30px 20px;
+        }
+        h1 {
+          font-size: 32px;
+        }
+        .logo-pair,
+        .type-grid,
+        .component-grid,
+        .rules {
+          grid-template-columns: 1fr;
+        }
+        .component-grid > .card:last-child {
+          grid-column: auto;
+        }
+        .logo-tile {
+          min-height: 205px;
+        }
+        .logo-comment {
+          display: block;
+        }
+        .logo-comment span {
+          display: block;
+          margin-bottom: 8px;
+        }
+        .section-title {
+          align-items: flex-start;
+          gap: 10px;
+          flex-direction: column;
+        }
+        .palette {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .record-columns {
+          grid-template-columns: 1fr;
+        }
+        .record-columns > .related {
+          grid-column: auto;
+        }
+        .demo-topbar {
+          gap: 16px;
+          flex-wrap: wrap;
+        }
+        .demo-topbar small {
+          display: none;
+        }
+        .demo-topbar img {
+          width: 90px;
+        }
+        .demo-content {
+          padding: 18px;
+        }
+        .record-title {
+          flex-wrap: wrap;
+        }
+        .record-title .button {
+          margin-left: 70px;
+        }
+        .record-title h2 {
+          font-size: 24px;
+        }
+        .tabs {
+          gap: 20px;
+          font-size: 12px;
+        }
+        .record-demo .tabs {
+          overflow: auto;
+        }
+        .type-example {
+          font-size: 28px;
+        }
+        .card {
+          padding: 20px;
+        }
+        .record-demo {
+          padding: 0;
+        }
+        input {
+          font-size: 16px;
+        }
+        button,
+        .button {
+          min-height: 44px;
+        }
+        footer {
+          display: block;
+          line-height: 1.8;
+        }
+        .asset-row {
+          gap: 13px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a href="#identity" aria-label="Terr design reference"
+        ><img src="assets/terr-logo-light.svg" alt="Terr"
+      /></a>
+      <nav aria-label="Reference sections">
+        <a href="#identity">Identity</a><a href="#type">Typography</a
+        ><a href="#components">Components</a
+        ><a href="AGENT-GUIDE.md">Agent guide ↗</a>
+      </nav>
+      <span class="version">DESIGN SYSTEM / v1.0</span>
+    </header>
+    <main>
+      <div class="intro" id="identity">
+        <div>
+          <div class="eyebrow">A REFERENCE FOR EVERY BUILD</div>
+          <h1>Precise interface.<br /><em>Human character.</em></h1>
+        </div>
+        <p>
+          The italic t gives Terr its character. The upright wordmark and
+          interface keep the work clear. Carry that contrast through with
+          restraint.
+        </p>
+      </div>
+      <div class="logo-pair">
+        <div class="logo-tile">
+          <img src="assets/terr-logo-light.svg" alt="Terr logo on white" /><span
+            class="logo-caption"
+            >Upright wordmark · Italic mark</span
+          >
+        </div>
+        <div class="logo-tile dark">
+          <img
+            src="assets/terr-logo-dark.svg"
+            alt="Terr logo on midnight"
+          /><span class="logo-caption">Selected identity · Reverse lockup</span>
+        </div>
+      </div>
+      <div class="logo-comment">
+        <span>Use the supplied vector. Preserve the lilac tile and period.</span
+        ><span>Logo artwork is outlined; no installed font required.</span>
+      </div>
+      <div class="section-title" id="type">
+        <h2>One identity. Two typographic roles.</h2>
+        <span>Italic for character. Upright for clarity.</span>
+      </div>
+      <div class="type-grid">
+        <div class="card">
+          <span class="caps">INTERFACE / UPRIGHT SANS</span>
+          <p class="type-example">Good connections<br />start here.</p>
+          <p class="meta">
+            Names, navigation, actions, forms and data.<br />Body 14px · Labels
+            13px · Metadata 12px.
+          </p>
+        </div>
+        <div class="card">
+          <span class="caps">CONTEXT / EDITORIAL SERIF</span>
+          <p class="type-example editorial">
+            A small update.<br /><em>A clearer picture.</em>
+          </p>
+          <p class="meta">
+            A short context headline or a human thought.<br />Keep the rest of
+            the interface upright.
+          </p>
+        </div>
+      </div>
+      <div class="section-title">
+        <h2>The working palette</h2>
+        <span>Semantic color tokens, not sampled screenshots.</span>
+      </div>
+      <div class="palette">
+        <div class="swatch">
+          <div
+            class="swatch-color"
+            style="background: var(--terr-color-brand-midnight)"
+          ></div>
+          <div class="swatch-info">
+            <strong>Midnight</strong><code>#171F36</code>
+          </div>
+        </div>
+        <div class="swatch">
+          <div
+            class="swatch-color"
+            style="background: var(--terr-color-brand-lilac)"
+          ></div>
+          <div class="swatch-info">
+            <strong>Lilac</strong><code>#AC9AF0</code>
+          </div>
+        </div>
+        <div class="swatch">
+          <div
+            class="swatch-color"
+            style="background: var(--terr-color-brand-violet)"
+          ></div>
+          <div class="swatch-info">
+            <strong>Violet</strong><code>#6954C7</code>
+          </div>
+        </div>
+        <div class="swatch">
+          <div
+            class="swatch-color"
+            style="background: var(--terr-color-brand-mist)"
+          ></div>
+          <div class="swatch-info">
+            <strong>Mist</strong><code>#EEEBFB</code>
+          </div>
+        </div>
+        <div class="swatch">
+          <div
+            class="swatch-color"
+            style="background: var(--terr-color-background-canvas)"
+          ></div>
+          <div class="swatch-info">
+            <strong>Canvas</strong><code>#F7F8FC</code>
+          </div>
+        </div>
+        <div class="swatch">
+          <div
+            class="swatch-color"
+            style="background: var(--terr-color-text-primary)"
+          ></div>
+          <div class="swatch-info">
+            <strong>Ink</strong><code>#28334A</code>
+          </div>
+        </div>
+      </div>
+      <div class="section-title" id="components">
+        <h2>Components that do their job</h2>
+        <span>Static specimens; no live actions.</span>
+      </div>
+      <div class="component-grid">
+        <section class="card">
+          <h3>Actions and states</h3>
+          <div class="button-row">
+            <span class="button primary">Save changes</span
+            ><span class="button">Cancel</span>
+          </div>
+          <div class="button-row">
+            <span class="button focused">Focus state</span
+            ><button type="button" disabled>Saving…</button>
+          </div>
+          <div class="button-row">
+            <span class="button quiet">Open full record →</span>
+          </div>
+          <p class="meta">
+            One primary action per task. Busy states prevent repeat submissions.
+          </p>
+        </section>
+        <section class="card">
+          <h3>Labels and validation</h3>
+          <label class="field-label" for="field-name">Job title</label
+          ><input id="field-name" value="Founder" readonly />
+          <p class="field-help">Visible labels stay above the field.</p>
+          <label class="field-label" for="field-error">Contact name</label
+          ><input
+            id="field-error"
+            value=""
+            aria-invalid="true"
+            aria-describedby="name-error"
+            readonly
+          />
+          <p class="field-error" id="name-error">Enter a contact name.</p>
+        </section>
+        <section class="card">
+          <h3>Meaning beyond color</h3>
+          <div>
+            <span class="badge">Needs review</span
+            ><span class="badge success">Executed</span
+            ><span class="badge warning">Conflict</span
+            ><span class="badge error">Failed</span>
+          </div>
+          <p class="meta">
+            Keep the status label. A color or dot is never the entire message.
+          </p>
+          <div
+            style="
+              margin-top: 20px;
+              font-family: var(--terr-font-editorial);
+              font-size: 22px;
+            "
+          >
+            <em>Omy proposes.</em><br />You stay in control.
+          </div>
+        </section>
+      </div>
+      <div class="section-title">
+        <h2>The default record-page composition</h2>
+        <span>Top navigation · Related side peek · Human review</span>
+      </div>
+      <section
+        class="card record-demo"
+        aria-label="Static record layout specimen"
+      >
+        <div class="demo-topbar">
+          <img src="assets/terr-logo-light.svg" alt="Terr" /><span
+            class="active"
+            >Contacts</span
+          ><span>Companies</span><span>Approvals</span
+          ><small>Fictional data · Static specimen</small>
+        </div>
+        <div class="demo-content">
+          <div class="breadcrumb">Contacts / Alex Morgan</div>
+          <div class="record-title">
+            <div class="avatar" aria-hidden="true">AM</div>
+            <div>
+              <h2>Alex Morgan</h2>
+              <p>Founder at Forma Studio · Owner: Juan · Private</p>
+            </div>
+            <span class="button">Share record</span>
+          </div>
+          <div class="tabs" aria-label="Static section examples">
+            <span class="active">Overview</span><span>Activity</span
+            ><span>Related</span><span>Access</span>
+          </div>
+          <div class="record-columns">
+            <div>
+              <h3>Properties</h3>
+              <div class="property"><span>Company</span>Forma Studio</div>
+              <div class="property"><span>Job title</span>Founder</div>
+              <div class="property"><span>Owner</span>Juan</div>
+            </div>
+            <div class="context">
+              <span class="caps">PINNED CONTEXT</span>
+              <p>
+                Start with something small.<br /><em
+                  >Make it worth building on.</em
+                >
+              </p>
+              <small
+                >Demo meeting note. Editorial emphasis stays in context, never
+                in controls.</small
+              >
+            </div>
+            <div class="related">
+              <h3>Related records</h3>
+              <div>
+                Forma Studio <small>Company · Primary relationship</small>
+              </div>
+              <div>Robin Chen <small>Contact · Introduced by</small></div>
+            </div>
+          </div>
+          <p class="record-rule">
+            Related cards open a side peek. Human approval stays explicit, one
+            record at a time.
+          </p>
+        </div>
+      </section>
+      <div class="section-title">
+        <h2>Keep the direction consistent</h2>
+        <span>Agents: start with the written contract.</span>
+      </div>
+      <div class="rules">
+        <section class="card">
+          <h3>Carry forward</h3>
+          <ul>
+            <li>The italic t and upright terr. pairing.</li>
+            <li>Top navigation, stable record locations and side peeks.</li>
+            <li>Readable type, quiet surfaces and violet human actions.</li>
+            <li>Real command results and permission-aware fields.</li>
+          </ul>
+        </section>
+        <section class="card">
+          <h3>Leave behind</h3>
+          <ul>
+            <li>Reconstructed text logos or a fully italic wordmark.</li>
+            <li>Tiny prototype text and white-on-lilac buttons.</li>
+            <li>Permanent sidebars adopted from older studies.</li>
+            <li>Fake saved states, agent approval or invented metrics.</li>
+          </ul>
+        </section>
+      </div>
+      <div class="asset-row">
+        <img src="assets/terr-mark.svg" alt="Terr app mark" /><a href="brand.md"
+          >Logo rules</a
+        ><a href="tokens.json">Token JSON</a><a href="tokens.css">Token CSS</a
+        ><a href="components.md">Component contracts</a
+        ><a href="patterns.md">Page patterns</a
+        ><a href="AGENT-GUIDE.md">Coding-agent checklist</a>
+      </div>
+      <footer>
+        <span>Terr / Design reference kit · 2026-12-05</span
+        ><span
+          >Selected direction + documented implementation defaults. No live CRM
+          data.</span
+        >
+      </footer>
+    </main>
+  </body>
+</html>

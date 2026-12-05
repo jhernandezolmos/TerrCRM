@@ -1,0 +1,13 @@
+{
+  "id": "gen_lmCmXXdWDBn5U_4DI2vuvx5x",
+  "model": "juice-1",
+  "status": "completed",
+  "created_at": "2026-12-05T20:47:30.059Z",
+  "completed_at": "2026-12-05T20:50:03.291Z",
+  "usage": {
+    "prompt_tokens": 12147,
+    "completion_tokens": 22697,
+    "images_generated": 0
+  },
+  "actual_cost_usd": "NOT VERIFIED: service response contains no dollar charge"
+}

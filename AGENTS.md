@@ -43,6 +43,11 @@ Normative specs: `docs/reference/PROMPT-aws.md`, `docs/reference/HANDOVER-aws.md
 (real Postgres; needs Docker) when SQL/db code changed. One commit per item. Stop after each milestone for Juan's review.
 Details: skill `terr-gate`.
 
+## UI design reference
+For UI, branding or page-layout work, first read `design/terr-app/system/AGENT-GUIDE.md` and the relevant kit files.
+Use the selected italic-t/upright-wordmark identity, canonical logo assets and tokens, and top navigation.
+Older standalone HTML studies are visual references, not production components or domain/API contracts.
+
 ## Skills
 `.claude/skills/*/SKILL.md`, read by Claude Code and the Terr coding app. Use the one that matches the task:
 `terr-start`, `terr-add-command`, `terr-migration`, `terr-omy-agent`, `terr-gate` (this repo), plus portable ones:
