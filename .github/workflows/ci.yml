@@ -35,6 +35,6 @@ jobs:
           TERR_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
       - run: pnpm licence
       - name: CDK synth (no AWS credentials, no deploy)
-        run: pnpm --filter @terr/infra synth -- --quiet -c terr:account=000000000000 -c terr:vpcId=vpc-00000000000000000 -c terr:subnetId=subnet-00000000000000000
+        run: pnpm --filter @terr/infra exec cdk synth --no-notices --quiet -c terr:account=000000000000 -c terr:vpcId=vpc-00000000000000000 -c terr:subnetId=subnet-00000000000000000
 # Deploy workflow (OIDC, aws-actions/configure-aws-credentials@v6, protected `prod` environment,
 # SSM Run Command, smoke tests, rollback by digest) is added in milestone A.5 with Juan's go.
