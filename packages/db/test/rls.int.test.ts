@@ -21,6 +21,11 @@ let admin: pg.Client;
 let su: pg.Pool; // superuser on the test db (seeding only)
 let app: pg.Pool; // every connection does SET ROLE terr_app
 
+/** `drop database ... with (force)` can kill a pool client that is still closing (57P01): expected at teardown. */
+const ignoreTeardownKill = (err: Error & { code?: string }) => {
+  if (err.code !== "57P01") throw err;
+};
+
 const actor = (tenantId: string, userId: string) => ({
   tenantId,
   userId,
@@ -39,6 +44,7 @@ beforeAll(async () => {
   const url = new URL(adminUrl);
   url.pathname = `/${dbName}`;
   su = new pg.Pool({ connectionString: url.toString() });
+  su.on("error", ignoreTeardownKill);
   await migrate(su);
 
   await su.query(`insert into tenants (id, name) values ($1, 'one'), ($2, 'two')`, [T1, T2]);
@@ -47,6 +53,7 @@ beforeAll(async () => {
   await su.query(`insert into accounts (tenant_id, id, name) values ($1, gen_random_uuid(), 'Acme (t1)'), ($2, gen_random_uuid(), 'Globex (t2)')`, [T1, T2]);
 
   app = new pg.Pool({ connectionString: url.toString() });
+  app.on("error", ignoreTeardownKill);
   app.on("connect", (c) => void c.query("set role terr_app"));
 });
 
