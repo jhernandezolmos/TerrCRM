@@ -17,8 +17,15 @@ export interface McpExposure {
   description: string;
 }
 
+/** Minimal SQL surface handed to handlers: the transaction the command runs in (RLS context already set). */
+export interface Queryable {
+  query<R extends Record<string, unknown> = Record<string, unknown>>(text: string, values?: unknown[]): Promise<{ rows: R[] }>;
+}
+
 export interface CommandContext {
   actor: ActorContext;
+  /** Same transaction as the audit entry, outbox event and proposal: all commit or none do. */
+  db: Queryable;
 }
 
 export interface CommandDefinition<I extends z.ZodType = z.ZodType, O = unknown> {

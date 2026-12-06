@@ -20,7 +20,9 @@ export const updateDealStage = defineCommand({
   defaultPolicy: "propose",              // "auto" for low-risk (notes, tasks); tenants may tighten
   touchedFields: (input) => ["stage"],   // snapshotted for proposals -> conflict detection
   mcp: { profile: "write-propose", releaseState: "beta", description: "Move a deal to another pipeline stage" },
-  async handler(ctx, input) { /* via the db port, inside withActor */ },
+  // ctx.db is the command's own transaction (RLS context set): the audit entry, outbox event and
+  // proposal commit with your writes or not at all. Callers use `runCommand` from @terr/db.
+  async handler({ actor, db }, input) { /* db.query(...) */ },
 });
 ```
 - Omit `mcp` to keep it off MCP. `register` throws for delete/merge/send/export/approve/fetch/exec names or delete kind with `mcp`.

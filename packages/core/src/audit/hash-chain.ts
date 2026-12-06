@@ -31,7 +31,8 @@ export function hashEntry(prevHash: string, body: AuditBody): string {
   return createHash("sha256").update(prevHash).update("\n").update(canonicalJson(body)).digest("hex");
 }
 
-export function appendEntry(prev: AuditEntry | null, body: Omit<AuditBody, "seq">): AuditEntry {
+/** Only the previous entry's seq and hash are needed, so a store can pass just the chain head. */
+export function appendEntry(prev: Pick<AuditEntry, "seq" | "hash"> | null, body: Omit<AuditBody, "seq">): AuditEntry {
   const prevHash = prev?.hash ?? GENESIS_HASH;
   const full: AuditBody = { ...body, seq: (prev?.seq ?? 0) + 1 };
   return { ...full, prevHash, hash: hashEntry(prevHash, full) };

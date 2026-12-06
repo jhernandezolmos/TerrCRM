@@ -1,6 +1,6 @@
 import { can, type ActorContext } from "../context.js";
 import { TerrError } from "../errors.js";
-import type { CommandDefinition, CommandRegistry, WritePolicy } from "./registry.js";
+import type { CommandDefinition, CommandRegistry, Queryable, WritePolicy } from "./registry.js";
 
 export interface ProposalDraft {
   command: string;
@@ -17,6 +17,8 @@ export interface ProposalDraft {
  * transaction with the RLS context set (packages/db). Tests use in-memory fakes.
  */
 export interface CommandPorts {
+  /** The transaction handlers run in. */
+  db: Queryable;
   resolvePolicy(def: CommandDefinition, actor: ActorContext): Promise<WritePolicy>;
   readFields(objectType: string, targetId: string, fields: string[]): Promise<Record<string, unknown>>;
   createProposal(actor: ActorContext, draft: ProposalDraft): Promise<{ proposalId: string }>;
@@ -74,7 +76,7 @@ export async function executeCommand(
     }
   }
 
-  const result = await def.handler({ actor }, input);
+  const result = await def.handler({ actor, db: ports.db }, input);
   if (def.kind !== "read") {
     await ports.appendAudit(actor, { command: def.name, objectType: def.objectType, input, result });
     await ports.emitEvent(actor, { type: `${def.objectType}.${def.kind}`, payload: result });

@@ -17,6 +17,7 @@ const updateDealStage = defineCommand({
 
 function ports(policy: "auto" | "propose"): CommandPorts {
   return {
+    db: { query: async () => ({ rows: [] }) },
     resolvePolicy: async () => policy,
     readFields: async () => ({ stage: "qualify" }),
     createProposal: vi.fn(async () => ({ proposalId: "p1" })),
