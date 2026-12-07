@@ -1,0 +1,20 @@
+{
+  "name": "blank",
+  "version": 1,
+  "description": "Standard objects only and one simple sales pipeline. DRAFT for review (D27).",
+  "bundle": {
+    "format_version": 1,
+    "pipelines": [
+      {
+        "api_name": "sales",
+        "label": { "en": "Sales", "es": "Ventas", "de": "Vertrieb" },
+        "is_default": true,
+        "stages": [
+          { "api_name": "open", "label": { "en": "Open", "es": "Abierta", "de": "Offen" }, "position": 0, "probability": 20, "kind": "open" },
+          { "api_name": "won", "label": { "en": "Won", "es": "Ganada", "de": "Gewonnen" }, "position": 1, "probability": 100, "kind": "won" },
+          { "api_name": "lost", "label": { "en": "Lost", "es": "Perdida", "de": "Verloren" }, "position": 2, "probability": 0, "kind": "lost" }
+        ]
+      }
+    ]
+  }
+}

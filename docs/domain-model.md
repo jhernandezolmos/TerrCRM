@@ -235,5 +235,6 @@ Business specifics (what is sold, pipelines, B2B or B2C, currencies) are per-ten
 starter templates (`blank`, `b2b-sales`, `clubs-memberships`) are drafted in B for review. Still open:
 1. **Expected volumes** per tenant (accounts, contacts, deals per year) and how many of the 20+ users work at the same
    time; needed for the §11 targets and spike 1.
-2. Juan's own company (tenant one): which starter template fits it best.
+2. ~~Juan's own company (tenant one): which starter template fits it best.~~ 2026-12-07 Juan: `clubs-memberships`
+   (D27); its content is a draft for review.
 3. Review every **[new]** item above; anything rejected becomes a change in this doc and a decision entry.

@@ -1,0 +1,55 @@
+{
+  "name": "b2b-sales",
+  "version": 1,
+  "description": "Companies and their people, one sales pipeline with typical stages, lead source and company size. DRAFT for review (D27).",
+  "bundle": {
+    "format_version": 1,
+    "fields": [
+      {
+        "object": "account",
+        "api_name": "employees_band",
+        "type": "picklist",
+        "label": { "en": "Employees", "es": "Empleados", "de": "Mitarbeitende" },
+        "options": {
+          "values": [
+            { "value": "1_10", "label": { "en": "1-10", "es": "1-10", "de": "1-10" } },
+            { "value": "11_50", "label": { "en": "11-50", "es": "11-50", "de": "11-50" } },
+            { "value": "51_250", "label": { "en": "51-250", "es": "51-250", "de": "51-250" } },
+            { "value": "251_1000", "label": { "en": "251-1,000", "es": "251-1.000", "de": "251-1.000" } },
+            { "value": "1000_plus", "label": { "en": "More than 1,000", "es": "Más de 1.000", "de": "Mehr als 1.000" } }
+          ]
+        }
+      },
+      {
+        "object": "deal",
+        "api_name": "lead_source",
+        "type": "picklist",
+        "label": { "en": "Lead source", "es": "Origen", "de": "Lead-Quelle" },
+        "options": {
+          "values": [
+            { "value": "website", "label": { "en": "Website", "es": "Web", "de": "Website" } },
+            { "value": "referral", "label": { "en": "Referral", "es": "Recomendación", "de": "Empfehlung" } },
+            { "value": "event", "label": { "en": "Event", "es": "Evento", "de": "Veranstaltung" } },
+            { "value": "outbound", "label": { "en": "Outbound", "es": "Prospección", "de": "Kaltakquise" } },
+            { "value": "partner", "label": { "en": "Partner", "es": "Socio", "de": "Partner" } }
+          ]
+        }
+      }
+    ],
+    "pipelines": [
+      {
+        "api_name": "sales",
+        "label": { "en": "Sales", "es": "Ventas", "de": "Vertrieb" },
+        "is_default": true,
+        "stages": [
+          { "api_name": "qualification", "label": { "en": "Qualification", "es": "Cualificación", "de": "Qualifizierung" }, "position": 0, "probability": 10, "kind": "open", "rotting_days": 30 },
+          { "api_name": "discovery", "label": { "en": "Discovery", "es": "Descubrimiento", "de": "Bedarfsanalyse" }, "position": 1, "probability": 25, "kind": "open", "rotting_days": 30 },
+          { "api_name": "proposal", "label": { "en": "Proposal", "es": "Propuesta", "de": "Angebot" }, "position": 2, "probability": 50, "kind": "open", "rotting_days": 21, "required_fields": ["amount", "close_date"] },
+          { "api_name": "negotiation", "label": { "en": "Negotiation", "es": "Negociación", "de": "Verhandlung" }, "position": 3, "probability": 75, "kind": "open", "rotting_days": 14, "required_fields": ["amount", "close_date"] },
+          { "api_name": "won", "label": { "en": "Won", "es": "Ganada", "de": "Gewonnen" }, "position": 4, "probability": 100, "kind": "won" },
+          { "api_name": "lost", "label": { "en": "Lost", "es": "Perdida", "de": "Verloren" }, "position": 5, "probability": 0, "kind": "lost" }
+        ]
+      }
+    ]
+  }
+}

@@ -96,7 +96,7 @@ export async function loadActor(pool: Pool, req: ActorRequest): Promise<ActorCon
     }
 
     // Languages (D20): the user's, else the tenant's default.
-    const [t] = await o.select({ locale: tenants.defaultLocale }).from(tenants).where(eq(tenants.id, req.tenantId));
+    const [t] = await o.select({ locale: tenants.defaultLocale, status: tenants.status }).from(tenants).where(eq(tenants.id, req.tenantId));
     const [u] = await o.select({ locale: users.locale }).from(users).where(eq(users.id, req.userId));
     const tenantLocale = t?.locale ?? "en";
 
@@ -108,6 +108,8 @@ export async function loadActor(pool: Pool, req: ActorRequest): Promise<ActorCon
       teamIds: m.teamIds,
       permissions,
       fieldRules,
+      // A suspended tenant (D27) is read-only for everyone in it.
+      ...(t && t.status !== "active" ? { readOnly: true } : {}),
       ...(req.agentId ? { agentId: req.agentId } : {}),
       ...(req.clientId ? { clientId: req.clientId } : {}),
     };

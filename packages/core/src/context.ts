@@ -39,6 +39,8 @@ export interface ActorContext {
   limit?: ReadonlySet<Permission>;
   /** "object.field" -> most permissive access across role and sets. Absent = default (see fieldAccess). */
   fieldRules?: ReadonlyMap<string, FieldAccess>;
+  /** The tenant is suspended by the platform operator (D27): reads only. */
+  readOnly?: boolean;
   /** The user's interface language, else the tenant's default (D20). Absent = English. */
   locale?: UiLocale;
   /** The tenant's default language: the second step of label fallback (D20). */

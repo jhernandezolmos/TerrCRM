@@ -89,7 +89,14 @@ export async function executeCommand(
     }
   }
 
-  const result = await def.handler({ actor, db: ports.db, ...(ports.services ? { services: ports.services } : {}) }, input);
+  if (actor.readOnly && def.kind !== "read") throw new TerrError("forbidden", "the tenant is suspended (read-only)");
+
+  const run = async (nested: string, nestedInput: unknown): Promise<unknown> => {
+    const out = await executeCommand(registry, ports, actor, nested, nestedInput);
+    if (out.status !== "executed") throw new TerrError("forbidden", `${nested} needs approval and cannot run inside ${name}`);
+    return out.result;
+  };
+  const result = await def.handler({ actor, db: ports.db, run, ...(ports.services ? { services: ports.services } : {}) }, input);
   if (def.kind !== "read" || def.auditRead) {
     await ports.appendAudit(actor, {
       command: def.name,

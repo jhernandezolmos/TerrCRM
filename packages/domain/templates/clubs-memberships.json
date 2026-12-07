@@ -1,0 +1,132 @@
+{
+  "name": "clubs-memberships",
+  "version": 1,
+  "description": "People as customers (B2C): memberships as their own object, a pipeline for new members and one for renewals, consent fields, members need an email and a lawful basis. Tenant one (Juan, 2026-12-07). DRAFT for review (D27).",
+  "bundle": {
+    "format_version": 1,
+    "objects": [
+      {
+        "api_name": "membership",
+        "label": { "en": "Membership", "es": "Membresía", "de": "Mitgliedschaft" },
+        "sharing_default": "team_read",
+        "ai_guidance": "A person's membership of the club: plan, status and dates. One person can have several over time."
+      }
+    ],
+    "fields": [
+      {
+        "object": "contact",
+        "api_name": "member_number",
+        "type": "text",
+        "label": { "en": "Member number", "es": "Número de socio", "de": "Mitgliedsnummer" },
+        "options": { "max_length": 30 }
+      },
+      {
+        "object": "contact",
+        "api_name": "marketing_consent",
+        "type": "boolean",
+        "label": { "en": "Marketing consent", "es": "Consentimiento de marketing", "de": "Marketing-Einwilligung" },
+        "default_value": false,
+        "sensitivity": "personal"
+      },
+      {
+        "object": "contact",
+        "api_name": "consent_date",
+        "type": "date",
+        "label": { "en": "Consent date", "es": "Fecha del consentimiento", "de": "Datum der Einwilligung" },
+        "sensitivity": "personal"
+      },
+      {
+        "object": "membership",
+        "api_name": "member",
+        "type": "reference",
+        "label": { "en": "Member", "es": "Socio", "de": "Mitglied" },
+        "options": { "object": "contact" },
+        "required": true
+      },
+      {
+        "object": "membership",
+        "api_name": "plan",
+        "type": "picklist",
+        "label": { "en": "Plan", "es": "Plan", "de": "Tarif" },
+        "required": true,
+        "options": {
+          "values": [
+            { "value": "basic", "label": { "en": "Basic", "es": "Básico", "de": "Basis" } },
+            { "value": "premium", "label": { "en": "Premium", "es": "Premium", "de": "Premium" } },
+            { "value": "family", "label": { "en": "Family", "es": "Familiar", "de": "Familie" } },
+            { "value": "junior", "label": { "en": "Junior", "es": "Junior", "de": "Jugend" } }
+          ]
+        }
+      },
+      {
+        "object": "membership",
+        "api_name": "status",
+        "type": "picklist",
+        "label": { "en": "Status", "es": "Estado", "de": "Status" },
+        "required": true,
+        "default_value": "active",
+        "options": {
+          "values": [
+            { "value": "active", "label": { "en": "Active", "es": "Activa", "de": "Aktiv" } },
+            { "value": "paused", "label": { "en": "Paused", "es": "Pausada", "de": "Pausiert" } },
+            { "value": "cancelled", "label": { "en": "Cancelled", "es": "Cancelada", "de": "Gekündigt" } },
+            { "value": "expired", "label": { "en": "Expired", "es": "Caducada", "de": "Abgelaufen" } }
+          ]
+        }
+      },
+      { "object": "membership", "api_name": "start_date", "type": "date", "label": { "en": "Start date", "es": "Fecha de alta", "de": "Beginn" }, "required": true },
+      { "object": "membership", "api_name": "renewal_date", "type": "date", "label": { "en": "Renewal date", "es": "Fecha de renovación", "de": "Verlängerung am" } },
+      { "object": "membership", "api_name": "fee", "type": "currency", "label": { "en": "Fee", "es": "Cuota", "de": "Beitrag" } }
+    ],
+    "pipelines": [
+      {
+        "api_name": "new_members",
+        "label": { "en": "New members", "es": "Nuevos socios", "de": "Neue Mitglieder" },
+        "is_default": true,
+        "stages": [
+          { "api_name": "enquiry", "label": { "en": "Enquiry", "es": "Consulta", "de": "Anfrage" }, "position": 0, "probability": 10, "kind": "open", "rotting_days": 7 },
+          { "api_name": "trial", "label": { "en": "Trial", "es": "Prueba", "de": "Probetraining" }, "position": 1, "probability": 40, "kind": "open", "rotting_days": 14 },
+          { "api_name": "joined", "label": { "en": "Joined", "es": "Alta", "de": "Beigetreten" }, "position": 2, "probability": 100, "kind": "won" },
+          { "api_name": "not_joined", "label": { "en": "Did not join", "es": "No se dio de alta", "de": "Nicht beigetreten" }, "position": 3, "probability": 0, "kind": "lost" }
+        ]
+      },
+      {
+        "api_name": "renewals",
+        "label": { "en": "Renewals", "es": "Renovaciones", "de": "Verlängerungen" },
+        "stages": [
+          { "api_name": "due", "label": { "en": "Due", "es": "Pendiente", "de": "Fällig" }, "position": 0, "probability": 60, "kind": "open", "rotting_days": 14 },
+          { "api_name": "contacted", "label": { "en": "Contacted", "es": "Contactado", "de": "Kontaktiert" }, "position": 1, "probability": 70, "kind": "open", "rotting_days": 14 },
+          { "api_name": "renewed", "label": { "en": "Renewed", "es": "Renovada", "de": "Verlängert" }, "position": 2, "probability": 100, "kind": "won" },
+          { "api_name": "lapsed", "label": { "en": "Lapsed", "es": "No renovada", "de": "Nicht verlängert" }, "position": 3, "probability": 0, "kind": "lost" }
+        ]
+      }
+    ],
+    "record_types": [
+      {
+        "object": "contact",
+        "api_name": "member",
+        "label": { "en": "Member", "es": "Socio", "de": "Mitglied" },
+        "description": "A club member: needs an email and a lawful basis.",
+        "required_fields": ["email", "lawful_basis"],
+        "assignments": [
+          { "permission_set": "owner", "is_default": true },
+          { "permission_set": "admin", "is_default": true },
+          { "permission_set": "sales_manager", "is_default": true },
+          { "permission_set": "sales_rep", "is_default": true }
+        ]
+      },
+      {
+        "object": "deal",
+        "api_name": "renewal",
+        "label": { "en": "Renewal", "es": "Renovación", "de": "Verlängerung" },
+        "pipeline": "renewals",
+        "assignments": [
+          { "permission_set": "owner", "is_default": false },
+          { "permission_set": "admin", "is_default": false },
+          { "permission_set": "sales_manager", "is_default": false },
+          { "permission_set": "sales_rep", "is_default": false }
+        ]
+      }
+    ]
+  }
+}

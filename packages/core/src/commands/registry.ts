@@ -31,6 +31,11 @@ export interface CommandServices {
 export interface CommandContext {
   actor: ActorContext;
   services?: CommandServices;
+  /**
+   * Runs another command in the same transaction as the same actor, with all its checks, audit and events (e.g.
+   * `config.apply` creating fields through `field.create`). Throws unless the command executed directly.
+   */
+  run?(name: string, input: unknown): Promise<unknown>;
   /** Same transaction as the audit entry, outbox event and proposal: all commit or none do. */
   db: Queryable;
 }

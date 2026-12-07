@@ -329,6 +329,34 @@ Open questions sit in the table at the end, with the milestone they block. Style
   owner or with the import's file; backups age out with the backup retention.
 - Gap closed: `audit.verify` command (tenant admins).
 
+## D27 — 2026-12-07 — Config bundles, starter templates and the platform operator (B10)
+- Juan (2026-12-07): tenant one starts from `clubs-memberships`. Claude, for review:
+- **Bundle** (`terr.config` format 1): custom objects, custom fields (standard and custom objects), pipelines with
+  stages, record types with their role assignments, and for comparison the roles and permission sets with their items
+  and field rules plus the standard objects' sharing defaults. Keyed by `api_name`, canonical JSON, SHA-256 hash; no
+  ids, records, users, secrets or tokens.
+- **`config.export`** (tenant admins, people only): the bundle and its hash; audited with the hash only.
+  **`config.apply`** (tenant admins, people only): optional `expected_hash` (a changed tenant gives `conflict`),
+  a `before_apply` snapshot in `config_snapshots`, then creates and updates by `api_name` through the normal admin
+  commands, run nested in the same transaction so each one is checked and audited on its own. It never deletes
+  (removals are change sets, milestone S). Roles, field rules and sharing defaults are compared and listed in
+  `not_applied`; there are no admin commands for them yet. Emits `tenant.config_applied`.
+- **Starter templates** live in `packages/domain/templates/<name>.json` (name, version, description, bundle):
+  `blank`, `b2b-sales`, `clubs-memberships`. All three are DRAFTS for Juan's review. `b2b-sales` has no lost
+  reasons or industries yet (lost reasons are free text on deals today).
+- **Tenancy columns** (migration 0018): `kind`, `parent_tenant_id` (sandboxes only), `status`
+  (`active` / `suspended` / `deleting`), `template`, `template_version`. A suspended tenant is read-only for everyone
+  in it: `loadActor` sets `readOnly` and the executor refuses every command that is not a read; MCP is switched off.
+- **Platform operator**: people in `platform_admins` (the first grant bootstraps, then only an operator grants).
+  `packages/db` `platform.ts` and the `tenant` CLI (`pnpm --filter @terr/api tenant ...`): templates, admin-grant,
+  create (invites the owner, seeds the default roles through `app.seed_tenant`, applies the template in the owner's
+  name with client `platform:tenant-create`, prints the invite link once), suspend, resume, limit, list. Every action
+  goes to `platform_events`. All of it runs as `terr_system`, which has no grant on tenant record tables.
+- **Limits** (`tenant_limits`): users is enforced by a trigger on memberships (error 54000). custom_objects keeps its
+  fixed 50 for now; storage_mb, mcp_calls_per_minute, llm_tokens_per_month, sandboxes and pages are stored for the
+  milestones that use them. No default values (NOT VERIFIED against the host).
+- Not built: kill switches, tenant export and delete, support access (post-MVP or later milestones).
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

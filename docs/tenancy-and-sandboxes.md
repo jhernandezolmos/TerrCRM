@@ -35,11 +35,14 @@ same item as `deal.lost_reason` in production.
   and a SHA-256 of the canonical form. Never contains records, users' personal data, secrets or tokens.
 - `config.export` (admin) produces a bundle; `config.apply` (admin) applies a bundle or a change set through the normal
   admin commands, in one transaction, audited. There is no other way configuration enters a tenant.
+- Built in B10 (D27): objects, fields, pipelines and stages, record types are applied; roles, field rules and sharing
+  defaults are compared and reported (`not_applied`) until they have admin commands. Apply never deletes.
 - The same format serves starter templates, sandbox creation, change sets and configuration backups.
 
 ## 4. Starter templates
 
-- Versioned bundles in the repo (`templates/<name>.json`), reviewed like code; applied when a tenant is created.
+- Versioned bundles in the repo (`packages/domain/templates/<name>.json`), reviewed like code; applied when a tenant is
+  created (`tenant create --template <name>`).
 - MVP templates (content NOT DECIDED; drafted in milestone B for Juan's review):
   - `blank`: standard objects only, one default pipeline.
   - `b2b-sales`: accounts, contacts, one sales pipeline with typical stages, lost reasons, industries.
@@ -61,6 +64,8 @@ same item as `deal.lost_reason` in production.
   - support access to a tenant (time-boxed, granted by that tenant's `owner`, audited) is post-MVP.
 - Per-tenant limits (initial defaults, NOT VERIFIED against the host): users, storage, sandboxes, MCP calls, LLM
   token budget (per tenant, as in the plan), Pages (D6).
+- Built in B10 (D27): create, suspend, resume, limits and list through the `tenant` CLI; users limit enforced; every
+  action in `platform_events`. Kill switches, export and delete are not built yet.
 
 ## 6. Sandboxes
 

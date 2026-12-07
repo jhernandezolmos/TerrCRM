@@ -40,6 +40,12 @@ export const tenants = pgTable("tenants", {
   defaultCurrency: text("default_currency"),
   // 0016
   semanticSearch: boolean("semantic_search").notNull().default(false),
+  // 0018
+  kind: text("kind", { enum: ["production", "sandbox"] }).notNull().default("production"),
+  parentTenantId: uuid("parent_tenant_id"),
+  status: text("status", { enum: ["active", "suspended", "deleting"] }).notNull().default("active"),
+  template: text("template"),
+  templateVersion: integer("template_version"),
 });
 
 export const users = pgTable("users", {
@@ -762,4 +768,45 @@ export const embeddings = pgTable(
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.objectType, t.recordId, t.model, t.chunk] })],
+);
+
+export const tenantLimits = pgTable(
+  "tenant_limits",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    name: text("name").notNull(),
+    value: bigint("value", { mode: "number" }),
+    setBy: uuid("set_by").notNull(),
+    setAt: ts("set_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.name] })],
+);
+
+export const platformAdmins = pgTable("platform_admins", {
+  userId: uuid("user_id").primaryKey(),
+  grantedAt: ts("granted_at").notNull().defaultNow(),
+  grantedBy: uuid("granted_by"),
+});
+
+export const platformEvents = pgTable("platform_events", {
+  id: uuid("id").primaryKey(),
+  at: ts("at").notNull().defaultNow(),
+  operatorId: uuid("operator_id").notNull(),
+  action: text("action").notNull(),
+  tenantId: uuid("tenant_id"),
+  details: jsonb("details").$type<Record<string, unknown>>().notNull().default({}),
+});
+
+export const configSnapshots = pgTable(
+  "config_snapshots",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    id: uuid("id").notNull(),
+    hash: text("hash").notNull(),
+    bundle: jsonb("bundle").$type<Record<string, unknown>>().notNull(),
+    reason: text("reason").notNull(),
+    createdBy: uuid("created_by"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
 );

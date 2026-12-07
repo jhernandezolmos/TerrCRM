@@ -13,7 +13,8 @@
     "build": "tsc -p tsconfig.build.json",
     "user:invite": "node --conditions=@terr/source --import tsx src/cli/invite.ts",
     "seed:demo": "node --conditions=@terr/source --import tsx src/cli/seed-demo.ts",
-    "restore:check": "node --conditions=@terr/source --import tsx src/cli/restore-check.ts"
+    "restore:check": "node --conditions=@terr/source --import tsx src/cli/restore-check.ts",
+    "tenant": "node --conditions=@terr/source --import tsx src/cli/tenant.ts"
   },
   "dependencies": {
     "@terr/auth": "workspace:*",
