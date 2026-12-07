@@ -10,8 +10,11 @@ import {
   type RoleDefinition,
   type Sensitivity,
 } from "@terr/core";
+import { and, eq, inArray, or, type SQL } from "drizzle-orm";
 import type { Pool } from "pg";
 import { withActor } from "./context.js";
+import { orm, type Orm } from "./orm.js";
+import { fieldRules as fieldRulesT, memberships, permissionSetItems, permissionSets, userPermissionSets } from "./schema.js";
 
 /**
  * Seeds the default roles (D5 §2.1) into a tenant. Run inside the tenant's context (or as the owner role
@@ -44,14 +47,21 @@ export interface ActorRequest {
   agentRole?: string;
 }
 
-async function permissionsOf(db: Queryable, where: string, params: unknown[]): Promise<Set<Permission>> {
-  const { rows } = await db.query<{ object: string; action: string; scope: string }>(
-    `select i.object, i.action, i.scope from permission_set_items i
-       join permission_sets p on p.tenant_id = i.tenant_id and p.id = i.permission_set_id
-      where ${where}`,
-    params,
-  );
+async function permissionsOf(o: Orm, which: SQL | undefined): Promise<Set<Permission>> {
+  const rows = await o
+    .select({ object: permissionSetItems.object, action: permissionSetItems.action, scope: permissionSetItems.scope })
+    .from(permissionSetItems)
+    .innerJoin(permissionSets, and(eq(permissionSets.tenantId, permissionSetItems.tenantId), eq(permissionSets.id, permissionSetItems.permissionSetId)))
+    .where(which);
   return new Set(rows.map((r) => `${r.object}:${r.action}:${r.scope}` as Permission));
+}
+
+/** The role (by api_name) plus every set granted to the user. Tenant scoping comes from RLS. */
+function setsOf(o: Orm, role: string, userId: string): SQL | undefined {
+  return or(
+    and(eq(permissionSets.apiName, role), eq(permissionSets.kind, "role")),
+    inArray(permissionSets.id, o.select({ id: userPermissionSets.permissionSetId }).from(userPermissionSets).where(eq(userPermissionSets.userId, userId))),
+  );
 }
 
 /**
@@ -67,22 +77,20 @@ export async function loadActor(pool: Pool, req: ActorRequest): Promise<ActorCon
     permissions: new Set(),
   };
   return withActor(pool, base, async (db) => {
-    const m = (
-      await db.query<{ role: string; team_ids: string[] }>("select role, team_ids from memberships where user_id = $1", [req.userId])
-    ).rows[0];
+    const o = orm(db);
+    const [m] = await o.select({ role: memberships.role, teamIds: memberships.teamIds }).from(memberships).where(eq(memberships.userId, req.userId));
     if (!m) return null;
 
-    const mine = "(p.api_name = $1 and p.kind = 'role') or p.id in (select permission_set_id from user_permission_sets where user_id = $2)";
-    const permissions = await permissionsOf(db, mine, [m.role, req.userId]);
+    const mine = setsOf(o, m.role, req.userId);
+    const permissions = await permissionsOf(o, mine);
 
-    const rules = await db.query<{ object: string; field: string; access: FieldAccess }>(
-      `select r.object, r.field, r.access from field_rules r
-         join permission_sets p on p.tenant_id = r.tenant_id and p.id = r.permission_set_id
-        where ${mine}`,
-      [m.role, req.userId],
-    );
+    const rules = await o
+      .select({ object: fieldRulesT.object, field: fieldRulesT.field, access: fieldRulesT.access })
+      .from(fieldRulesT)
+      .innerJoin(permissionSets, and(eq(permissionSets.tenantId, fieldRulesT.tenantId), eq(permissionSets.id, fieldRulesT.permissionSetId)))
+      .where(mine);
     const fieldRules = new Map<string, FieldAccess>();
-    for (const r of rules.rows) {
+    for (const r of rules) {
       const key = `${r.object}.${r.field}`;
       fieldRules.set(key, mergeFieldAccess(fieldRules.get(key), r.access));
     }
@@ -90,14 +98,14 @@ export async function loadActor(pool: Pool, req: ActorRequest): Promise<ActorCon
     const actor: ActorContext = {
       ...base,
       role: m.role,
-      teamIds: m.team_ids,
+      teamIds: m.teamIds,
       permissions,
       fieldRules,
       ...(req.agentId ? { agentId: req.agentId } : {}),
       ...(req.clientId ? { clientId: req.clientId } : {}),
     };
     if (req.agentRole) {
-      const limit = await permissionsOf(db, "p.api_name = $1 and p.kind = 'role'", [req.agentRole]);
+      const limit = await permissionsOf(o, and(eq(permissionSets.apiName, req.agentRole), eq(permissionSets.kind, "role")));
       if (limit.size === 0) return null; // unknown agent role: no access rather than the user's full rights
       return { ...actor, limit };
     }

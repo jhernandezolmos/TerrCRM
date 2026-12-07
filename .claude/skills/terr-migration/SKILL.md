@@ -19,6 +19,12 @@ description: Add a Terr CRM SQL migration - new tenant table with composite keys
 - [ ] Grants: least privilege. No `delete` grant unless a command needs hard delete (soft delete via `deleted_at`). Append-only tables: `select, insert`.
 - [ ] Metadata: if MCP-visible, add `object_definitions`/`field_definitions` rows with `sensitivity` and `ai_guidance`; restricted fields can never be `mcp_exposed` (check constraint).
 
+## Typed schema (same commit)
+- Mirror every table/column change in `packages/db/src/schema.ts` (Drizzle, typed queries only; it never generates
+  or runs migrations). `packages/db/test/schema.int.test.ts` fails on any drift: missing table or column, type,
+  nullability, default, primary key.
+- Use typed queries via `orm(client)` on the transaction's client (`withActor` / handler `ctx.db`), never on a pool.
+
 ## Test (blocking)
 - Extend `packages/db/test/rls.int.test.ts` (or add `*.int.test.ts`): no context → 0 rows; tenant isolation; cross-tenant insert rejected; forbidden operations denied; for shareable objects the rows of the table in `docs/security-model.md` §5. Always as `terr_app`, never as superuser.
 - `rlsSelfCheck` must still pass (it covers every table with `tenant_id`).

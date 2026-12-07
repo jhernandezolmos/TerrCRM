@@ -1,0 +1,302 @@
+/**
+ * Typed view of the database for Drizzle queries. The SQL migrations (migrations/*.sql) remain the ONLY
+ * source of truth for the schema: Drizzle never generates or runs migrations here. `test/schema.int.test.ts`
+ * compares this file with a migrated real Postgres and fails on any drift (missing table or column, type,
+ * nullability), so a migration and this file always change in the same commit.
+ */
+import { bigint, boolean, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+
+const ts = (name: string) => timestamp(name, { withTimezone: true });
+
+// 0001 platform -----------------------------------------------------------------------------------------
+export const tenants = pgTable("tenants", {
+  id: uuid("id").primaryKey(),
+  name: text("name").notNull(),
+  mcpEnabled: boolean("mcp_enabled").notNull().default(false),
+  mcpBetaTools: boolean("mcp_beta_tools").notNull().default(false),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const users = pgTable("users", {
+  id: uuid("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  displayName: text("display_name").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const memberships = pgTable(
+  "memberships",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    userId: uuid("user_id").notNull(),
+    role: text("role").notNull(),
+    teamIds: uuid("team_ids").array().notNull().default([]),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.userId] })],
+);
+
+export const objectDefinitions = pgTable(
+  "object_definitions",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    id: uuid("id").notNull(),
+    apiName: text("api_name").notNull(),
+    label: text("label").notNull(),
+    isCustom: boolean("is_custom").notNull().default(false),
+    auditLogged: boolean("audit_logged").notNull().default(true),
+    mcpExposed: boolean("mcp_exposed").notNull().default(false),
+    aiGuidance: text("ai_guidance"),
+    version: integer("version").notNull().default(1),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);
+
+export const fieldDefinitions = pgTable(
+  "field_definitions",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    id: uuid("id").notNull(),
+    objectId: uuid("object_id").notNull(),
+    apiName: text("api_name").notNull(),
+    label: text("label").notNull(),
+    type: text("type").notNull(),
+    options: jsonb("options"),
+    required: boolean("required").notNull().default(false),
+    defaultValue: jsonb("default_value"),
+    mcpExposed: boolean("mcp_exposed").notNull().default(false),
+    sensitivity: text("sensitivity", { enum: ["normal", "personal", "restricted"] }).notNull().default("normal"),
+    aiGuidance: text("ai_guidance"),
+    version: integer("version").notNull().default(1),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);
+
+export const accounts = pgTable(
+  "accounts",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    id: uuid("id").notNull(),
+    name: text("name").notNull(),
+    website: text("website"),
+    ownerId: uuid("owner_id"),
+    teamId: uuid("team_id"),
+    custom: jsonb("custom").$type<Record<string, unknown>>().notNull().default({}),
+    version: integer("version").notNull().default(1),
+    externalId: text("external_id"),
+    source: text("source"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    createdBy: uuid("created_by"),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+    updatedBy: uuid("updated_by"),
+    deletedAt: ts("deleted_at"),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);
+
+export const agentProposals = pgTable(
+  "agent_proposals",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    id: uuid("id").notNull(),
+    principalId: uuid("principal_id").notNull(),
+    onBehalfOfUserId: uuid("on_behalf_of_user_id"),
+    clientId: text("client_id"),
+    agentId: text("agent_id"),
+    command: text("command").notNull(),
+    targetObject: text("target_object").notNull(),
+    targetId: uuid("target_id"),
+    arguments: jsonb("arguments").notNull(),
+    snapshot: jsonb("snapshot").$type<Record<string, unknown>>().notNull().default({}),
+    summary: text("summary").notNull(),
+    status: text("status", { enum: ["pending", "approved", "rejected", "executed", "failed", "conflict", "expired"] })
+      .notNull()
+      .default("pending"),
+    decidedBy: uuid("decided_by"),
+    decidedAt: ts("decided_at"),
+    feedback: text("feedback"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    expiresAt: ts("expires_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);
+
+/** Append-only: write it only through the command layer's audit port (hash chain). */
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    seq: bigint("seq", { mode: "number" }).notNull(),
+    at: ts("at").notNull().defaultNow(),
+    userId: uuid("user_id"),
+    actorType: text("actor_type").notNull(),
+    clientId: text("client_id"),
+    agentId: text("agent_id"),
+    proposalId: uuid("proposal_id"),
+    command: text("command").notNull(),
+    objectType: text("object_type").notNull(),
+    data: jsonb("data").notNull(),
+    prevHash: text("prev_hash").notNull(),
+    hash: text("hash").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.seq] })],
+);
+
+export const outbox = pgTable(
+  "outbox",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    id: uuid("id").notNull(),
+    type: text("type").notNull(),
+    payload: jsonb("payload").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    dispatchedAt: ts("dispatched_at"),
+    attempts: integer("attempts").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);
+
+// 0002 command policies ---------------------------------------------------------------------------------
+export const commandPolicies = pgTable(
+  "command_policies",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    command: text("command").notNull(),
+    policy: text("policy", { enum: ["propose"] }).notNull().default("propose"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    createdBy: uuid("created_by"),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.command] })],
+);
+
+// 0003 auth (terr_system only) --------------------------------------------------------------------------
+export const userCredentials = pgTable("user_credentials", {
+  userId: uuid("user_id").primaryKey(),
+  passwordHash: text("password_hash"),
+  passwordChangedAt: ts("password_changed_at"),
+  totpSecretEnc: text("totp_secret_enc"),
+  totpEnabledAt: ts("totp_enabled_at"),
+  totpLastStep: bigint("totp_last_step", { mode: "bigint" }),
+  failedAttempts: integer("failed_attempts").notNull().default(0),
+  lockedUntil: ts("locked_until"),
+});
+
+export const recoveryCodes = pgTable(
+  "recovery_codes",
+  {
+    userId: uuid("user_id").notNull(),
+    codeHash: text("code_hash").notNull(),
+    usedAt: ts("used_at"),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.codeHash] })],
+);
+
+export const sessions = pgTable("sessions", {
+  tokenHash: text("token_hash").primaryKey(),
+  userId: uuid("user_id").notNull(),
+  stage: text("stage", { enum: ["mfa", "enroll", "full"] }).notNull(),
+  activeTenantId: uuid("active_tenant_id"),
+  mfaAttempts: integer("mfa_attempts").notNull().default(0),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  lastSeenAt: ts("last_seen_at").notNull().defaultNow(),
+  expiresAt: ts("expires_at").notNull(),
+});
+
+export const userInvites = pgTable("user_invites", {
+  tokenHash: text("token_hash").primaryKey(),
+  userId: uuid("user_id").notNull(),
+  createdBy: uuid("created_by"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  expiresAt: ts("expires_at").notNull(),
+  usedAt: ts("used_at"),
+});
+
+// 0004 access model -------------------------------------------------------------------------------------
+export const permissionSets = pgTable(
+  "permission_sets",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    id: uuid("id").notNull(),
+    apiName: text("api_name").notNull(),
+    kind: text("kind", { enum: ["role", "set"] }).notNull(),
+    label: jsonb("label").$type<Partial<Record<"en" | "es" | "de", string>>>().notNull(),
+    description: text("description"),
+    isSystem: boolean("is_system").notNull().default(false),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);
+
+export const permissionSetItems = pgTable(
+  "permission_set_items",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    permissionSetId: uuid("permission_set_id").notNull(),
+    object: text("object").notNull(),
+    action: text("action", { enum: ["read", "create", "update", "delete", "share", "approve", "export", "admin"] }).notNull(),
+    scope: text("scope", { enum: ["own", "team", "all"] }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.permissionSetId, t.object, t.action] })],
+);
+
+export const fieldRules = pgTable(
+  "field_rules",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    permissionSetId: uuid("permission_set_id").notNull(),
+    object: text("object").notNull(),
+    field: text("field").notNull(),
+    access: text("access", { enum: ["hidden", "read", "edit"] }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.permissionSetId, t.object, t.field] })],
+);
+
+export const userPermissionSets = pgTable(
+  "user_permission_sets",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    userId: uuid("user_id").notNull(),
+    permissionSetId: uuid("permission_set_id").notNull(),
+    grantedBy: uuid("granted_by"),
+    grantedAt: ts("granted_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.userId, t.permissionSetId] })],
+);
+
+// 0005 webhooks -----------------------------------------------------------------------------------------
+export const webhookEndpoints = pgTable(
+  "webhook_endpoints",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    id: uuid("id").notNull(),
+    url: text("url").notNull(),
+    description: text("description"),
+    eventTypes: text("event_types").array().notNull(),
+    secretEnc: text("secret_enc").notNull(),
+    active: boolean("active").notNull().default(true),
+    disabledReason: text("disabled_reason"),
+    createdBy: uuid("created_by"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);
+
+export const webhookDeliveries = pgTable(
+  "webhook_deliveries",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    id: uuid("id").notNull(),
+    endpointId: uuid("endpoint_id").notNull(),
+    eventId: uuid("event_id").notNull(),
+    eventType: text("event_type").notNull(),
+    payload: jsonb("payload").notNull(),
+    status: text("status", { enum: ["pending", "delivered", "dead"] }).notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    nextAttemptAt: ts("next_attempt_at").notNull().defaultNow(),
+    lastStatusCode: integer("last_status_code"),
+    lastError: text("last_error"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    deliveredAt: ts("delivered_at"),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);
