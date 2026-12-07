@@ -343,6 +343,18 @@ export class AuthService {
     });
   }
 
+  /**
+   * A tenant admin adds a person (member.invite). Only a NEW user gets an invite link: for an existing account it
+   * returns no token, so a tenant admin can never obtain a link that sets someone else's password (that stays with
+   * the operator's createInvite). The person then sees the new tenant when they sign in.
+   */
+  async inviteToTenant(email: string, displayName: string, createdBy: string): Promise<{ userId: string; created: boolean; token?: string; expiresAt?: Date }> {
+    const normalized = email.trim().toLowerCase();
+    const existing = (await this.#pool.query<{ id: string }>("select id from users where email = $1", [normalized])).rows[0];
+    if (existing) return { userId: existing.id, created: false };
+    return { ...(await this.createInvite(normalized, displayName, { createdBy })), created: true };
+  }
+
   /** The invitee sets a password. All their sessions end; they then sign in normally. */
   async acceptInvite(token: string, password: string): Promise<void> {
     await this.#tx(async (c) => {

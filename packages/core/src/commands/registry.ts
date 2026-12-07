@@ -26,6 +26,8 @@ export interface Queryable {
 export interface CommandServices {
   /** Embeds a search query with the deployment's embedding model (semantic search, D25). Absent = semantic search off. */
   embedQuery?(text: string): Promise<{ model: string; vector: number[] }>;
+  /** Adds a person to the platform for `member.invite` (D12). A token only for a new user (see AuthService.inviteToTenant). */
+  inviteUser?(email: string, displayName: string, createdBy: string): Promise<{ userId: string; created: boolean; token?: string; expiresAt?: Date }>;
 }
 
 export interface CommandContext {
@@ -68,6 +70,8 @@ export interface CommandDefinition<I extends z.ZodType = z.ZodType, O = unknown>
   touchedFields?(input: z.infer<I>): string[];
   /** Outbox event type. Default `<objectType>.<kind>`; a function gets the call's object type. */
   event?: string | ((objectType: string) => string);
+  /** What the event carries instead of the whole result (e.g. never a one-time token). */
+  eventPayload?(result: O): unknown;
   handler(ctx: CommandContext, input: z.infer<I>): Promise<O>;
 }
 

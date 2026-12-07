@@ -106,7 +106,7 @@ export async function executeCommand(
     });
   }
   if (def.kind !== "read") {
-    await ports.emitEvent(actor, { type: typeof def.event === "function" ? def.event(objectType) : (def.event ?? `${objectType}.${def.kind}`), payload: result });
+    await ports.emitEvent(actor, { type: typeof def.event === "function" ? def.event(objectType) : (def.event ?? `${objectType}.${def.kind}`), payload: def.eventPayload ? def.eventPayload(result) : result });
   }
   return { status: "executed", result };
 }

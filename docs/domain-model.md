@@ -192,8 +192,8 @@ links like activities (`task_links`) [D16]. Reminders arrive with notifications 
 |---|---|---|
 | account, contact, deal | `create`, `update`, `get`, `list`, `search`, `delete` (UI only), `restore` (UI only), `share`/`unshare` (UI only, D5) | create: `propose`; update: `propose`; stage change: `propose` |
 | deal | `change_stage` (writes history, checks stage required fields and `lost_reason`) | `propose` |
-| activity | `create`, `update`, `create_draft`, `complete_draft` | `create_draft`: `auto` (drafts only); `create` of `research_note`: `auto` |
-| task | `create`, `update`, `complete` | `create`: `auto` [plan: "crear tarea" auto] |
+| activity | `create`, `update`, `create_draft`, `complete_draft` | `create_draft`: `auto` (drafts only); research output: open for E (D16) |
+| task | `create`, `update`, `complete` (also `set_status`) | `create`: `auto` [plan: "crear tarea" auto] |
 | pipeline, stage, record type, field, object | admin commands | objects, fields, record types: agents propose only, a human schema admin approves (D21, from C); pipelines, stages: not available to MCP or Omy |
 | import | `import.preview`, `import.run` | not available to MCP or Omy |
 | schema | `describe_schema` (index + detail modes, caller's read/write, `ai_guidance`) [plan] | read |
@@ -218,7 +218,7 @@ write needs approval".
 | Tenancy and D5 | the security-model.md test table for each new table (RLS, scopes, shares, field rules) |
 | Concurrency | stale `version` on update → `conflict` |
 | Deals | stage from another pipeline refused; `lost` without `lost_reason` refused; stage history written; required stage fields enforced |
-| Activities | visible iff any linked record is visible; drafts never sent; `research_note` keeps sources |
+| Activities | visible iff any linked record is visible; drafts never sent (`research_note` with sources moves to E with D16's open question) |
 | Custom fields | each type validates; picklist per record type; type change converts every value or changes nothing (D17); restricted never in MCP |
 | Record types | default per role/set; picklist values and required fields enforced for every writer; type of another object refused (D18) |
 | Custom objects | admins only until granted; a record is never read or written under another object's name; links visible only when both ends are (D19) |

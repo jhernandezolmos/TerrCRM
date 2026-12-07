@@ -192,6 +192,12 @@ describe("tasks", () => {
     expect(await result(REP_A, "task.set_status", { id: t.id, version: 2, status: "open" })).toMatchObject({ status: "open", completed_at: null });
     await fails(run(REP_B, "task.set_status", { id: t.id, version: 3, status: "done" }), "not_found");
     await fails(run(REP_A2, "task.set_status", { id: t.id, version: 1, status: "done" }), "conflict");
+    // task.complete: the same rules, as a shortcut.
+    const completed = await result(REP_A2, "task.complete", { id: t.id, version: 3 });
+    expect(completed).toMatchObject({ status: "done", version: 4 });
+    expect(completed.completed_at).not.toBeNull();
+    await fails(run(REP_A2, "task.complete", { id: t.id, version: 3 }), "conflict");
+    await fails(run(REP_B, "task.complete", { id: t.id, version: 4 }), "not_found");
   });
 
   it("validates the assignee, due time and status path", async () => {

@@ -26,10 +26,12 @@ const auth = systemPool ? new AuthService({ pool: systemPool, authKey: parseAuth
 
 // Semantic search queries (D25): only with a configured local embedder; otherwise the command says it is off.
 const embedder = embedderFromEnv();
-const services = embedder
-  ? { embedQuery: async (text: string) => ({ model: embedder.model, vector: (await embedder.embed([text]))[0]! }) }
-  : undefined;
-const app = await buildServer({ config, registry: domainRegistry(), ...(services ? { services } : {}), ...(pool ? { pool } : {}), ...(auth ? { auth } : {}) });
+const services = {
+  ...(embedder ? { embedQuery: async (text: string) => ({ model: embedder.model, vector: (await embedder.embed([text]))[0]! }) } : {}),
+  // Admins add people (member.invite, D12).
+  ...(auth ? { inviteUser: (email: string, name: string, by: string) => auth.inviteToTenant(email, name, by) } : {}),
+};
+const app = await buildServer({ config, registry: domainRegistry(), services, ...(pool ? { pool } : {}), ...(auth ? { auth } : {}) });
 await app.listen({ port: config.TERR_PORT, host: config.TERR_HOST });
 log.info("api listening", { port: config.TERR_PORT, db: Boolean(pool), auth: Boolean(auth) });
 

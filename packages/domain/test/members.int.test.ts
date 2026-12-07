@@ -1,0 +1,146 @@
+/**
+ * Members (D12, D5 §2.1) on a REAL Postgres: tenant admins invite, change and remove people; a new person gets a
+ * one-time link that never reaches the audit log; an existing account gets no link (no admin can set someone else's
+ * password); only owners make or remove owners; a tenant always keeps one; agents and non-admins are refused.
+ */
+import type { ActorContext, CommandOutcome, CommandServices } from "@terr/core";
+import { createTenant, grantPlatformAdmin, loadActor, migrate, runCommand, setTenantLimit } from "@terr/db";
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { domainRegistry } from "../src/index.js";
+
+const adminUrl = process.env.TERR_TEST_DATABASE_URL;
+if (!adminUrl) throw new Error("TERR_TEST_DATABASE_URL is required for RLS tests (see packages/db/test/rls.int.test.ts)");
+
+const dbName = `terr_members_${Date.now()}`;
+const id = (n: number) => `00000000-0000-7000-8000-${n.toString(16).padStart(12, "0")}`;
+const OWNER = id(0xa1);
+const OUTSIDER = id(0xa9); // has an account, member of another tenant
+let admin: pg.Client;
+let su: pg.Pool;
+let app: pg.Pool;
+let system: pg.Pool;
+let tenant: string;
+const registry = domainRegistry();
+let n = 0;
+// Stands in for AuthService.inviteToTenant: a token only for a new user.
+const services: CommandServices = {
+  async inviteUser(email, displayName) {
+    const existing = (await su.query<{ id: string }>("select id from users where email = $1", [email.toLowerCase()])).rows[0];
+    if (existing) return { userId: existing.id, created: false };
+    const userId = id(0xc00 + ++n);
+    await su.query("insert into users (id, email, display_name) values ($1, $2, $3)", [userId, email.toLowerCase(), displayName]);
+    return { userId, created: true, token: `secret-invite-token-${n}`, expiresAt: new Date(Date.now() + 86_400_000) };
+  },
+};
+
+const ignoreTeardownKill = (err: Error & { code?: string }) => {
+  if (err.code !== "57P01") throw err;
+};
+async function actor(userId: string): Promise<ActorContext> {
+  const a = await loadActor(app, { tenantId: tenant, userId });
+  if (!a) throw new Error(`no actor for ${userId}`);
+  return a;
+}
+const run = async (by: ActorContext, command: string, input: unknown): Promise<CommandOutcome> =>
+  runCommand(app, registry, by, command, input, {}, { services });
+async function result<T = Record<string, unknown>>(by: ActorContext, command: string, input: unknown): Promise<T> {
+  const out = await run(by, command, input);
+  if (out.status !== "executed") throw new Error(`expected executed, got ${out.status}`);
+  return out.result as T;
+}
+const fails = (p: Promise<unknown>, code: string) => expect(p).rejects.toMatchObject({ code });
+
+beforeAll(async () => {
+  admin = new pg.Client({ connectionString: adminUrl });
+  await admin.connect();
+  for (const role of ["terr_owner", "terr_app", "terr_system"]) {
+    await admin.query(`do $$ begin create role ${role} nologin; exception when duplicate_object then null; end $$`);
+  }
+  await admin.query(`create database ${dbName}`);
+  const url = new URL(adminUrl);
+  url.pathname = `/${dbName}`;
+  su = new pg.Pool({ connectionString: url.toString() });
+  su.on("error", ignoreTeardownKill);
+  await migrate(su);
+  await su.query("insert into users (id, email, display_name) values ($1, 'owner@x.test', 'Owner'), ($2, 'outsider@x.test', 'Outsider')", [OWNER, OUTSIDER]);
+  app = new pg.Pool({ connectionString: url.toString(), options: "-c role=terr_app" });
+  app.on("error", ignoreTeardownKill);
+  system = new pg.Pool({ connectionString: url.toString(), options: "-c role=terr_system" });
+  system.on("error", ignoreTeardownKill);
+  await grantPlatformAdmin(system, null, OWNER);
+  tenant = await createTenant(system, OWNER, { name: "Club", ownerUserId: OWNER });
+  await createTenant(system, OWNER, { name: "Other", ownerUserId: OUTSIDER });
+});
+
+afterAll(async () => {
+  await app?.end();
+  await system?.end();
+  await su?.end();
+  await admin?.query(`drop database if exists ${dbName} with (force)`);
+  await admin?.end();
+});
+
+describe("members (D12)", () => {
+  it("invites a new person once: the link goes to the admin, never to the audit log or the event", async () => {
+    const owner = await actor(OWNER);
+    const out = await result(owner, "member.invite", { email: "Ana@Club.example", display_name: "Ana Ruiz", role: "sales_rep" });
+    expect(out).toMatchObject({ created: true, invite_token: expect.stringMatching(/^secret-invite-token-/) });
+    const ana = out.user_id as string;
+    expect((await actor(ana)).role).toBe("sales_rep");
+    const logged = JSON.stringify((await su.query("select data from audit_log where command = 'member.invite'")).rows);
+    const events = JSON.stringify((await su.query("select payload from outbox where type = 'member.invited'")).rows);
+    expect(logged).not.toContain("secret-invite-token");
+    expect(logged).not.toContain("ana@club.example");
+    expect(events).not.toContain("secret-invite-token");
+    await fails(run(owner, "member.invite", { email: "ana@club.example", display_name: "Ana", role: "sales_rep" }), "conflict");
+    const list = await result<{ items: { email: string; role: string }[] }>(owner, "member.list", {});
+    expect(list.items.map((m) => [m.email, m.role])).toEqual([
+      ["ana@club.example", "sales_rep"],
+      ["owner@x.test", "owner"],
+    ]);
+  });
+
+  it("adds an existing account without a link", async () => {
+    const out = await result(await actor(OWNER), "member.invite", { email: "outsider@x.test", display_name: "Whatever", role: "sales_manager" });
+    expect(out).toEqual({ user_id: OUTSIDER, created: false });
+    expect((await actor(OUTSIDER)).role).toBe("sales_manager");
+    await result(await actor(OWNER), "member.remove", { user_id: OUTSIDER });
+    expect(await loadActor(app, { tenantId: tenant, userId: OUTSIDER })).toBeFalsy();
+  });
+
+  it("refuses agent roles, unknown roles and teams, non-admins, agents, and the users limit", async () => {
+    const owner = await actor(OWNER);
+    await fails(run(owner, "member.invite", { email: "b@x.test", display_name: "B", role: "agent_researcher" }), "validation_failed");
+    await fails(run(owner, "member.invite", { email: "b@x.test", display_name: "B", role: "nope" }), "validation_failed");
+    await fails(run(owner, "member.invite", { email: "b@x.test", display_name: "B", role: "sales_rep", team_ids: [id(0xdead)] }), "validation_failed");
+    await fails(run({ ...owner, actorType: "agent", agentId: "omy" }, "member.list", {}), "forbidden");
+    const anaId = (await su.query<{ id: string }>("select id from users where email = 'ana@club.example'")).rows[0]!.id;
+    const ana = await actor(anaId);
+    await fails(run(ana, "member.list", {}), "forbidden");
+    await fails(run(ana, "member.invite", { email: "c@x.test", display_name: "C", role: "sales_rep" }), "forbidden");
+    await setTenantLimit(system, OWNER, tenant, "users", 2);
+    await fails(run(owner, "member.invite", { email: "d@x.test", display_name: "D", role: "sales_rep" }), "conflict");
+    await setTenantLimit(system, OWNER, tenant, "users", null);
+  });
+
+  it("only owners make or remove owners; a tenant keeps one", async () => {
+    const owner = await actor(OWNER);
+    const { user_id: bea } = await result<{ user_id: string }>(owner, "member.invite", { email: "bea@club.example", display_name: "Bea", role: "admin" });
+    const beaActor = await actor(bea);
+    // An admin manages people, but not owners.
+    const { user_id: carl } = await result<{ user_id: string }>(beaActor, "member.invite", { email: "carl@club.example", display_name: "Carl", role: "sales_rep" });
+    await fails(run(beaActor, "member.set_role", { user_id: carl, role: "owner" }), "forbidden");
+    await fails(run(beaActor, "member.remove", { user_id: OWNER }), "forbidden");
+    await fails(run(beaActor, "member.invite", { email: "dora@club.example", display_name: "Dora", role: "owner" }), "forbidden");
+    // The last owner cannot step down or be removed.
+    await fails(run(owner, "member.set_role", { user_id: OWNER, role: "admin" }), "conflict");
+    await fails(run(owner, "member.remove", { user_id: OWNER }), "conflict");
+    // With a second owner, the first may step down.
+    await result(owner, "member.set_role", { user_id: bea, role: "owner" });
+    expect(await result(owner, "member.set_role", { user_id: OWNER, role: "admin" })).toMatchObject({ role: "admin" });
+    await fails(run(await actor(OWNER), "member.remove", { user_id: bea }), "forbidden");
+    await result(await actor(bea), "member.set_role", { user_id: OWNER, role: "owner" });
+    expect((await su.query("select count(*)::int as n from audit_log where command like 'member.%'")).rows[0].n).toBeGreaterThanOrEqual(7);
+  });
+});

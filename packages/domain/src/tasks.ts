@@ -75,5 +75,17 @@ export function taskCommands(): CommandDefinition[] {
     },
   });
 
-  return [...recordCommands({ ...taskSpec, listFilters: ["assignee_id"] }), setStatus, ...linkCommands(TASK_LINKS), forRecordCommand(TASK_LINKS, "x.due_date nulls last, x.id"), linksOfCommand(TASK_LINKS)];
+  /** The everyday shortcut (domain-model.md §7): `set_status` to `done`, with the same rules (assignees may complete). */
+  const complete = defineCommand({
+    name: "task.complete",
+    objectType: "task",
+    kind: "update",
+    rbacAction: "update",
+    input: z.object({ id: z.uuid(), version: z.int().positive() }).strict(),
+    defaultPolicy: "propose",
+    touchedFields: () => ["status"],
+    handler: async (ctx, i) => setStatus.handler(ctx, { ...i, status: "done" }),
+  });
+
+  return [...recordCommands({ ...taskSpec, listFilters: ["assignee_id"] }), setStatus, complete, ...linkCommands(TASK_LINKS), forRecordCommand(TASK_LINKS, "x.due_date nulls last, x.id"), linksOfCommand(TASK_LINKS)];
 }
