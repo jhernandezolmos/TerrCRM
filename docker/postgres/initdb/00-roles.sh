@@ -10,4 +10,5 @@ create role terr_system login password :'system_pw' nosuperuser nobypassrls nocr
 alter database terr owner to terr_owner;
 alter schema public owner to terr_owner;
 create extension if not exists vector;
+create extension if not exists unaccent;  -- full-text search (0016, D25); trusted, but created here like vector
 SQL
