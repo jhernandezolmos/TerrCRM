@@ -44,6 +44,17 @@ Flow: `POST /auth/invite/accept` → `POST /auth/login` → first time `POST /au
 To send webhooks to a receiver on your machine, also set `TERR_WEBHOOK_ALLOW_PRIVATE=true` (never on a server:
 it disables the guard that stops webhooks reaching internal addresses).
 
+## Backups and the restore drill
+`make backup` dumps the Compose `postgres` service (or `TERR_BACKUP_DATABASE_URL`) into `./backups/`: custom-format
+`pg_dump` from the same Postgres 18 image, a `.sha256` and a `.json` manifest; the newest 14 are kept. The folder
+holds personal data: it is gitignored and created `0700`.
+
+`make restore-drill` restores the newest backup into a throwaway Postgres built like production (same image,
+same role setup, fresh random passwords), then checks: migrations at code level, RLS self-check as `terr_app`,
+no rows without a tenant context, and every tenant's audit chain re-hashed. A wrong checksum or a broken chain
+fails the drill. CI runs it on every push against fictional demo data (`pnpm --filter @terr/api seed:demo`).
+Not covered yet: WAL archiving and point-in-time recovery, S3 upload (both A.5).
+
 ## The gate (every commit)
 `pnpm check` = eslint, typecheck (all packages + CDK), unit tests, licence gate, skills check, docs link check.
 Plus `make test-rls` when SQL or db code changed. CI (`.github/workflows/ci.yml`) runs the same plus RLS tests.

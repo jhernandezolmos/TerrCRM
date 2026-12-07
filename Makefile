@@ -1,7 +1,7 @@
 # Terr developer entry points. Nothing here talks to AWS.
 COMPOSE_DEV = docker compose -f compose.yaml -f compose.dev.yaml
 
-.PHONY: help install check test test-rls db-up db-down migrate up down logs restore-drill infra-synth
+.PHONY: help install check test test-rls db-up db-down migrate up down logs backup restore-drill infra-synth
 
 help:
 	@grep -E '^[a-z-]+:' Makefile | cut -d: -f1
@@ -35,6 +35,9 @@ down:
 
 logs:
 	$(COMPOSE_DEV) logs -f --tail=100
+
+backup:           ## pg_dump + checksum + manifest into ./backups (Compose postgres, or TERR_BACKUP_DATABASE_URL)
+	./scripts/backup.sh
 
 restore-drill:    ## milestone A acceptance: rebuild a scratch stack from the latest backup
 	./scripts/restore-drill.sh

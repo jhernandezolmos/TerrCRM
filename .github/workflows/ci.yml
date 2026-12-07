@@ -33,6 +33,16 @@ jobs:
         run: pnpm test:rls
         env:
           TERR_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+      - name: Backup + restore drill (milestone A acceptance; fictional demo data)
+        run: |
+          docker run --rm --network host pgvector/pgvector:pg18 psql "postgres://postgres:postgres@localhost:5432/postgres" -c "create database terr_src"
+          pnpm --silent --filter @terr/api seed:demo
+          scripts/backup.sh
+          scripts/restore-drill.sh
+        env:
+          TERR_SEED_DATABASE_URL: postgres://postgres:postgres@localhost:5432/terr_src
+          TERR_BACKUP_DATABASE_URL: postgres://postgres:postgres@localhost:5432/terr_src
+          TERR_BACKUP_DIR: ${{ runner.temp }}/backups
       - run: pnpm licence
       - name: CDK synth (no AWS credentials, no deploy)
         run: pnpm --filter @terr/infra exec cdk synth --no-notices --quiet -c terr:account=000000000000 -c terr:vpcId=vpc-00000000000000000 -c terr:subnetId=subnet-00000000000000000
