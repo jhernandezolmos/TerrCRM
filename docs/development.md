@@ -39,6 +39,11 @@ pnpm --filter @terr/api user:invite you@example.com --reset-authenticator
 Flow: `POST /auth/invite/accept` → `POST /auth/login` → first time `POST /auth/totp/setup` + `/auth/totp/confirm`
 (shows 10 recovery codes once), afterwards `POST /auth/mfa`. The sign-in screens arrive with milestone D.
 
+## Worker locally (D13)
+`pnpm dev:worker` needs `TERR_SYSTEM_DATABASE_URL` and `TERR_WEBHOOK_KEY` (32 random bytes, base64) in `.env`.
+To send webhooks to a receiver on your machine, also set `TERR_WEBHOOK_ALLOW_PRIVATE=true` (never on a server:
+it disables the guard that stops webhooks reaching internal addresses).
+
 ## The gate (every commit)
 `pnpm check` = eslint, typecheck (all packages + CDK), unit tests, licence gate, skills check, docs link check.
 Plus `make test-rls` when SQL or db code changed. CI (`.github/workflows/ci.yml`) runs the same plus RLS tests.

@@ -113,6 +113,21 @@ Open questions sit in the table at the end, with the milestone they block. Style
 - Consequences: session lifetimes and lockout thresholds are initial defaults, not measured; MCP clients keep using
   OAuth (milestone C), whose login page reuses this sign-in.
 
+## D13 — 2026-12-07 — Webhook delivery on our own table; pg-boss deferred to generic jobs; SSRF guard
+- Decision (Claude, for Juan's review [new]): webhooks run outbox → `webhook_deliveries` → signed POST, drained by
+  the worker with `for update skip locked` and a lease, instead of pg-boss. Reasons: deliveries are tenant data
+  (forced RLS, a delivery log admins can see later), the fan-out commits with the outbox in one transaction
+  (exactly once), and pg-boss would need DDL rights at runtime for its queue partitions. **pg-boss** (in the
+  specified stack) arrives with the first generic background jobs (Omy runs, imports, embeddings).
+- Delivery: HMAC-SHA256 over `timestamp.body` (existing `signWebhook`), `Terr-Webhook-Id` = the outbox event id
+  (stable across retries, for the receiver's replay cache), 10 s timeout, no redirects, response bodies never stored.
+  Retries 30 s doubling to 6 h, dead after 10 attempts; `http://`, bad URLs, disabled endpoints and unreadable
+  secrets are dead at once. All are initial defaults, not measured.
+- **SSRF guard**: destinations must resolve to public addresses (no loopback, private, link-local incl. the EC2
+  metadata address, CGNAT, NAT64, multicast), checked inside the socket's DNS lookup so the checked address is the
+  connected one. `TERR_WEBHOOK_ALLOW_PRIVATE=true` only for local development.
+- Endpoint secrets are sealed with `TERR_WEBHOOK_KEY` (AES-256-GCM, bound to tenant + endpoint).
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

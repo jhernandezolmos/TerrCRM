@@ -8,3 +8,4 @@ export * from "./commands/registry.js";
 export * from "./commands/execute.js";
 export * from "./audit/hash-chain.js";
 export * from "./webhooks/signature.js";
+export * from "./crypto/seal.js";
