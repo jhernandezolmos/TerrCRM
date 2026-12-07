@@ -70,20 +70,20 @@ GDPR [plan]: `lawful_basis` (`consent | contract | legitimate_interest | legal_o
 ### 4.3 `pipelines` and `pipeline_stages` [plan]
 - `pipelines`: `name`, `object` (`deal` in the MVP), `is_default`, `currency` (default for its deals), `active`.
 - `pipeline_stages`: `pipeline_id`, `name`, `position`, `probability` (0-100), `kind` (`open | won | lost`),
-  `rotting_days` (null = never; used to flag stale deals) [new], `required_fields` (text[]: fields that must be filled
-  to enter this stage) [new].
+  `rotting_days` (null = never; used to flag stale deals) [D15], `required_fields` (text[]: fields that must be filled
+  to enter this stage) [D15].
 - Labels of pipelines and stages are translatable (§7). Sharing default `tenant_read` (D5).
 - Changing a stage's position or kind never rewrites deals; deleting a stage that has deals is refused (move them first).
 
 ### 4.4 `deals` (opportunities) [plan]
-`name` (required), `account_id` (required [new]), `pipeline_id`, `stage_id` (must belong to the pipeline),
+`name` (required), `account_id` (required, D15), `pipeline_id`, `stage_id` (must belong to the pipeline),
 `amount` (currency), `currency`, `close_date`, `probability` (defaults from the stage, overridable),
 `status` (derived: `open | won | lost` from the stage kind), `lost_reason` (picklist; required when entering a `lost`
 stage), `next_step` (text), `next_step_date`, `description`.
 - `deal_contacts (tenant_id, deal_id, contact_id, role)`: buying-committee roles (`decision_maker`, `champion`,
-  `user`, `other`; picklist) [new].
+  `user`, `other`; picklist) [D15].
 - `deal_stage_history (tenant_id, deal_id, from_stage_id, to_stage_id, changed_at, changed_by, amount, probability)`:
-  written by the command layer on every stage change; feeds pipeline reports and "days in stage" [new].
+  written by a database trigger on every stage change; feeds pipeline reports and "days in stage" [D15].
 
 ### 4.5 `activities` (timeline) [plan]
 Everything that happened or was written about a record.
@@ -122,7 +122,7 @@ links like activities (`task_links`) [new]. Reminders arrive with notifications 
 | From | To | Rule |
 |---|---|---|
 | contact | account | many-to-many via `account_contacts`; `account_id` = primary |
-| deal | account | required; deleting an account with open deals is refused [new] |
+| deal | account | required; deleting an account with open deals is refused [D15] |
 | deal | contacts | many-to-many via `deal_contacts` |
 | activity, task | any record | via `*_links`; soft-deleting a record hides its links, not the activity [new] |
 | stage | pipeline | stage belongs to exactly one pipeline |

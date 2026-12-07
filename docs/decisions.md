@@ -137,6 +137,17 @@ Open questions sit in the table at the end, with the milestone they block. Style
   `delete` and, like `share`/`admin`/`approve`, are human-only (refused for agents and over MCP); every update,
   delete and restore carries the `version` the caller saw and a stale one is `conflict`.
 
+## D15 — 2026-12-07 — Deals: account required, stage rules, stage history, buying committee
+- Decision (Juan, asked before B3): every deal belongs to an **account**, and an account with open deals cannot be
+  deleted; stages may list **required fields** and **stale-deal days** (`rotting_days`); every stage change is
+  recorded in **`deal_stage_history`**; deals list their **buying committee** (`deal_contacts` with role
+  `decision_maker | champion | user | other`).
+- Built in B3 (migration 0008). Also from B3 (Claude, for review): status, default probability, required fields and
+  the history are enforced by database triggers, so no write path skips them; the history trigger and the open-deals
+  guard run as the owner role, tenant-scoped, because the caller may not see every deal (the guard reveals only
+  yes/no). Pipelines and stages are configuration: listed with `pipeline:read` (added to `sales_rep`), changed with
+  `pipeline:admin` (human-only). Moving a deal to another pipeline is not supported yet.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

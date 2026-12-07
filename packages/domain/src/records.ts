@@ -21,6 +21,8 @@ export interface RecordSpec {
   table: string;
   /** Writable standard fields: column -> schema of a present (non-null) value. */
   fields: Readonly<Record<string, z.ZodType>>;
+  /** Fields set only at create (e.g. a deal's pipeline and stage; later changes go through their own command). */
+  createOnly?: Readonly<Record<string, z.ZodType>>;
   /** Fields a record must always have. */
   required: readonly string[];
   /** jsonb columns (serialised on write). */
@@ -29,8 +31,8 @@ export interface RecordSpec {
   references?: Readonly<Record<string, string>>;
   /** Extra equality filters for `list` (besides owner_id, team_id). */
   listFilters?: readonly string[];
-  /** Fill derived values on create (e.g. account domain from website). */
-  prepareCreate?(input: Record<string, unknown>): Record<string, unknown>;
+  /** Fill derived values on create (e.g. account domain from website, a deal's default pipeline). */
+  prepareCreate?(input: Record<string, unknown>, db: Queryable): Record<string, unknown> | Promise<Record<string, unknown>>;
   /** Runs in the same transaction after a create or update (e.g. keep link tables in step). */
   afterWrite?(db: Queryable, actor: ActorContext, row: Row, changed: Record<string, unknown>): Promise<void>;
 }
@@ -54,6 +56,10 @@ export function mapDbError(err: unknown, objectType: string): never {
   const code = (err as { code?: string }).code;
   if (code === "42501") throw new TerrError("forbidden", `not allowed to write this ${objectType}`);
   if (code === "23505") throw new TerrError("conflict", `${objectType} already exists`);
+  if (code === "23001") throw new TerrError("conflict", (err as Error).message); // restrict guards, e.g. "account has open deals"
+  if (code === "23514" && (err as Error).message === "stage requires fields") {
+    throw new TerrError("validation_failed", "the stage requires fields", String((err as { detail?: string }).detail ?? "").split(","));
+  }
   if (code === "23503") throw new TerrError("validation_failed", `a referenced record does not exist`);
   if (code === "23502" || code === "23514" || code === "22P02" || code === "22003") {
     throw new TerrError("validation_failed", `invalid ${objectType} values`);
@@ -93,7 +99,7 @@ async function assertReferences(db: Queryable, spec: RecordSpec, values: Record<
 }
 
 /** Object type -> table for references (kept in step with app.record_table). */
-const OBJECT_TABLE: Record<string, string> = { account: "accounts", contact: "contacts" };
+const OBJECT_TABLE: Record<string, string> = { account: "accounts", contact: "contacts", deal: "deals" };
 
 function columnValue(spec: RecordSpec, col: string, v: unknown): unknown {
   return v !== null && spec.json?.includes(col) ? JSON.stringify(v) : v;
@@ -117,7 +123,7 @@ async function explainMiss(db: Queryable, spec: RecordSpec, id: string, version:
 export function recordCommands(spec: RecordSpec): CommandDefinition[] {
   const obj = spec.objectType;
   const table = quote(spec.table);
-  const writable = [...Object.keys(spec.fields), ...SYSTEM_FIELDS];
+  const writable = [...Object.keys(spec.fields), ...Object.keys(spec.createOnly ?? {}), ...SYSTEM_FIELDS];
   for (const f of writable) quote(f);
 
   const optionalShape = (nullable: (f: string) => boolean) =>
@@ -125,7 +131,11 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
   const system = { owner_id: z.uuid().optional(), team_id: z.uuid().nullable().optional() };
 
   const createInput = z
-    .object({ ...optionalShape(() => true), ...system })
+    .object({
+      ...optionalShape(() => true),
+      ...Object.fromEntries(Object.entries(spec.createOnly ?? {}).map(([f, s]) => [f, s.optional()])),
+      ...system,
+    })
     .strict()
     .superRefine((input, ctx) => {
       const v = input as Record<string, unknown>;
@@ -148,7 +158,7 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
     defaultPolicy: "propose",
     handler: async ({ actor, db }, raw) => {
       try {
-        const input = spec.prepareCreate ? spec.prepareCreate({ ...raw }) : { ...raw };
+        const input = spec.prepareCreate ? await spec.prepareCreate({ ...raw }, db) : { ...raw };
         const ownerId = (input.owner_id as string | undefined) ?? actor.userId;
         if (!ownerId) throw new TerrError("validation_failed", "owner_id is required");
         if (ownerId !== actor.userId) await assertMember(db, ownerId);

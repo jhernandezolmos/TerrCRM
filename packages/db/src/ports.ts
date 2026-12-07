@@ -21,7 +21,7 @@ import { loadFieldSensitivities } from "./access.js";
 import { withActor } from "./context.js";
 
 /** Object type (as in command definitions) -> table. Grows with milestone B's objects. */
-export const OBJECT_TABLES: Readonly<Record<string, string>> = { account: "accounts", contact: "contacts" };
+export const OBJECT_TABLES: Readonly<Record<string, string>> = { account: "accounts", contact: "contacts", deal: "deals" };
 
 /** Initial default, not a measured value: proposals nobody decides on expire after this many days. */
 export const DEFAULT_PROPOSAL_TTL_DAYS = 7;

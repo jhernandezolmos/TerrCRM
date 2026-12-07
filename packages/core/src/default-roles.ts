@@ -46,6 +46,7 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
     description: "Reads the team's records; changes and shares their own; approves proposals on their own records.",
     permissions: [
       ...each(STANDARD, "read:team"),
+      "pipeline:read:all",
       ...each(STANDARD, "create:own"),
       ...each(STANDARD, "update:own"),
       ...each(STANDARD, "share:own"),

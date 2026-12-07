@@ -410,3 +410,106 @@ export const accountContacts = pgTable(
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.accountId, t.contactId] })],
 );
+
+// 0008 pipelines + deals --------------------------------------------------------------------------------
+type Label = Partial<Record<string, string>>;
+
+export const pipelines = pgTable(
+  "pipelines",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    id: uuid("id").notNull(),
+    apiName: text("api_name").notNull(),
+    label: jsonb("label").$type<Label>().notNull(),
+    object: text("object", { enum: ["deal"] }).notNull().default("deal"),
+    isDefault: boolean("is_default").notNull().default(false),
+    currency: text("currency"),
+    active: boolean("active").notNull().default(true),
+    position: integer("position").notNull().default(0),
+    version: integer("version").notNull().default(1),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);
+
+export const pipelineStages = pgTable(
+  "pipeline_stages",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    id: uuid("id").notNull(),
+    pipelineId: uuid("pipeline_id").notNull(),
+    apiName: text("api_name").notNull(),
+    label: jsonb("label").$type<Label>().notNull(),
+    position: integer("position").notNull(),
+    probability: integer("probability").notNull(),
+    kind: text("kind", { enum: ["open", "won", "lost"] }).notNull(),
+    rottingDays: integer("rotting_days"),
+    requiredFields: text("required_fields").array().notNull().default([]),
+    version: integer("version").notNull().default(1),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);
+
+export const deals = pgTable(
+  "deals",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    id: uuid("id").notNull(),
+    name: text("name").notNull(),
+    accountId: uuid("account_id").notNull(),
+    pipelineId: uuid("pipeline_id").notNull(),
+    stageId: uuid("stage_id").notNull(),
+    status: text("status", { enum: ["open", "won", "lost"] }).notNull().default("open"),
+    amount: numeric("amount", { precision: 18, scale: 2 }),
+    currency: text("currency"),
+    closeDate: date("close_date"),
+    probability: integer("probability"),
+    lostReason: text("lost_reason"),
+    nextStep: text("next_step"),
+    nextStepDate: date("next_step_date"),
+    description: text("description"),
+    stageChangedAt: ts("stage_changed_at").notNull().defaultNow(),
+    ownerId: uuid("owner_id").notNull(),
+    teamId: uuid("team_id"),
+    custom: jsonb("custom").$type<Record<string, unknown>>().notNull().default({}),
+    version: integer("version").notNull().default(1),
+    externalId: text("external_id"),
+    source: text("source"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    createdBy: uuid("created_by"),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+    updatedBy: uuid("updated_by"),
+    deletedAt: ts("deleted_at"),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);
+
+export const dealContacts = pgTable(
+  "deal_contacts",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    dealId: uuid("deal_id").notNull(),
+    contactId: uuid("contact_id").notNull(),
+    role: text("role", { enum: ["decision_maker", "champion", "user", "other"] }).notNull().default("other"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.dealId, t.contactId] })],
+);
+
+/** Append-only; written by a database trigger on every stage change. */
+export const dealStageHistory = pgTable(
+  "deal_stage_history",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    id: uuid("id").notNull().defaultRandom(),
+    dealId: uuid("deal_id").notNull(),
+    fromStageId: uuid("from_stage_id"),
+    toStageId: uuid("to_stage_id").notNull(),
+    changedAt: ts("changed_at").notNull().defaultNow(),
+    changedBy: uuid("changed_by"),
+    amount: numeric("amount", { precision: 18, scale: 2 }),
+    probability: integer("probability"),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);

@@ -64,6 +64,8 @@ minus whatever their tool profile and field sensitivity remove.
 "Everyone" always means "everyone who also holds the object permission for that action" (2.2).
 Defaults for standard objects: `private` for accounts, contacts, deals, activities and tasks; `tenant_read` for
 pipelines and stages. Tenants change them with `admin`.
+As built (B3): pipelines and stages are configuration rather than owned records, so their RLS is "readable with
+`pipeline:read`, changed with `pipeline:admin`" (no owner, scope or shares).
 
 ### 2.4 Manual sharing (MVP, D5)
 A user shares one record with **another user or a team**, giving **read** or **edit** access, optionally until a date.
