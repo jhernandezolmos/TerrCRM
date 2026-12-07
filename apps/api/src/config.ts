@@ -9,6 +9,12 @@ const Env = z.object({
   /** terr_app connection (no superuser, no BYPASSRLS). Optional so /healthz works without a DB. */
   TERR_APP_DATABASE_URL: z.string().optional(),
   TERR_SKIP_SELF_CHECK: z.stringbool().default(false),
+  /** terr_system connection: sign-in (D12) reads credentials with it. Without it, /auth/* is off. */
+  TERR_SYSTEM_DATABASE_URL: z.string().optional(),
+  /** 32 random bytes, base64: seals TOTP secrets. Required with TERR_SYSTEM_DATABASE_URL. Never logged. */
+  TERR_AUTH_KEY: z.string().optional(),
+  /** Extra origin allowed to call /auth/* (the Vite dev server, e.g. http://localhost:5173). */
+  TERR_WEB_ORIGIN: z.url().optional(),
 });
 
 export type Config = z.infer<typeof Env>;

@@ -24,6 +24,21 @@ make test-rls           # real-Postgres RLS tests
 | Whole bundle in Docker | `make up` / `make logs` / `make down` |
 | CDK synth (no AWS calls, no deploy) | `make infra-synth` |
 
+## Sign-in locally (D12)
+The api serves `/auth/*` only when both are set in `.env` (add them; they are not in `.env.example` yet):
+- `TERR_SYSTEM_DATABASE_URL`: a `terr_system` connection (the only role that can read credentials).
+- `TERR_AUTH_KEY`: 32 random bytes, base64 (`openssl rand -base64 32`). It seals authenticator secrets: losing it
+  means everyone re-enrols their authenticator. On AWS it lives in SSM SecureString, never in git.
+- `TERR_WEB_ORIGIN=http://localhost:5173` lets the Vite dev server call `/auth/*`.
+
+Invite yourself (prints a one-time link; also how a password or lost authenticator is reset):
+```bash
+pnpm --filter @terr/api user:invite you@example.com "Your Name"
+pnpm --filter @terr/api user:invite you@example.com --reset-authenticator
+```
+Flow: `POST /auth/invite/accept` → `POST /auth/login` → first time `POST /auth/totp/setup` + `/auth/totp/confirm`
+(shows 10 recovery codes once), afterwards `POST /auth/mfa`. The sign-in screens arrive with milestone D.
+
 ## The gate (every commit)
 `pnpm check` = eslint, typecheck (all packages + CDK), unit tests, licence gate, skills check, docs link check.
 Plus `make test-rls` when SQL or db code changed. CI (`.github/workflows/ci.yml`) runs the same plus RLS tests.

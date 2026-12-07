@@ -7,9 +7,11 @@
     "dev": "node --conditions=@terr/source --import tsx --watch src/main.ts",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "build": "tsc -p tsconfig.build.json"
+    "build": "tsc -p tsconfig.build.json",
+    "user:invite": "node --conditions=@terr/source --import tsx src/cli/invite.ts"
   },
   "dependencies": {
+    "@terr/auth": "workspace:*",
     "@terr/core": "workspace:*",
     "@terr/db": "workspace:*",
     "@terr/mcp": "workspace:*",

@@ -1,3 +1,4 @@
+import { AuthService, parseAuthKey } from "@terr/auth";
 import { createLogger } from "@terr/core";
 import { rlsSelfCheck } from "@terr/db";
 import pg from "pg";
@@ -16,14 +17,20 @@ if (pool && !config.TERR_SKIP_SELF_CHECK) {
   }
 }
 
-const app = await buildServer({ config, ...(pool ? { pool } : {}) });
+const systemPool = config.TERR_SYSTEM_DATABASE_URL
+  ? new pg.Pool({ connectionString: config.TERR_SYSTEM_DATABASE_URL, max: 5 })
+  : undefined;
+const auth = systemPool ? new AuthService({ pool: systemPool, authKey: parseAuthKey(config.TERR_AUTH_KEY) }) : undefined;
+
+const app = await buildServer({ config, ...(pool ? { pool } : {}), ...(auth ? { auth } : {}) });
 await app.listen({ port: config.TERR_PORT, host: config.TERR_HOST });
-log.info("api listening", { port: config.TERR_PORT, db: Boolean(pool) });
+log.info("api listening", { port: config.TERR_PORT, db: Boolean(pool), auth: Boolean(auth) });
 
 for (const sig of ["SIGTERM", "SIGINT"] as const) {
   process.once(sig, async () => {
     await app.close();
     await pool?.end();
+    await systemPool?.end();
     process.exit(0);
   });
 }

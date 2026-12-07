@@ -1,21 +1,29 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import type { Pool } from "pg";
+import type { AuthService } from "@terr/auth";
 import { rlsSelfCheck } from "@terr/db";
 import { TokenBucketLimiter } from "@terr/mcp";
+import { registerAuthRoutes } from "./auth-routes.js";
 import type { Config } from "./config.js";
 
 export interface ServerDeps {
   config: Config;
   pool?: Pool;
+  /** Sign-in (D12). Omitted = /auth/* not served. */
+  auth?: AuthService;
 }
 
-export async function buildServer({ config, pool }: ServerDeps): Promise<FastifyInstance> {
+export async function buildServer({ config, pool, auth }: ServerDeps): Promise<FastifyInstance> {
   // Fastify's own logger is off: request bodies may hold PII. Use @terr/core createLogger with ids only.
-  const app = Fastify({ logger: false, trustProxy: true });
+  // Only Caddy (loopback / Docker's private network) may set X-Forwarded-For; otherwise a client could fake
+  // its IP and dodge the per-IP rate limits.
+  const app = Fastify({ logger: false, trustProxy: "loopback, uniquelocal" });
   const limiter = new TokenBucketLimiter();
   const resourceMetadataUrl = `${config.TERR_PUBLIC_URL}/.well-known/oauth-protected-resource/mcp`;
 
   app.get("/healthz", async () => ({ status: "ok" }));
+
+  if (auth) registerAuthRoutes(app, { config, auth });
 
   app.get("/readyz", async (_req, reply) => {
     if (!pool) return reply.code(503).send({ status: "no_database" });

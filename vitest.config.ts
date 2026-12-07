@@ -5,6 +5,7 @@ const src = (p: string) => fileURLToPath(new URL(`./${p}/src/index.ts`, import.m
 
 // Workspace packages resolve to their TypeScript sources in tests (no build step needed).
 const alias = {
+  "@terr/auth": src("packages/auth"),
   "@terr/core": src("packages/core"),
   "@terr/db": src("packages/db"),
   "@terr/llm": src("packages/llm"),

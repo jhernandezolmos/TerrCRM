@@ -4,6 +4,8 @@ Status: **design, decided in D5 (2026-12-05)**. Little of this is built yet (see
 Scope: access inside one tenant (the platform operator and sandboxes: [tenancy-and-sandboxes.md](tenancy-and-sandboxes.md), D11). Isolation *between* tenants is forced RLS on `tenant_id` (see
 [architecture.md](architecture.md) and skill `postgres-rls`) and is not repeated here.
 The objects it applies to are specified in [domain-model.md](domain-model.md) (D10).
+Who the user *is* (sign-in: password + mandatory authenticator, sessions, invites) is D12 in
+[decisions.md](decisions.md); this file starts once a signed-in user has picked a tenant.
 
 ## 1. The model in one paragraph
 

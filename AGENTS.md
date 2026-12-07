@@ -66,6 +66,7 @@ Status lives in `docs/milestones.md`; decisions in `docs/decisions.md` (D-number
 ## Layout
 - `packages/core`: command registry + executor, actor context/RBAC, proposals, audit hash chain, webhook signing, logger
 - `packages/db`: SQL migrations (`migrations/*.sql`), RLS context (`withActor`), `rlsSelfCheck`, migrator
+- `packages/auth`: sign-in (D12): argon2id passwords, TOTP authenticator, recovery codes, sessions, invites (`terr_system` only)
 - `packages/llm`: `LlmProvider` (OpenAI-compatible: Bedrock mantle / Mistral EU / Ollama / Qwen), MockProvider, BudgetGuard, CircuitBreaker
 - `packages/mcp`: tool catalogue from the registry (profiles, release_state, tenant opt-in, annotations), rate limiter
 - `apps/api`: Fastify (`/healthz`, `/readyz`, `/mcp`, `/.well-known/*`); `apps/worker`: outbox/webhooks/jobs;

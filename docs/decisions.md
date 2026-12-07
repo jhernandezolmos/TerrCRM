@@ -99,6 +99,20 @@ Open questions sit in the table at the end, with the milestone they block. Style
   Juan needs a DPA per customer and a sub-processor list (he becomes a GDPR processor). Hosting cost per extra tenant
   and sandbox is NOT VERIFIED.
 
+## D12 — 2026-12-07 — Sign-in: password + authenticator app (TOTP), mandatory
+- Decision (Juan): people sign in to the web UI with email + password and a 6-digit authenticator code (TOTP,
+  RFC 6238). The authenticator is **mandatory**: a user without one must enrol it before any other access. No
+  outside identity provider and no email service in the MVP.
+- Design (Claude): argon2id password hashes (`@node-rs/argon2`, MIT; OWASP minimum m=19 MiB, t=2, p=1); TOTP secrets
+  encrypted at rest (AES-256-GCM, key `TERR_AUTH_KEY` from `.env` / SSM); ten one-time recovery codes, hashed;
+  opaque session cookie (HttpOnly, SameSite=Lax, Secure on https), only its SHA-256 stored; Origin check on every
+  auth POST; lockout after repeated failures; same answer for unknown email and wrong password. Auth tables are
+  readable only by `terr_system`; `terr_app` cannot see password hashes or secrets. New users arrive by a one-time
+  invite link (operator CLI now, admin command in B). Password reset = a new invite (no mail in the MVP).
+- Later: passkeys as a second method, sign-in with Microsoft/Google per tenant, breached-password checks.
+- Consequences: session lifetimes and lockout thresholds are initial defaults, not measured; MCP clients keep using
+  OAuth (milestone C), whose login page reuses this sign-in.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|
