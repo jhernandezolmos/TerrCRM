@@ -117,12 +117,12 @@ describe("forced RLS", () => {
 
   it("rejects restricted fields marked mcp_exposed", async () => {
     const obj = (await su.query<{ id: string }>(
-      "insert into object_definitions (tenant_id, id, api_name, label) values ($1, gen_random_uuid(), 'account', 'Account') returning id",
+      "insert into object_definitions (tenant_id, id, api_name, label) values ($1, gen_random_uuid(), 'account', jsonb_build_object('en', 'Account')) returning id",
       [T1],
     )).rows[0]!.id;
     await expect(
       su.query(
-        "insert into field_definitions (tenant_id, id, object_id, api_name, label, type, sensitivity, mcp_exposed) values ($1, gen_random_uuid(), $2, 'iban', 'IBAN', 'text', 'restricted', true)",
+        "insert into field_definitions (tenant_id, id, object_id, api_name, label, type, sensitivity, mcp_exposed) values ($1, gen_random_uuid(), $2, 'iban', jsonb_build_object('en', 'IBAN'), 'text', 'restricted', true)",
         [T1, obj],
       ),
     ).rejects.toThrow(/check constraint/);

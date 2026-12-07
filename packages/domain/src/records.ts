@@ -6,6 +6,7 @@
  */
 import {
   defineCommand,
+  fieldAccess,
   filterFields,
   TerrError,
   uuidv7,
@@ -15,6 +16,7 @@ import {
   type Sensitivity,
 } from "@terr/core";
 import { z } from "zod";
+import { validateCustom } from "./custom-fields.js";
 
 export interface RecordSpec {
   objectType: string;
@@ -64,6 +66,7 @@ export function mapDbError(err: unknown, objectType: string): never {
   if (code === "23514" && (err as Error).message === "stage requires fields") {
     throw new TerrError("validation_failed", "the stage requires fields", String((err as { detail?: string }).detail ?? "").split(","));
   }
+  if (code === "54000") throw new TerrError("conflict", (err as Error).message); // limits, e.g. custom fields per object
   if (code === "23503") throw new TerrError("validation_failed", `a referenced record does not exist`);
   if (code === "23502" || code === "23514" || code === "22P02" || code === "22003") {
     throw new TerrError("validation_failed", `invalid ${objectType} values`);
@@ -83,7 +86,16 @@ async function sensitivities(db: Queryable, objectType: string): Promise<Record<
 /** What the caller may see of a row (field rules + sensitivity, D5 §2.5). */
 export async function visibleFields(db: Queryable, actor: ActorContext, objectType: string, rows: Row[]): Promise<Partial<Row>[]> {
   const s = await sensitivities(db, objectType);
-  return rows.map((r) => filterFields(actor, objectType, r, s));
+  return rows.map((r) => {
+    const out = filterFields(actor, objectType, r, s);
+    // Custom values follow the same field rules, key by key.
+    if (out.custom && typeof out.custom === "object") {
+      out.custom = Object.fromEntries(
+        Object.entries(out.custom as Record<string, unknown>).filter(([k]) => fieldAccess(actor, objectType, k, s[k]) !== "hidden"),
+      );
+    }
+    return out;
+  });
 }
 
 async function assertMember(db: Queryable, userId: string): Promise<void> {
@@ -134,6 +146,7 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
   const optionalShape = (nullable: (f: string) => boolean) =>
     Object.fromEntries(Object.entries(spec.fields).map(([f, s]) => [f, (nullable(f) ? s.nullable() : s).optional()]));
   const system = { owner_id: z.uuid().optional(), team_id: z.uuid().nullable().optional() };
+  const custom = { custom: z.record(z.string().regex(/^[a-z][a-z0-9_]*$/), z.unknown()).optional() };
 
   const createInput = z
     .object({
@@ -141,6 +154,7 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
       ...Object.fromEntries(Object.entries(spec.createOnly ?? {}).map(([f, s]) => [f, s.optional()])),
       ...Object.fromEntries(Object.entries(spec.createExtras ?? {}).map(([f, s]) => [f, s.optional()])),
       ...system,
+      ...custom,
     })
     .strict()
     .superRefine((input, ctx) => {
@@ -150,10 +164,12 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
       }
     });
   const updateInput = z
-    .object({ id: z.uuid(), version: z.int().positive(), ...optionalShape((f) => !spec.required.includes(f)), owner_id: z.uuid().optional(), team_id: system.team_id })
+    .object({ id: z.uuid(), version: z.int().positive(), ...optionalShape((f) => !spec.required.includes(f)), owner_id: z.uuid().optional(), team_id: system.team_id, ...custom })
     .strict()
     .refine((v) => Object.keys(v).some((k) => k !== "id" && k !== "version"), "nothing to change");
-  const changedFields = (i: Record<string, unknown>) => Object.keys(i).filter((k) => k !== "id" && k !== "version" && i[k] !== undefined);
+  const changedFields = (i: Record<string, unknown>) => Object.keys(i).filter((k) => k !== "id" && k !== "version" && k !== "custom" && i[k] !== undefined);
+  /** Field names a call touches, custom keys included (field rules, proposal snapshots). */
+  const touched = (i: Record<string, unknown>) => [...changedFields(i), ...Object.keys((i.custom as Record<string, unknown> | undefined) ?? {})];
 
   const create = defineCommand({
     name: `${obj}.create`,
@@ -169,7 +185,9 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
         if (!ownerId) throw new TerrError("validation_failed", "owner_id is required");
         if (ownerId !== actor.userId) await assertMember(db, ownerId);
         await assertReferences(db, spec, input);
-        const values: Record<string, unknown> = { ...input, owner_id: ownerId };
+        const customValues = await validateCustom(db, obj, (input.custom as Record<string, unknown> | undefined) ?? {}, true);
+        const kept = Object.fromEntries(Object.entries(customValues).filter(([, v]) => v !== null));
+        const values: Record<string, unknown> = { ...input, owner_id: ownerId, custom: Object.keys(kept).length > 0 ? JSON.stringify(kept) : undefined };
         const extras = Object.keys(spec.createExtras ?? {});
         const cols = Object.keys(values).filter((c) => values[c] !== undefined && !extras.includes(c));
         const id = uuidv7();
@@ -195,18 +213,27 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
     rbacAction: "update",
     input: updateInput,
     defaultPolicy: "propose",
-    touchedFields: changedFields,
+    touchedFields: touched,
     handler: async ({ actor, db }, raw) => {
       try {
-        const input = raw as Record<string, unknown> & { id: string; version: number };
+        const input = raw as Record<string, unknown> & { id: string; version: number; custom?: Record<string, unknown> };
         const cols = changedFields(input);
         if (typeof input.owner_id === "string" && input.owner_id !== actor.userId) await assertMember(db, input.owner_id);
         await assertReferences(db, spec, input);
+        const params: unknown[] = [input.id, input.version, actor.userId, ...cols.map((c) => columnValue(spec, c, input[c]))];
         const sets = cols.map((c, n) => `${quote(c)} = $${n + 4}`);
+        if (input.custom && Object.keys(input.custom).length > 0) {
+          // Merge: present values overwrite, nulls remove the key; other custom values stay as they are.
+          const patch = await validateCustom(db, obj, input.custom, false);
+          const put = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== null));
+          const removed = Object.keys(patch).filter((k) => patch[k] === null);
+          sets.push(`custom = (custom || $${params.push(JSON.stringify(put))}::jsonb) - $${params.push(removed)}::text[]`);
+        }
+        if (sets.length === 0) throw new TerrError("validation_failed", "nothing to change");
         const { rows } = await db.query<Row>(
           `update ${table} set ${sets.join(", ")}, version = version + 1, updated_at = now(), updated_by = $3
             where id = $1 and version = $2 and deleted_at is null returning *`,
-          [input.id, input.version, actor.userId, ...cols.map((c) => columnValue(spec, c, input[c]))],
+          params,
         );
         const row = rows[0] ?? (await explainMiss(db, spec, input.id, input.version));
         await spec.afterWrite?.(db, actor, row, Object.fromEntries(cols.map((c) => [c, input[c]])));

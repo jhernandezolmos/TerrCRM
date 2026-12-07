@@ -130,7 +130,7 @@ beforeAll(async () => {
     TEAM_A,
     TEAM_B,
   ]);
-  await su.query("insert into object_definitions (tenant_id, id, api_name, label) values ($1, gen_random_uuid(), 'account', 'Account')", [T1]);
+  await su.query("insert into object_definitions (tenant_id, id, api_name, label) values ($1, gen_random_uuid(), 'account', jsonb_build_object('en', 'Account'))", [T1]);
   await su.query(
     `insert into accounts (tenant_id, id, name, owner_id, team_id) values
        ($1, $2, 'A', $3, $4), ($1, $5, 'B', $6, $7), ($1, $8, 'O', $9, null), ($1, $10, 'S', $11, $4)`,

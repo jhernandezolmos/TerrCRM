@@ -109,13 +109,14 @@ links like activities (`task_links`) [D16]. Reminders arrive with notifications 
   `mcp_exposed`, `sensitivity` (`normal | personal | restricted`), `ai_guidance`, `version`.
 - Values: standard objects keep custom values in `custom jsonb`; the command layer validates type, picklist options
   (per record type), required and length. Indexes: a GIN index on `custom` per table; per-field expression indexes
-  only when a measured query needs one [new].
+  only when a measured query needs one [D17].
 - **Custom objects**: rows in `records (tenant_id, id, object_id, name, owner_id, team_id, record_type_id, custom,
   common columns)` + `record_links (tenant_id, from_object, from_id, to_object, to_id, relation)`. Same commands,
   sharing, field rules and MCP exposure as standard objects.
-- Changing a field's type is not allowed once it has values [new]; rename labels freely; `api_name` never changes.
+- Changing a field's type converts every existing value, or is refused (nothing changes) when one cannot be
+  converted [D17]; rename labels freely; `api_name` never changes.
 - Admin-only; proposing custom fields over MCP (`admin-propose` profile) is post-MVP [plan].
-- Limits (initial defaults [new]): 200 custom fields per object, 50 custom objects per tenant.
+- Limits (initial defaults, D17): 200 custom fields per object, 50 custom objects per tenant.
 
 ## 6. Relationships and deletes
 

@@ -159,6 +159,19 @@ Open questions sit in the table at the end, with the milestone they block. Style
 - Open for milestone E: `omy-researcher` was to write `research_note` activities with sources; without that type it
   needs another home for its output (for example a `note` plus a sources field). Ask Juan before E.
 
+## D17 — 2026-12-07 — Custom fields: type changes convert values, 200/50 limits, translatable labels, one GIN index
+- Decision (Juan, asked before B5): an admin **may change a field's type** once it has values: Terr converts every
+  existing value in the tenant and refuses (changing nothing) when any value cannot be converted; **limits** start at
+  200 custom fields per object and 50 custom objects per tenant (initial defaults, not measured); labels of objects,
+  fields and picklist options are **translatable** (`{"en", "es", "de"}`); custom values get **one GIN index** per
+  table, per-field indexes only when a measured query needs one.
+- Built in B5a (migration 0010). Also from B5a (Claude, for review): value shapes per type (see
+  `packages/domain/src/custom-fields.ts`); a conversion bumps the version of every converted record so edits based on
+  the old value conflict; conversion runs as the owner role (every row of the tenant, whoever can see them) and only
+  for `schema:admin`; metadata is readable by every member and writable only with `schema:admin`; `sales_rep` gains
+  `schema:read:all`; making a field required, or removing a picklist option, does not touch existing records (they
+  are checked when that field is next written). Deleting a field is not built yet.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

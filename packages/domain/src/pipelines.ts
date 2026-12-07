@@ -5,13 +5,10 @@
  */
 import { defineCommand, TerrError, uuidv7, type CommandDefinition } from "@terr/core";
 import { z } from "zod";
+import { label } from "./labels.js";
 import { mapDbError } from "./records.js";
 
 const apiName = z.string().regex(/^[a-z][a-z0-9_]*$/).max(63);
-/** Translatable label: {"en": ..., "es": ..., "de": ...}; at least one language. */
-export const label = z
-  .record(z.string().regex(/^[a-z]{2,3}(-[A-Z]{2})?$/), z.string().trim().min(1).max(200))
-  .refine((l) => Object.keys(l).length > 0, "at least one language");
 const currency = z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/, "ISO 4217");
 
 const stageFields = {

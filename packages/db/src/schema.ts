@@ -8,6 +8,9 @@ import { bigint, boolean, date, integer, jsonb, numeric, pgTable, primaryKey, te
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 
+/** Custom field types (domain-model §4); the same list for standard fields described in field_definitions. */
+export const FIELD_TYPES = ["text", "long_text", "email", "phone", "url", "number", "currency", "date", "datetime", "boolean", "picklist", "multi_picklist", "reference", "user"] as const;
+
 /** Structured address (domain-model §4.1); country is ISO 3166-1 alpha-2. */
 export interface Address {
   street?: string;
@@ -51,7 +54,7 @@ export const objectDefinitions = pgTable(
     tenantId: uuid("tenant_id").notNull(),
     id: uuid("id").notNull(),
     apiName: text("api_name").notNull(),
-    label: text("label").notNull(),
+    label: jsonb("label").$type<Partial<Record<string, string>>>().notNull(),
     isCustom: boolean("is_custom").notNull().default(false),
     auditLogged: boolean("audit_logged").notNull().default(true),
     mcpExposed: boolean("mcp_exposed").notNull().default(false),
@@ -72,8 +75,8 @@ export const fieldDefinitions = pgTable(
     id: uuid("id").notNull(),
     objectId: uuid("object_id").notNull(),
     apiName: text("api_name").notNull(),
-    label: text("label").notNull(),
-    type: text("type").notNull(),
+    label: jsonb("label").$type<Partial<Record<string, string>>>().notNull(),
+    type: text("type", { enum: FIELD_TYPES }).notNull(),
     options: jsonb("options"),
     required: boolean("required").notNull().default(false),
     defaultValue: jsonb("default_value"),
@@ -81,6 +84,10 @@ export const fieldDefinitions = pgTable(
     sensitivity: text("sensitivity", { enum: ["normal", "personal", "restricted"] }).notNull().default("normal"),
     aiGuidance: text("ai_guidance"),
     version: integer("version").notNull().default(1),
+    // 0010
+    isCustom: boolean("is_custom").notNull().default(true),
+    position: integer("position").notNull().default(0),
+    createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
 );

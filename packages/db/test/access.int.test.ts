@@ -197,10 +197,10 @@ describe("field rules in runCommand", () => {
 
   it("hides restricted fields from non-admins by default, using field_definitions", async () => {
     const obj = (
-      await su.query("insert into object_definitions (tenant_id, id, api_name, label) values ($1, gen_random_uuid(), 'account', 'Account') returning id", [T1])
+      await su.query("insert into object_definitions (tenant_id, id, api_name, label) values ($1, gen_random_uuid(), 'account', jsonb_build_object('en', 'Account')) returning id", [T1])
     ).rows[0].id;
     await su.query(
-      "insert into field_definitions (tenant_id, id, object_id, api_name, label, type, sensitivity) values ($1, gen_random_uuid(), $2, 'name', 'Name', 'text', 'restricted')",
+      "insert into field_definitions (tenant_id, id, object_id, api_name, label, type, sensitivity) values ($1, gen_random_uuid(), $2, 'name', jsonb_build_object('en', 'Name'), 'text', 'restricted')",
       [T1, obj],
     );
     const id = (await su.query("insert into accounts (tenant_id, id, name, owner_id) values ($1, gen_random_uuid(), 'Secret', $2) returning id", [T1, OWNER])).rows[0].id;
