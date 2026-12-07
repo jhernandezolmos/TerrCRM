@@ -385,6 +385,28 @@ Open questions sit in the table at the end, with the milestone they block. Style
 - Result: every list, lookup, timeline and contact/account search 4-18 ms p95 at the design targets; the two
   extreme cases under 0.5 s.
 
+## D30 — 2026-12-08 — Post-quantum cryptography is a requirement (Juan)
+- Juan (2026-12-08): "We need post quantum cryptography enabled." Inventory and plan (Claude, for review):
+- **In transit (the real risk: traffic recorded now, decrypted later):** TLS 1.3 with the hybrid key exchange
+  X25519MLKEM768 on every external connection.
+  - Browser / MCP clients → Caddy 2.11 (`compose.yaml`). Go's TLS offers X25519MLKEM768 by default in recent
+    versions; whether our image negotiates it is NOT VERIFIED. Check in spike 1 with an OpenSSL 3.5+ client
+    (`openssl s_client -groups X25519MLKEM768`) and, if needed, pin it in the Caddyfile. Keeping TLS on our own box
+    (router port + Caddy, not a TLS-terminating tunnel) keeps this choice in our hands.
+  - Node outbound (webhooks, LLM providers): needs OpenSSL 3.5+ in the Node 26 image (NOT VERIFIED; the Mac's Node 22
+    has OpenSSL 3.0, which has no ML-KEM). Receivers that cannot do hybrid key exchange fall back to classical TLS:
+    record which.
+  - SSH to the mini PC: OpenSSH's hybrid key exchange (sntrup761x25519 or mlkem768x25519); check `ssh -Q kex` and the
+    server's config on the box (NOT VERIFIED).
+  - Postgres stays on the internal Docker network (no external TLS hop).
+- **Signatures:** none in Terr today. Milestone C (OAuth): use opaque random access and refresh tokens stored as
+  hashes, so nothing depends on a classical signature. If JWTs or a JWKS become unavoidable (e.g. for a client),
+  ML-DSA for JOSE is not broadly supported yet: decide then, and record it here.
+- **Symmetric and hashes (already fine against known quantum attacks):** AES-256-GCM sealing (`core/crypto/seal.ts`),
+  HMAC-SHA256 webhook signatures, SHA-256 audit chain, argon2id passwords. TOTP uses HMAC-SHA1 as RFC 6238
+  authenticator apps expect; a short-lived MAC, not a quantum concern.
+- Proof goes in docs/spikes.md (spike 1) and the C acceptance notes; nothing goes public before the TLS check passes.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|
