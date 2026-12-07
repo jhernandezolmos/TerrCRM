@@ -7,7 +7,8 @@
  */
 import { defineCommand, isTenantAdmin, TerrError, uuidv7, type ActorContext, type CommandDefinition, type Queryable } from "@terr/core";
 import { z } from "zod";
-import { CUSTOMISABLE_OBJECTS, loadFieldDefs } from "./custom-fields.js";
+import { loadFieldDefs } from "./custom-fields.js";
+import { objectName, requireObject } from "./objects.js";
 import { label } from "./labels.js";
 import { mapDbError } from "./records.js";
 
@@ -20,7 +21,6 @@ export interface RecordType {
   required_fields: string[];
 }
 
-const TABLE: Record<string, string> = { account: "accounts", contact: "contacts", deal: "deals", activity: "activities", task: "tasks" };
 
 async function loadType(db: Queryable, id: string): Promise<RecordType | undefined> {
   const { rows } = await db.query<RecordType & Record<string, unknown>>(
@@ -117,7 +117,7 @@ async function checkDefinition(db: Queryable, objectType: string, picklist: Reco
   if (required?.length) {
     const cols = await db.query<{ column_name: string }>(
       "select column_name from information_schema.columns where table_schema = current_schema() and table_name = $1",
-      [TABLE[objectType]],
+      [(await requireObject(db, objectType)).table],
     );
     const known = new Set([...cols.rows.map((r) => r.column_name), ...defs.keys()]);
     for (const f of required) if (!known.has(f)) issues.push(`${f}: unknown field of ${objectType}`);
@@ -140,9 +140,10 @@ export function recordTypeCommands(): CommandDefinition[] {
     ...admin,
     name: "record_type.create",
     kind: "create",
-    input: z.object({ object: z.enum(CUSTOMISABLE_OBJECTS), api_name: z.string().regex(/^[a-z][a-z0-9_]*$/).max(63), label, ...rules }).strict(),
+    input: z.object({ object: objectName, api_name: z.string().regex(/^[a-z][a-z0-9_]*$/).max(63), label, ...rules }).strict(),
     handler: async ({ actor, db }, i) => {
       try {
+        await requireObject(db, i.object);
         if (i.pipeline_id && i.object !== "deal") throw new TerrError("validation_failed", "only deal types have a pipeline");
         await checkDefinition(db, i.object, i.picklist_values, i.required_fields);
         const { rows } = await db.query(
@@ -247,7 +248,7 @@ export function recordTypeCommands(): CommandDefinition[] {
     rbacAction: "read",
     defaultPolicy: "auto",
     kind: "read",
-    input: z.object({ object: z.enum(CUSTOMISABLE_OBJECTS) }).strict(),
+    input: z.object({ object: objectName }).strict(),
     handler: async ({ db }, i) => {
       const { rows } = await db.query(
         `select rt.*, coalesce((select jsonb_agg(jsonb_build_object('permission_set', ps.api_name, 'is_default', a.is_default) order by ps.api_name)

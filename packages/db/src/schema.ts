@@ -590,7 +590,7 @@ export const tasks = pgTable(
 );
 
 const linkColumns = {
-  objectType: text("object_type", { enum: ["account", "contact", "deal"] }).notNull(),
+  objectType: text("object_type").notNull(),
   recordId: uuid("record_id").notNull(),
   createdAt: ts("created_at").notNull().defaultNow(),
 };
@@ -613,7 +613,7 @@ export const recordTypes = pgTable(
   {
     tenantId: uuid("tenant_id").notNull(),
     id: uuid("id").notNull(),
-    objectType: text("object_type", { enum: ["account", "contact", "deal", "activity", "task"] }).notNull(),
+    objectType: text("object_type").notNull(),
     apiName: text("api_name").notNull(),
     label: jsonb("label").$type<Partial<Record<string, string>>>().notNull(),
     description: text("description"),
@@ -638,4 +638,44 @@ export const recordTypeAssignments = pgTable(
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.recordTypeId, t.permissionSetId] })],
+);
+
+// 0012 custom objects -------------------------------------------------------------------------------------
+/** Records of every custom object (object_type = the object's api_name). */
+export const records = pgTable(
+  "records",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    id: uuid("id").notNull(),
+    objectType: text("object_type").notNull(),
+    name: text("name").notNull(),
+    ownerId: uuid("owner_id").notNull(),
+    teamId: uuid("team_id"),
+    recordTypeId: uuid("record_type_id"),
+    custom: jsonb("custom").$type<Record<string, unknown>>().notNull().default({}),
+    version: integer("version").notNull().default(1),
+    externalId: text("external_id"),
+    source: text("source"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    createdBy: uuid("created_by"),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+    updatedBy: uuid("updated_by"),
+    deletedAt: ts("deleted_at"),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);
+
+export const recordLinks = pgTable(
+  "record_links",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    fromObject: text("from_object").notNull(),
+    fromId: uuid("from_id").notNull(),
+    toObject: text("to_object").notNull(),
+    toId: uuid("to_id").notNull(),
+    relation: text("relation").notNull().default("related"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    createdBy: uuid("created_by"),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.fromObject, t.fromId, t.toObject, t.toId, t.relation] })],
 );

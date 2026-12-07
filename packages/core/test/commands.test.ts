@@ -19,7 +19,7 @@ function ports(policy: "auto" | "propose"): CommandPorts {
   return {
     db: { query: async () => ({ rows: [] }) },
     resolvePolicy: async () => policy,
-    readFields: async () => ({ stage: "qualify" }),
+    readFields: vi.fn(async () => ({ stage: "qualify" })),
     createProposal: vi.fn(async () => ({ proposalId: "p1" })),
     appendAudit: vi.fn(async () => {}),
     emitEvent: vi.fn(async () => {}),
@@ -50,6 +50,34 @@ describe("command layer", () => {
     expect(out).toEqual({ status: "pending_approval", proposalId: "p1" });
     expect(p.createProposal).toHaveBeenCalledWith(a, expect.objectContaining({ snapshot: { stage: "qualify" }, summary: "Mark ACME deal won" }));
     expect(p.appendAudit).not.toHaveBeenCalled();
+  });
+
+  it("takes the object from the input for commands that serve many objects", async () => {
+    const updateRecord = defineCommand({
+      name: "record.update",
+      objectType: "record",
+      objectTypeOf: (i: { object: string; stage: string }) => i.object,
+      kind: "update",
+      rbacAction: "update",
+      input: z.object({ object: z.string(), stage: z.string() }),
+      defaultPolicy: "propose",
+      touchedFields: () => ["stage"],
+      event: (o) => `${o}.changed`,
+      handler: async (_ctx, input) => ({ stage: input.stage }),
+    });
+    const reg = new CommandRegistry().register(updateRecord);
+    const call = { object: "project", stage: "won" };
+    // Permission on the generic name means nothing; the object's own permission counts.
+    await expect(executeCommand(reg, ports("auto"), actor({}, ["record:update:all"]), "record.update", call)).rejects.toThrow(/may not update project/);
+    const p = ports("auto");
+    await executeCommand(reg, p, actor({}, ["project:update:all"]), "record.update", call);
+    expect(p.appendAudit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ objectType: "project" }));
+    expect(p.emitEvent).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ type: "project.changed" }));
+    const q = ports("propose");
+    const a = actor({ actorType: "agent", agentId: "omy" }, ["project:update:own"]);
+    await executeCommand(reg, q, a, "record.update", call, { targetId: "r1", summary: "Win it" });
+    expect(q.readFields).toHaveBeenCalledWith("project", "r1", ["stage"]);
+    expect(q.createProposal).toHaveBeenCalledWith(a, expect.objectContaining({ objectType: "project" }));
   });
 
   it("refuses to register delete/merge/approve commands for MCP", () => {

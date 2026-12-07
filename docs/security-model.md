@@ -112,6 +112,13 @@ A user shares one record with **another user or a team**, giving **read** or **e
   `forbidden`. Postgres cannot express per-user column rules (column privileges are per database role), so RLS does
   not cover fields. The MCP catalogue, `describe_schema` and proposal snapshots apply the same filter.
 
+### 2.5a Custom objects (D19)
+- A new custom object grants nothing: tenant admins (`*`) use it at once; everyone else, Omy's agent roles included,
+  needs a role or permission set item for the object's api_name. A permission on the generic `record` name grants
+  nothing: `record.*` commands check the object named in their input.
+- `records` RLS uses the same helpers as standard objects with the row's `object_type`; dynamic checks
+  (`app.record_visible`, `app.record_editable`, `app.can_grant`, the type conversion) filter `records` by object.
+
 ### 2.6 Record types
 - `record_types` (0011): `tenant_id, id, object_type, api_name, label (translatable), description, active,
   pipeline_id (deals), picklist_values jsonb (custom picklist field → allowed values), required_fields text[], version`.

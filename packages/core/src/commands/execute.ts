@@ -52,21 +52,22 @@ export async function executeCommand(
   const parsed = def.input.safeParse(rawInput);
   if (!parsed.success) throw new TerrError("validation_failed", "invalid input", parsed.error.issues);
   const input = parsed.data;
+  const objectType = def.objectTypeOf?.(input) ?? def.objectType;
 
   if (HUMAN_ONLY_ACTIONS.includes(def.rbacAction) && (actor.actorType !== "user" || actor.limit !== undefined)) {
     throw new TerrError("forbidden", `only a signed-in user may ${def.rbacAction} (not ${actor.actorType})`);
   }
-  if (!can(actor, def.objectType, def.rbacAction)) {
-    throw new TerrError("forbidden", `${actor.actorType} may not ${def.rbacAction} ${def.objectType}`);
+  if (!can(actor, objectType, def.rbacAction)) {
+    throw new TerrError("forbidden", `${actor.actorType} may not ${def.rbacAction} ${objectType}`);
   }
 
   if (def.kind !== "read") {
     // Field rules (D5 §2.5): every touched field must be `edit` for this actor. RLS cannot express this.
     const touched = def.touchedFields?.(input) ?? [];
     if (touched.length > 0) {
-      const sensitivities = (await ports.fieldSensitivities?.(def.objectType)) ?? {};
-      const denied = unwritableFields(actor, def.objectType, touched, sensitivities);
-      if (denied.length > 0) throw new TerrError("forbidden", `may not change ${def.objectType} fields`, denied);
+      const sensitivities = (await ports.fieldSensitivities?.(objectType)) ?? {};
+      const denied = unwritableFields(actor, objectType, touched, sensitivities);
+      if (denied.length > 0) throw new TerrError("forbidden", `may not change ${objectType} fields`, denied);
     }
     const policy = await ports.resolvePolicy(def, actor);
     if (policy === "propose") {
@@ -74,10 +75,10 @@ export async function executeCommand(
       if (!summary || summary.includes("\n")) {
         throw new TerrError("validation_failed", "a one-line summary is required for proposals");
       }
-      const snapshot = opts.targetId && touched.length > 0 ? await ports.readFields(def.objectType, opts.targetId, touched) : {};
+      const snapshot = opts.targetId && touched.length > 0 ? await ports.readFields(objectType, opts.targetId, touched) : {};
       const { proposalId } = await ports.createProposal(actor, {
         command: def.name,
-        objectType: def.objectType,
+        objectType,
         targetId: opts.targetId ?? null,
         arguments: input,
         snapshot,
@@ -89,8 +90,8 @@ export async function executeCommand(
 
   const result = await def.handler({ actor, db: ports.db }, input);
   if (def.kind !== "read") {
-    await ports.appendAudit(actor, { command: def.name, objectType: def.objectType, input, result });
-    await ports.emitEvent(actor, { type: def.event ?? `${def.objectType}.${def.kind}`, payload: result });
+    await ports.appendAudit(actor, { command: def.name, objectType, input, result });
+    await ports.emitEvent(actor, { type: typeof def.event === "function" ? def.event(objectType) : (def.event ?? `${objectType}.${def.kind}`), payload: result });
   }
   return { status: "executed", result };
 }

@@ -4,10 +4,11 @@
  */
 import { defineCommand, TerrError, type ActorContext, type CommandDefinition, type Queryable } from "@terr/core";
 import { z } from "zod";
+import { objectName, recordExists } from "./objects.js";
 import { mapDbError, visibleFields, type Row } from "./records.js";
 
-export const LINKABLE_OBJECTS = ["account", "contact", "deal"] as const;
-export const linkTarget = z.object({ object_type: z.enum(LINKABLE_OBJECTS), record_id: z.uuid() }).strict();
+/** Accounts, contacts, deals and custom objects (D16, D19); app.record_table decides. */
+export const linkTarget = z.object({ object_type: objectName, record_id: z.uuid() }).strict();
 export const linkList = z.array(linkTarget).max(20);
 export type LinkTarget = z.infer<typeof linkTarget>;
 
@@ -22,12 +23,11 @@ export interface LinkTable {
 export const ACTIVITY_LINKS: LinkTable = { item: "activity", table: "activity_links", column: "activity_id", itemTable: "activities" };
 export const TASK_LINKS: LinkTable = { item: "task", table: "task_links", column: "task_id", itemTable: "tasks" };
 
-const TABLES: Record<(typeof LINKABLE_OBJECTS)[number], string> = { account: "accounts", contact: "contacts", deal: "deals" };
-
 export async function addLinks(db: Queryable, actor: ActorContext, t: LinkTable, itemId: string, links: readonly LinkTarget[]): Promise<void> {
   for (const l of links) {
-    const seen = await db.query(`select 1 from ${TABLES[l.object_type]} where id = $1 and deleted_at is null`, [l.record_id]);
-    if (seen.rows.length === 0) throw new TerrError("validation_failed", `${l.object_type} not found`);
+    if (l.object_type === "activity" || l.object_type === "task" || !(await recordExists(db, l.object_type, l.record_id))) {
+      throw new TerrError("validation_failed", `${l.object_type} not found`);
+    }
     await db.query(
       `insert into ${t.table} (tenant_id, ${t.column}, object_type, record_id) values ($1, $2, $3, $4) on conflict do nothing`,
       [actor.tenantId, itemId, l.object_type, l.record_id],

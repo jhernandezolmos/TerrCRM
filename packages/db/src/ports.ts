@@ -64,7 +64,9 @@ export function pgCommandPorts(db: Queryable, opts: PgPortsOptions = {}): Comman
     },
 
     async readFields(objectType, targetId, fields) {
-      const table = tables[objectType];
+      // Custom objects (D19) keep their records in `records`, filtered by object.
+      const custom = !tables[objectType] && (await db.query("select 1 from object_definitions where api_name = $1 and is_custom", [objectType])).rows.length > 0;
+      const table = tables[objectType] ?? (custom ? "records" : undefined);
       if (!table) throw new TerrError("validation_failed", `no table for object type ${objectType}`);
       const bad = fields.filter((f) => !IDENT.test(f));
       if (bad.length > 0) throw new TerrError("validation_failed", "invalid field name", bad);
@@ -79,9 +81,11 @@ export function pgCommandPorts(db: Queryable, opts: PgPortsOptions = {}): Comman
       // Standard fields are columns; anything else is a custom field in the `custom` jsonb.
       // Identifiers are checked against IDENT and the table's real columns; custom keys are bound parameters.
       const select = fields.map((f, i) => (cols.has(f) ? `"${f}" as "f${i}"` : `custom -> ($2::text[])[${i + 1}] as "f${i}"`));
+      const params: unknown[] = [targetId, fields];
+      const objectFilter = custom ? ` and object_type = $${params.push(objectType)}` : "";
       const { rows } = await db.query(
-        `select ${select.join(", ")} from "${table}" where id = $1 and deleted_at is null`,
-        fields.every((f) => cols.has(f)) ? [targetId] : [targetId, fields],
+        `select ${select.join(", ")} from "${table}" where id = $1 and deleted_at is null and $2::text[] is not null${objectFilter}`,
+        params,
       );
       const row = rows[0];
       if (!row) throw new TerrError("not_found", `${objectType} not found`);

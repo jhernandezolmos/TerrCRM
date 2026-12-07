@@ -20,7 +20,13 @@ import { validateCustom } from "./custom-fields.js";
 import { assertUsable, checkRecordType, resolveRecordType } from "./record-types.js";
 
 export interface RecordSpec {
+  /** The object; for a dynamic spec, the generic name its commands go by ("record"). */
   objectType: string;
+  /**
+   * One spec for every custom object (D19): commands are `<objectType>.*`, take `object` (a custom object's api_name)
+   * and act on that object: its permissions, fields, record types and rows (`object_type` column).
+   */
+  dynamic?: boolean;
   table: string;
   /** Writable standard fields: column -> schema of a present (non-null) value. */
   fields: Readonly<Record<string, z.ZodType>>;
@@ -123,24 +129,43 @@ function columnValue(spec: RecordSpec, col: string, v: unknown): unknown {
 }
 
 /** Why a guarded update/delete touched no row: not_found, forbidden or a version conflict. */
-async function explainMiss(db: Queryable, spec: RecordSpec, id: string, version: number, deleted = false): Promise<never> {
+async function explainMiss(db: Queryable, spec: RecordSpec, obj: string, id: string, version: number, deleted = false): Promise<never> {
   const { rows } = await db.query<{ version: number; gone: boolean; editable: boolean }>(
     `select version, deleted_at is not null as gone, (${spec.editableSql ?? "app.can_edit($2, id, owner_id, team_id)"}) as editable
-       from ${quote(spec.table)} where id = $1`,
-    [id, spec.objectType],
+       from ${quote(spec.table)} where id = $1${spec.dynamic ? " and object_type = $2" : ""}`,
+    [id, obj],
   );
   const r = rows[0];
-  if (!r || r.gone !== deleted) throw new TerrError("not_found", `${spec.objectType} not found`);
-  if (!r.editable) throw new TerrError("forbidden", `not allowed to change this ${spec.objectType}`);
+  if (!r || r.gone !== deleted) throw new TerrError("not_found", `${obj} not found`);
+  if (!r.editable) throw new TerrError("forbidden", `not allowed to change this ${obj}`);
   if (r.version !== version) {
-    throw new TerrError("conflict", `${spec.objectType} was changed by someone else`, { currentVersion: r.version, yourVersion: version });
+    throw new TerrError("conflict", `${obj} was changed by someone else`, { currentVersion: r.version, yourVersion: version });
   }
-  throw new TerrError("forbidden", `not allowed to change this ${spec.objectType}`);
+  throw new TerrError("forbidden", `not allowed to change this ${obj}`);
+}
+
+/** A dynamic spec's `object` must name a custom object of the tenant. */
+async function assertCustomObject(db: Queryable, obj: string): Promise<void> {
+  const { rows } = await db.query("select 1 from object_definitions where api_name = $1 and is_custom", [obj]);
+  if (rows.length === 0) throw new TerrError("validation_failed", `unknown custom object ${obj}`);
 }
 
 export function recordCommands(spec: RecordSpec): CommandDefinition[] {
-  const obj = spec.objectType;
+  const prefix = spec.objectType;
   const table = quote(spec.table);
+  const dynamic = spec.dynamic === true;
+  /** The object a call acts on, and (dynamic specs) a check that it is a custom object. */
+  const objectOf = (i: unknown): string => (dynamic ? (i as { object: string }).object : spec.objectType);
+  const resolveObject = async (db: Queryable, i: unknown): Promise<string> => {
+    const o = objectOf(i);
+    if (dynamic) await assertCustomObject(db, o);
+    return o;
+  };
+  const objectInput = dynamic ? { object: z.string().regex(/^[a-z][a-z0-9_]*$/).max(63) } : {};
+  const objectTypeOf = dynamic ? objectOf : undefined;
+  /** SQL condition restricting a dynamic spec's table to the object (param number n). */
+  const objectFilter = (n: number) => (dynamic ? ` and object_type = $${n}` : "");
+  const NOT_FIELDS = new Set(["id", "version", "custom", "object"]);
   const writable = [...Object.keys(spec.fields), ...Object.keys(spec.createOnly ?? {}), ...SYSTEM_FIELDS];
   for (const f of writable) quote(f);
 
@@ -159,6 +184,7 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
       ...Object.fromEntries(Object.entries(spec.createExtras ?? {}).map(([f, s]) => [f, s.optional()])),
       ...system,
       ...custom,
+      ...objectInput,
     })
     .strict()
     .superRefine((input, ctx) => {
@@ -168,25 +194,37 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
       }
     });
   const updateInput = z
-    .object({ id: z.uuid(), version: z.int().positive(), ...optionalShape((f) => !spec.required.includes(f)), owner_id: z.uuid().optional(), team_id: system.team_id, ...custom })
+    .object({
+      id: z.uuid(),
+      version: z.int().positive(),
+      ...optionalShape((f) => !spec.required.includes(f)),
+      owner_id: z.uuid().optional(),
+      team_id: system.team_id,
+      ...custom,
+      ...objectInput,
+    })
     .strict()
-    .refine((v) => Object.keys(v).some((k) => k !== "id" && k !== "version"), "nothing to change");
-  const changedFields = (i: Record<string, unknown>) => Object.keys(i).filter((k) => k !== "id" && k !== "version" && k !== "custom" && i[k] !== undefined);
+    .refine((v) => Object.keys(v).some((k) => !NOT_FIELDS.has(k) || k === "custom"), "nothing to change");
+  const changedFields = (i: Record<string, unknown>) => Object.keys(i).filter((k) => !NOT_FIELDS.has(k) && i[k] !== undefined);
   /** Field names a call touches, custom keys included (field rules, proposal snapshots). */
   const touched = (i: Record<string, unknown>) => [...changedFields(i), ...Object.keys((i.custom as Record<string, unknown> | undefined) ?? {})];
 
   const create = defineCommand({
-    name: `${obj}.create`,
-    objectType: obj,
+    name: `${prefix}.create`,
+    objectType: prefix,
+    objectTypeOf,
     kind: "create",
     rbacAction: "create",
     input: createInput,
     defaultPolicy: "propose",
     handler: async ({ actor, db }, raw) => {
+      const obj = objectOf(raw);
       try {
+        await resolveObject(db, raw);
         // The record type first: a deal type's pipeline is the default pipeline.
         const type = await resolveRecordType(db, actor, obj, (raw as { record_type_id?: string | null }).record_type_id);
-        const base: Record<string, unknown> = { ...raw, record_type_id: type?.id ?? undefined };
+        const { object: _object, ...rest } = raw as Record<string, unknown>;
+        const base: Record<string, unknown> = { ...rest, record_type_id: type?.id ?? undefined, ...(dynamic ? { object_type: obj } : {}) };
         if (type?.pipeline_id && base.pipeline_id === undefined) base.pipeline_id = type.pipeline_id;
         const input = spec.prepareCreate ? await spec.prepareCreate(base, db) : base;
         const ownerId = (input.owner_id as string | undefined) ?? actor.userId;
@@ -216,15 +254,18 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
   });
 
   const update = defineCommand({
-    name: `${obj}.update`,
-    objectType: obj,
+    name: `${prefix}.update`,
+    objectType: prefix,
+    objectTypeOf,
     kind: "update",
     rbacAction: "update",
     input: updateInput,
     defaultPolicy: "propose",
     touchedFields: touched,
     handler: async ({ actor, db }, raw) => {
+      const obj = objectOf(raw);
       try {
+        await resolveObject(db, raw);
         const input = raw as Record<string, unknown> & { id: string; version: number; custom?: Record<string, unknown> };
         const cols = changedFields(input);
         if (typeof input.owner_id === "string" && input.owner_id !== actor.userId) await assertMember(db, input.owner_id);
@@ -242,10 +283,10 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
         if (sets.length === 0) throw new TerrError("validation_failed", "nothing to change");
         const { rows } = await db.query<Row>(
           `update ${table} set ${sets.join(", ")}, version = version + 1, updated_at = now(), updated_by = $3
-            where id = $1 and version = $2 and deleted_at is null returning *`,
+            where id = $1 and version = $2 and deleted_at is null${dynamic ? ` and object_type = $${params.push(obj)}` : ""} returning *`,
           params,
         );
-        const row = rows[0] ?? (await explainMiss(db, spec, input.id, input.version));
+        const row = rows[0] ?? (await explainMiss(db, spec, obj, input.id, input.version));
         // A new type is checked in full; otherwise only the fields this write touched (tightened rules spare old records).
         await checkRecordType(db, obj, row, input.record_type_id !== undefined ? null : new Set(touched(input)));
         await spec.afterWrite?.(db, actor, row, Object.fromEntries(cols.map((c) => [c, input[c]])));
@@ -257,14 +298,16 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
   });
 
   const get = defineCommand({
-    name: `${obj}.get`,
-    objectType: obj,
+    name: `${prefix}.get`,
+    objectType: prefix,
+    objectTypeOf,
     kind: "read",
     rbacAction: "read",
-    input: z.object({ id: z.uuid() }).strict(),
+    input: z.object({ id: z.uuid(), ...objectInput }).strict(),
     defaultPolicy: "auto",
     handler: async ({ actor, db }, i) => {
-      const { rows } = await db.query<Row>(`select * from ${table} where id = $1 and deleted_at is null`, [i.id]);
+      const obj = objectOf(i);
+      const { rows } = await db.query<Row>(`select * from ${table} where id = $1 and deleted_at is null${objectFilter(2)}`, dynamic ? [i.id, obj] : [i.id]);
       if (!rows[0]) throw new TerrError("not_found", `${obj} not found`);
       return (await visibleFields(db, actor, obj, rows))[0];
     },
@@ -272,8 +315,9 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
 
   const filters = ["owner_id", "team_id", ...(spec.listFilters ?? [])];
   const list = defineCommand({
-    name: `${obj}.list`,
-    objectType: obj,
+    name: `${prefix}.list`,
+    objectType: prefix,
+    objectTypeOf,
     kind: "read",
     rbacAction: "read",
     input: z
@@ -282,13 +326,16 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
         after: z.uuid().optional(),
         deleted: z.boolean().default(false),
         ...Object.fromEntries(filters.map((f) => [f, z.uuid().optional()])),
+        ...objectInput,
       })
       .strict(),
     defaultPolicy: "auto",
     handler: async ({ actor, db }, i) => {
+      const obj = objectOf(i);
       const input = i as Record<string, unknown> & { limit: number; after?: string; deleted: boolean };
       const where = [input.deleted ? "deleted_at is not null" : "deleted_at is null"];
       const params: unknown[] = [];
+      if (dynamic) where.push(`object_type = $${params.push(obj)}`);
       if (input.after) where.push(`id > $${params.push(input.after)}`);
       for (const f of filters) if (input[f] !== undefined) where.push(`${quote(f)} = $${params.push(input[f])}`);
       const { rows } = await db.query<Row>(
@@ -302,24 +349,26 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
 
   /** Soft delete (UI only: `delete` is a human-only action and never on MCP). The delete scope must cover the row. */
   const del = defineCommand({
-    name: `${obj}.delete`,
-    objectType: obj,
+    name: `${prefix}.delete`,
+    objectType: prefix,
+    objectTypeOf,
     kind: "delete",
     rbacAction: "delete",
-    input: z.object({ id: z.uuid(), version: z.int().positive() }).strict(),
+    input: z.object({ id: z.uuid(), version: z.int().positive(), ...objectInput }).strict(),
     defaultPolicy: "auto",
     handler: async ({ actor, db }, i) => {
+      const obj = objectOf(i);
       try {
         const { rows } = await db.query<Row>(
           `update ${table} set deleted_at = now(), version = version + 1, updated_at = now(), updated_by = $3
-            where id = $1 and version = $2 and deleted_at is null
+            where id = $1 and version = $2 and deleted_at is null${objectFilter(4)}
               and (case app.perm_rank($4, 'delete') when 3 then true
                                                     when 2 then owner_id = app.user_id() or team_id = any (app.team_ids())
                                                     when 1 then owner_id = app.user_id() else false end)
             returning id, version`,
           [i.id, i.version, actor.userId, obj],
         );
-        return rows[0] ?? (await explainMiss(db, spec, i.id, i.version));
+        return rows[0] ?? (await explainMiss(db, spec, obj, i.id, i.version));
       } catch (err) {
         mapDbError(err, obj);
       }
@@ -327,25 +376,27 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
   });
 
   const restore = defineCommand({
-    name: `${obj}.restore`,
-    objectType: obj,
+    name: `${prefix}.restore`,
+    objectType: prefix,
+    objectTypeOf,
     kind: "update",
     rbacAction: "delete",
-    input: z.object({ id: z.uuid(), version: z.int().positive() }).strict(),
+    input: z.object({ id: z.uuid(), version: z.int().positive(), ...objectInput }).strict(),
     defaultPolicy: "auto",
-    event: `${obj}.restore`,
+    event: (o) => `${o}.restore`,
     handler: async ({ actor, db }, i) => {
+      const obj = objectOf(i);
       try {
         const { rows } = await db.query<Row>(
           `update ${table} set deleted_at = null, version = version + 1, updated_at = now(), updated_by = $3
-            where id = $1 and version = $2 and deleted_at is not null
+            where id = $1 and version = $2 and deleted_at is not null${objectFilter(4)}
               and (case app.perm_rank($4, 'delete') when 3 then true
                                                     when 2 then owner_id = app.user_id() or team_id = any (app.team_ids())
                                                     when 1 then owner_id = app.user_id() else false end)
             returning id, version`,
           [i.id, i.version, actor.userId, obj],
         );
-        return rows[0] ?? (await explainMiss(db, spec, i.id, i.version, true));
+        return rows[0] ?? (await explainMiss(db, spec, obj, i.id, i.version, true));
       } catch (err) {
         mapDbError(err, obj);
       }

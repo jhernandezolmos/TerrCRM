@@ -189,6 +189,25 @@ Open questions sit in the table at the end, with the milestone they block. Style
   between pipelines is not built), rather than moving the deal. A deal of a type with a pipeline lands in that pipeline.
 - A trigger also refuses, in the database, a type that belongs to another object.
 
+## D19 — 2026-12-07 — Custom objects: admins only until granted, activities on custom records
+- Decision (Juan, asked before B5c): a new custom object is usable by **tenant admins only** until an admin adds it
+  to a role or permission set (agent roles too: Omy cannot touch it until granted); **activities and tasks can be
+  linked to custom records**, and are visible through them as through accounts, contacts and deals (D16).
+- Built in B5c (migration 0012). Also from B5c (Claude, for review):
+  - Records of every custom object live in one table, `records`, keyed by the object's `api_name` (`object_type`)
+    rather than `object_id` (docs/domain-model.md §5 said `object_id`): permissions, field rules and shares already
+    name objects by api_name, which therefore never changes. Records have `name`, owner, team, record type and
+    custom values; every RLS helper filters `records` by object so a record is never checked under another object's
+    permissions.
+  - Commands are generic, `record.create|update|get|list|delete|restore|share|unshare|link|unlink|links`, with
+    `object` in the input; the command layer takes RBAC, field rules, proposals, audit and events from that object
+    (`CommandDefinition.objectTypeOf`), so a `record:*` permission grants nothing. Events are `<object>.<kind>`.
+  - Admin commands `object.create|update|list`; reserved names (standard objects, command namespaces and likely
+    future standard objects such as lead, product, quote) are refused; each object has its own sharing default.
+  - `record_links` relate two records when at least one is custom, with a `relation` name; a link is visible when
+    both records are, and written by whoever may edit the `from` record and see the other.
+  - Deleting a custom object (or a custom field) is not built yet.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

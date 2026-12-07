@@ -6,6 +6,7 @@
  */
 import { defineCommand, TerrError, uuidv7, type CommandDefinition, type Queryable } from "@terr/core";
 import { z } from "zod";
+import { objectName, objectTable, recordExists } from "./objects.js";
 
 const grantee = { granteeType: z.enum(["user", "team"]), granteeId: z.uuid() };
 
@@ -28,19 +29,11 @@ export interface ShareResult {
   expiresAt: string | null;
 }
 
-/** The record table for a shareable object (the same map the RLS policies use), or null. */
-async function recordTable(db: Queryable, objectType: string): Promise<string> {
-  const { rows } = await db.query<{ t: string | null }>("select app.record_table($1) as t", [objectType]);
-  const t = rows[0]?.t;
-  if (!t) throw new TerrError("validation_failed", `${objectType} records cannot be shared`);
-  return t;
-}
-
+/** The record must be shareable (app.record_table: accounts, contacts, deals, custom objects) and visible. */
 async function assertVisible(db: Queryable, objectType: string, recordId: string): Promise<void> {
-  const table = await recordTable(db, objectType);
-  // `table` comes from app.record_table (a fixed list), quoted as an identifier anyway.
-  const { rows } = await db.query(`select 1 from "${table.replaceAll('"', '""')}" where id = $1 and deleted_at is null`, [recordId]);
-  if (rows.length === 0) throw new TerrError("not_found", `${objectType} not found`);
+  const { rows } = await db.query<{ t: string | null }>("select app.record_table($1) as t", [objectType]);
+  if (!rows[0]?.t) throw new TerrError("validation_failed", `${objectType} records cannot be shared`);
+  if (!(await recordExists(db, objectType, recordId))) throw new TerrError("not_found", `${objectType} not found`);
 }
 
 async function assertGrantee(db: Queryable, type: "user" | "team", id: string): Promise<void> {
@@ -49,16 +42,26 @@ async function assertGrantee(db: Queryable, type: "user" | "team", id: string): 
   if (rows.length === 0) throw new TerrError("validation_failed", `${type} is not part of this tenant`);
 }
 
-export function sharingCommands(objectType: string): CommandDefinition[] {
+/**
+ * `<objectType>.share` / `.unshare` for one object; with `dynamic`, `record.share` / `record.unshare` for every custom
+ * object, which take the object's api_name as `object` (D19).
+ */
+export function sharingCommands(name: string, dynamic = false): CommandDefinition[] {
+  const objectInput = dynamic ? { object: objectName } : {};
+  const objectOf = (i: unknown): string => (dynamic ? (i as { object: string }).object : name);
+  const objectTypeOf = dynamic ? objectOf : undefined;
   const share = defineCommand({
-    name: `${objectType}.share`,
-    objectType,
+    name: `${name}.share`,
+    objectType: name,
+    objectTypeOf,
     kind: "update",
     rbacAction: "share",
-    input: shareInput,
+    input: shareInput.extend(objectInput),
     defaultPolicy: "auto",
     event: "record.shared",
     handler: async ({ actor, db }, i): Promise<ShareResult> => {
+      const objectType = objectOf(i);
+      if (dynamic && !(await objectTable(db, objectType))?.custom) throw new TerrError("validation_failed", `unknown custom object ${objectType}`);
       await assertVisible(db, objectType, i.recordId);
       await assertGrantee(db, i.granteeType, i.granteeId);
       if (i.expiresAt && Date.parse(i.expiresAt) <= Date.now()) throw new TerrError("validation_failed", "expiresAt must be in the future");
@@ -84,14 +87,16 @@ export function sharingCommands(objectType: string): CommandDefinition[] {
   });
 
   const unshare = defineCommand({
-    name: `${objectType}.unshare`,
-    objectType,
+    name: `${name}.unshare`,
+    objectType: name,
+    objectTypeOf,
     kind: "update",
     rbacAction: "share",
-    input: unshareInput,
+    input: unshareInput.extend(objectInput),
     defaultPolicy: "auto",
     event: "record.unshared",
     handler: async ({ db }, i) => {
+      const objectType = objectOf(i);
       const where = "object_type = $1 and record_id = $2 and grantee_type = $3 and grantee_id = $4";
       const args = [objectType, i.recordId, i.granteeType, i.granteeId];
       const { rows } = await db.query<{ id: string }>(`delete from record_shares where ${where} returning id`, args);

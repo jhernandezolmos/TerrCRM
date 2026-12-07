@@ -110,9 +110,11 @@ links like activities (`task_links`) [D16]. Reminders arrive with notifications 
 - Values: standard objects keep custom values in `custom jsonb`; the command layer validates type, picklist options
   (per record type), required and length. Indexes: a GIN index on `custom` per table; per-field expression indexes
   only when a measured query needs one [D17].
-- **Custom objects**: rows in `records (tenant_id, id, object_id, name, owner_id, team_id, record_type_id, custom,
-  common columns)` + `record_links (tenant_id, from_object, from_id, to_object, to_id, relation)`. Same commands,
-  sharing, field rules and MCP exposure as standard objects.
+- **Custom objects** (D19): rows in `records (tenant_id, id, object_type, name, owner_id, team_id, record_type_id,
+  custom, common columns)`, `object_type` = the object's api_name, + `record_links (tenant_id, from_object, from_id,
+  to_object, to_id, relation)` (one end custom). Generic `record.*` commands taking `object`; the object's own
+  permissions, sharing, field rules and record types; activities and tasks link to custom records. A new object is
+  usable by tenant admins only until a role or permission set grants it.
 - Changing a field's type converts every existing value, or is refused (nothing changes) when one cannot be
   converted [D17]; rename labels freely; `api_name` never changes.
 - Admin-only; proposing custom fields over MCP (`admin-propose` profile) is post-MVP [plan].
@@ -208,7 +210,7 @@ write needs approval".
 | Activities | visible iff any linked record is visible; drafts never sent; `research_note` keeps sources |
 | Custom fields | each type validates; picklist per record type; type change converts every value or changes nothing (D17); restricted never in MCP |
 | Record types | default per role/set; picklist values and required fields enforced for every writer; type of another object refused (D18) |
-| Custom objects | same commands, RLS and sharing as standard objects |
+| Custom objects | admins only until granted; a record is never read or written under another object's name; links visible only when both ends are (D19) |
 | Languages | labels fall back user → tenant → `en`; picklist values unchanged when labels change |
 | Duplicates | same email / domain flagged on create and in the import dry run |
 | CSV import | dry run = no writes; re-running the same file creates nothing new; errors reported per row; MCP/Omy cannot import |

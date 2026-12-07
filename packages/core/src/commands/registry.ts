@@ -31,6 +31,11 @@ export interface CommandContext {
 export interface CommandDefinition<I extends z.ZodType = z.ZodType, O = unknown> {
   name: string;
   objectType: string;
+  /**
+   * For commands that serve many objects (custom objects, D19): the object a call acts on, from its parsed input.
+   * RBAC, field rules, proposals, audit and events then use it instead of `objectType`.
+   */
+  objectTypeOf?(input: z.infer<I>): string;
   kind: CommandKind;
   rbacAction: RbacAction;
   input: I;
@@ -41,8 +46,8 @@ export interface CommandDefinition<I extends z.ZodType = z.ZodType, O = unknown>
   /** For update-class commands: the fields this call touches (snapshotted for proposals). */
   // Method syntax (bivariant) so typed commands fit in the untyped registry.
   touchedFields?(input: z.infer<I>): string[];
-  /** Outbox event type. Default `<objectType>.<kind>`. */
-  event?: string;
+  /** Outbox event type. Default `<objectType>.<kind>`; a function gets the call's object type. */
+  event?: string | ((objectType: string) => string);
   handler(ctx: CommandContext, input: z.infer<I>): Promise<O>;
 }
 

@@ -10,13 +10,11 @@ import { defineCommand, TerrError, uuidv7, type CommandDefinition, type Queryabl
 import { z } from "zod";
 import { httpUrl } from "./accounts.js";
 import { label } from "./labels.js";
+import { recordExists, requireObject, STANDARD_OBJECTS } from "./objects.js";
 import { mapDbError } from "./records.js";
 
 export const FIELD_TYPES = ["text", "long_text", "email", "phone", "url", "number", "currency", "date", "datetime", "boolean", "picklist", "multi_picklist", "reference", "user"] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
-/** Objects whose records take custom fields today (custom objects join in B5c). */
-export const CUSTOMISABLE_OBJECTS = ["account", "contact", "deal", "activity", "task"] as const;
-const TABLE: Record<string, string> = { account: "accounts", contact: "contacts", deal: "deals", activity: "activities", task: "tasks" };
 /** Initial default, not measured (D17). The database enforces it too. */
 export const MAX_CUSTOM_FIELDS = 200;
 
@@ -25,7 +23,7 @@ export const fieldOptions = z
     values: z.array(z.object({ value: z.string().regex(/^[a-z0-9][a-z0-9_]*$/).max(100), label }).strict()).max(500).optional(),
     max_length: z.int().min(1).max(100_000).optional(),
     currency: z.string().regex(/^[A-Z]{3}$/).optional(),
-    object: z.enum(CUSTOMISABLE_OBJECTS).optional(),
+    object: z.string().regex(/^[a-z][a-z0-9_]*$/).optional(),
   })
   .strict();
 export type FieldOptions = z.infer<typeof fieldOptions>;
@@ -144,9 +142,7 @@ export async function validateCustom(
       const m = await db.query("select 1 from memberships where user_id = $1", [v]);
       if (m.rows.length === 0) issues.push(`${key}: not a member`);
     } else if (def.type === "reference") {
-      const table = def.options?.object ? TABLE[def.options.object] : undefined;
-      const r = table ? await db.query(`select 1 from ${table} where id = $1 and deleted_at is null`, [v]) : { rows: [] };
-      if (r.rows.length === 0) issues.push(`${key}: record not found`);
+      if (!def.options?.object || !(await recordExists(db, def.options.object, v))) issues.push(`${key}: record not found`);
     }
   }
   if (issues.length > 0) throw new TerrError("validation_failed", "invalid custom fields", issues);
@@ -164,7 +160,7 @@ function checkOptions(type: FieldType, options: FieldOptions | undefined | null)
 async function objectId(db: Queryable, tenantId: string, objectType: string): Promise<string> {
   const found = await db.query<{ id: string }>("select id from object_definitions where api_name = $1", [objectType]);
   if (found.rows[0]) return found.rows[0].id;
-  if (!(CUSTOMISABLE_OBJECTS as readonly string[]).includes(objectType)) throw new TerrError("validation_failed", `unknown object ${objectType}`);
+  if (!(STANDARD_OBJECTS as readonly string[]).includes(objectType)) throw new TerrError("validation_failed", `unknown object ${objectType}`);
   // Standard objects get their definition row on first use (templates, B10, will seed them up front).
   const id = uuidv7();
   await db.query("insert into object_definitions (tenant_id, id, api_name, label, is_custom) values ($1, $2, $3, $4, false)", [
@@ -198,14 +194,13 @@ export function fieldCommands(): CommandDefinition[] {
     handler: async ({ actor, db }, i) => {
       try {
         checkOptions(i.type, i.options);
-        const table = TABLE[i.object];
-        if (table) {
-          const clash = await db.query("select 1 from information_schema.columns where table_schema = current_schema() and table_name = $1 and column_name = $2", [
-            table,
-            i.api_name,
-          ]);
-          if (clash.rows.length > 0) throw new TerrError("validation_failed", `${i.api_name} is a standard field of ${i.object}`);
-        }
+        const { table } = await requireObject(db, i.object);
+        if (i.options?.object) await requireObject(db, i.options.object);
+        const clash = await db.query("select 1 from information_schema.columns where table_schema = current_schema() and table_name = $1 and column_name = $2", [
+          table,
+          i.api_name,
+        ]);
+        if (clash.rows.length > 0) throw new TerrError("validation_failed", `${i.api_name} is a standard field of ${i.object}`);
         if (i.default_value !== undefined && i.default_value !== null && !valueSchema({ type: i.type, options: i.options ?? null }).safeParse(i.default_value).success) {
           throw new TerrError("validation_failed", "default_value does not fit the field type");
         }
