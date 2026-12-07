@@ -10,6 +10,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { deleteExpiredShares } from "../src/shares.js";
 import { dispatchOutbox, expireProposals, sendDueDeliveries } from "../src/webhooks.js";
 
 const adminUrl = process.env.TERR_TEST_DATABASE_URL;
@@ -26,7 +27,8 @@ let system: pg.Pool;
 let appRole: pg.Pool;
 let receiver: Server;
 let base = "";
-let clock = Date.UTC(2026, 11, 7, 12, 0, 0);
+// Fake clock for the worker, a minute ahead of the database so fresh deliveries are due (never a fixed date).
+let clock = Date.now() + 60_000;
 const received: { path: string; headers: Record<string, string | string[] | undefined>; body: string }[] = [];
 let respondWith = 200;
 
@@ -213,5 +215,20 @@ describe("proposal expiry", () => {
       { summary: "fresh", status: "pending" },
       { summary: "old", status: "expired" },
     ]);
+  });
+});
+
+describe("expired share cleanup", () => {
+  it("deletes only shares past expires_at, in every tenant", async () => {
+    await su.query(
+      `insert into record_shares (tenant_id, id, object_type, record_id, grantee_type, grantee_id, access, granted_by, expires_at, reason) values
+       ($1, uuidv7(), 'account', uuidv7(), 'user', uuidv7(), 'read', uuidv7(), now() - interval '1 minute', 'old'),
+       ($2, uuidv7(), 'account', uuidv7(), 'user', uuidv7(), 'read', uuidv7(), now() - interval '1 day', 'old t2'),
+       ($1, uuidv7(), 'account', uuidv7(), 'user', uuidv7(), 'read', uuidv7(), now() + interval '1 day', 'fresh'),
+       ($1, uuidv7(), 'account', uuidv7(), 'team', uuidv7(), 'edit', uuidv7(), null, 'forever')`,
+      [T1, T2],
+    );
+    expect(await deleteExpiredShares(system)).toBe(2);
+    expect((await su.query("select reason from record_shares order by reason")).rows.map((r) => r.reason)).toEqual(["forever", "fresh"]);
   });
 });

@@ -8,6 +8,7 @@ const alias = {
   "@terr/auth": src("packages/auth"),
   "@terr/core": src("packages/core"),
   "@terr/db": src("packages/db"),
+  "@terr/domain": src("packages/domain"),
   "@terr/llm": src("packages/llm"),
   "@terr/mcp": src("packages/mcp"),
 };

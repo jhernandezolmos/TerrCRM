@@ -41,6 +41,8 @@ export interface CommandDefinition<I extends z.ZodType = z.ZodType, O = unknown>
   /** For update-class commands: the fields this call touches (snapshotted for proposals). */
   // Method syntax (bivariant) so typed commands fit in the untyped registry.
   touchedFields?(input: z.infer<I>): string[];
+  /** Outbox event type. Default `<objectType>.<kind>`. */
+  event?: string;
   handler(ctx: CommandContext, input: z.infer<I>): Promise<O>;
 }
 
@@ -50,6 +52,8 @@ export function defineCommand<I extends z.ZodType, O>(def: CommandDefinition<I, 
 
 /** Commands that must never be exposed over MCP, whatever their definition says (HANDOVER-aws §15.3). */
 export const MCP_FORBIDDEN_KINDS: readonly CommandKind[] = ["delete"];
+/** Actions that change who sees what: web UI only, never MCP or Omy (AGENTS.md rule 5, D5 §2.4). */
+export const HUMAN_ONLY_ACTIONS: readonly RbacAction[] = ["share", "admin", "approve"];
 export const MCP_FORBIDDEN_NAME_PATTERN = /(^|[._-])(delete|destroy|merge|send|export|approve|fetch_url|http|exec|code|read_file)($|[._-])/i;
 
 export class CommandRegistry {
@@ -57,7 +61,10 @@ export class CommandRegistry {
 
   register(def: CommandDefinition): this {
     if (this.#commands.has(def.name)) throw new Error(`duplicate command: ${def.name}`);
-    if (def.mcp && (MCP_FORBIDDEN_KINDS.includes(def.kind) || MCP_FORBIDDEN_NAME_PATTERN.test(def.name))) {
+    if (
+      def.mcp &&
+      (MCP_FORBIDDEN_KINDS.includes(def.kind) || HUMAN_ONLY_ACTIONS.includes(def.rbacAction) || MCP_FORBIDDEN_NAME_PATTERN.test(def.name))
+    ) {
       throw new Error(`command ${def.name} may not be exposed over MCP`);
     }
     this.#commands.set(def.name, def);

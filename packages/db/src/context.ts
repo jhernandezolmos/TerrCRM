@@ -1,9 +1,17 @@
 import type { ActorContext } from "@terr/core";
 import type { Pool, PoolClient } from "pg";
 
+/** Postgres text[] literal for permission strings (`object:action:scope`, [a-z0-9_*:] only). */
+function permArray(perms: Iterable<string>): string {
+  const items = [...perms];
+  for (const p of items) if (!/^[a-z0-9_*]+:[a-z]+:[a-z]+$/.test(p)) throw new Error(`invalid permission: ${p}`);
+  return `{${items.join(",")}}`;
+}
+
 /**
  * Run fn in one transaction with the RLS context set via set_config(..., true) (transaction-local).
- * Without this, forced RLS returns no rows: deny by default.
+ * Without this, forced RLS returns no rows: deny by default. app.perms / app.limit let the record policies
+ * (0006) enforce object permissions and scopes; an AI caller's limit caps its user's rights in SQL too.
  */
 export async function withActor<T>(pool: Pool, actor: ActorContext, fn: (client: PoolClient) => Promise<T>): Promise<T> {
   const client = await pool.connect();
@@ -11,8 +19,15 @@ export async function withActor<T>(pool: Pool, actor: ActorContext, fn: (client:
     await client.query("begin");
     await client.query(
       `select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true), set_config('app.actor_type', $3, true),
-              set_config('app.team_ids', $4, true)`,
-      [actor.tenantId, actor.userId ?? "", actor.actorType, `{${actor.teamIds.join(",")}}`],
+              set_config('app.team_ids', $4, true), set_config('app.perms', $5, true), set_config('app.limit', $6, true)`,
+      [
+        actor.tenantId,
+        actor.userId ?? "",
+        actor.actorType,
+        `{${actor.teamIds.join(",")}}`,
+        permArray(actor.permissions),
+        actor.limit ? permArray(actor.limit) : "",
+      ],
     );
     const result = await fn(client);
     await client.query("commit");

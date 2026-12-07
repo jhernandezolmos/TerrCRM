@@ -85,6 +85,16 @@ A user shares one record with **another user or a team**, giving **read** or **e
 - Sharing rules (automatic "share all deals in stage X with team Y") remain **post-MVP**; they will write into the
   same `record_shares` table with a `rule_id`, so the policy below does not change.
 
+**As built (B1, migration 0006, `packages/domain/src/sharing.ts`)** — two deviations, for Juan's review:
+- *Who may share*: the caller needs an `<object>:share` permission whose scope covers the record; the record's
+  owner is covered by `share:own`, which every default role that owns records holds. An owner whose role lacks
+  any `share` permission cannot share (safer than an implicit owner right; tenants grant `share:own` if wanted).
+- *Who sees share rows*: the grantee (user or team), the grantor, and anyone with `share` or read-all on that
+  object. "Everyone who can see the record" would make the record policy and the share policy read each other
+  (infinite recursion in RLS). A share row reveals a record id and a grantee, never the record's data.
+- The command layer refuses `share`, `admin` and `approve` commands for any non-user or agent-limited actor, and
+  `CommandRegistry.register` refuses to expose them over MCP (`HUMAN_ONLY_ACTIONS`).
+
 ### 2.5 Field rules and sensitivity
 - `field_rules.access` = `hidden | read | edit`, attached to a role or set. Across a user's role and sets the **most
   permissive** rule wins (additive model).
@@ -191,7 +201,8 @@ create policy deals_read on deals for select to terr_app using (
 | Piece | Milestone |
 |---|---|
 | `share` action in `@terr/core`, permission sets + items, field rules, `withActor` passing teams/perms | A (foundations) ✅ 2026-12-07 |
-| Sharing defaults, scopes in RLS, `record_shares` + policies, share/unshare commands, record types + validation | B (core domain) |
+| Sharing defaults, scopes in RLS, `record_shares` + policies, share/unshare commands | B1 ✅ 2026-12-07 (accounts; each new object adds a line to `app.record_table` and the same policies) |
+| Record types + validation | B (core domain) |
 | Proposal snapshots and MCP filtering apply field rules and sensitivity | C (approvals + MCP) |
 | Share dialog on records, "shared with me" list, admin screens for roles, sets, field rules, record types, sharing defaults | D (thin UI) |
 | Sharing rules (automatic), multi-level role hierarchy, page layouts beyond one per record type | post-MVP |

@@ -15,6 +15,9 @@ description: Add a Terr CRM SQL migration - new tenant table with composite keys
 - [ ] `enable` + `force row level security`; policy `to terr_app using (tenant_id = app.tenant_id()) with check (...)`.
 - [ ] Shareable business object (has `owner_id`): read/update policies follow `docs/security-model.md` §4 (object
       permission, scope, sharing default, `record_shares`), plus `record_type_id` if the object has record types.
+      Reuse the 0006 helpers: policies `app.can_read / can_create / can_edit('<object>', id, owner_id, team_id)`,
+      a line in `app.record_table`, indexes on `(tenant_id, owner_id)` and `(tenant_id, team_id)`, and the object
+      in `SHAREABLE_OBJECTS` (`packages/domain`). Never read the record table from `record_shares`' SELECT policy.
 - [ ] `terr_system` access only through explicit policies (no BYPASSRLS).
 - [ ] Grants: least privilege. No `delete` grant unless a command needs hard delete (soft delete via `deleted_at`). Append-only tables: `select, insert`.
 - [ ] Metadata: if MCP-visible, add `object_definitions`/`field_definitions` rows with `sensitivity` and `ai_guidance`; restricted fields can never be `mcp_exposed` (check constraint).

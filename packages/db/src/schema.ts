@@ -48,6 +48,10 @@ export const objectDefinitions = pgTable(
     mcpExposed: boolean("mcp_exposed").notNull().default(false),
     aiGuidance: text("ai_guidance"),
     version: integer("version").notNull().default(1),
+    // 0006
+    sharingDefault: text("sharing_default", { enum: ["private", "team_read", "tenant_read", "tenant_read_write"] })
+      .notNull()
+      .default("private"),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
 );
@@ -297,6 +301,39 @@ export const webhookDeliveries = pgTable(
     lastError: text("last_error"),
     createdAt: ts("created_at").notNull().defaultNow(),
     deliveredAt: ts("delivered_at"),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);
+
+// 0006 sharing ------------------------------------------------------------------------------------------
+export const teams = pgTable(
+  "teams",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    id: uuid("id").notNull(),
+    apiName: text("api_name").notNull(),
+    label: jsonb("label").$type<Partial<Record<"en" | "es" | "de", string>>>().notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);
+
+/** Write it only through `<object>.share` / `<object>.unshare` (audited; never over MCP or by Omy). */
+export const recordShares = pgTable(
+  "record_shares",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    id: uuid("id").notNull(),
+    objectType: text("object_type").notNull(),
+    recordId: uuid("record_id").notNull(),
+    granteeType: text("grantee_type", { enum: ["user", "team"] }).notNull(),
+    granteeId: uuid("grantee_id").notNull(),
+    access: text("access", { enum: ["read", "edit"] }).notNull(),
+    grantedBy: uuid("granted_by").notNull(),
+    grantedAt: ts("granted_at").notNull().defaultNow(),
+    expiresAt: ts("expires_at"),
+    reason: text("reason"),
+    ruleId: uuid("rule_id"),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
 );

@@ -31,7 +31,7 @@ const actor = (tenantId: string, userId: string) => ({
   userId,
   actorType: "user" as const,
   teamIds: [],
-  permissions: new Set<never>(),
+  permissions: new Set(["account:read:all", "account:create:all"] as const),
 });
 
 beforeAll(async () => {

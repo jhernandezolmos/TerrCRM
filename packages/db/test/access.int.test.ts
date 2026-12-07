@@ -186,7 +186,7 @@ describe("field rules in runCommand", () => {
 
   it("refuses a write to a read-only field and audits nothing; allows editable fields", async () => {
     const id = (await su.query("insert into accounts (tenant_id, id, name) values ($1, gen_random_uuid(), 'Acme') returning id", [T1])).rows[0].id;
-    const rep = { ...(await loadActor(app, { tenantId: T1, userId: REP }))!, permissions: new Set(["account:update:all" as const]) };
+    const rep = { ...(await loadActor(app, { tenantId: T1, userId: REP }))!, permissions: new Set(["account:update:all", "account:read:all"] as const) };
     await expect(runCommand(app, registry, rep, "account.update", { id, website: "https://acme.test" })).rejects.toMatchObject({
       code: "forbidden",
       details: ["website"],
@@ -204,7 +204,7 @@ describe("field rules in runCommand", () => {
       [T1, obj],
     );
     const id = (await su.query("insert into accounts (tenant_id, id, name) values ($1, gen_random_uuid(), 'Secret') returning id", [T1])).rows[0].id;
-    const rep = { ...(await loadActor(app, { tenantId: T1, userId: REP }))!, permissions: new Set(["account:update:all" as const]) };
+    const rep = { ...(await loadActor(app, { tenantId: T1, userId: REP }))!, permissions: new Set(["account:update:all", "account:read:all"] as const) };
     await expect(runCommand(app, registry, rep, "account.update", { id, name: "x" })).rejects.toMatchObject({ code: "forbidden" });
     const owner = (await loadActor(app, { tenantId: T1, userId: OWNER }))!;
     expect((await runCommand(app, registry, owner, "account.update", { id, name: "Still secret" })).status).toBe("executed");

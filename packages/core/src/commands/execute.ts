@@ -1,6 +1,6 @@
 import { can, unwritableFields, type ActorContext, type Sensitivity } from "../context.js";
 import { TerrError } from "../errors.js";
-import type { CommandDefinition, CommandRegistry, Queryable, WritePolicy } from "./registry.js";
+import { HUMAN_ONLY_ACTIONS, type CommandDefinition, type CommandRegistry, type Queryable, type WritePolicy } from "./registry.js";
 
 export interface ProposalDraft {
   command: string;
@@ -53,6 +53,9 @@ export async function executeCommand(
   if (!parsed.success) throw new TerrError("validation_failed", "invalid input", parsed.error.issues);
   const input = parsed.data;
 
+  if (HUMAN_ONLY_ACTIONS.includes(def.rbacAction) && (actor.actorType !== "user" || actor.limit !== undefined)) {
+    throw new TerrError("forbidden", `only a signed-in user may ${def.rbacAction} (not ${actor.actorType})`);
+  }
   if (!can(actor, def.objectType, def.rbacAction)) {
     throw new TerrError("forbidden", `${actor.actorType} may not ${def.rbacAction} ${def.objectType}`);
   }
@@ -87,7 +90,7 @@ export async function executeCommand(
   const result = await def.handler({ actor, db: ports.db }, input);
   if (def.kind !== "read") {
     await ports.appendAudit(actor, { command: def.name, objectType: def.objectType, input, result });
-    await ports.emitEvent(actor, { type: `${def.objectType}.${def.kind}`, payload: result });
+    await ports.emitEvent(actor, { type: def.event ?? `${def.objectType}.${def.kind}`, payload: result });
   }
   return { status: "executed", result };
 }

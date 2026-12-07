@@ -1,9 +1,11 @@
 import { createLogger, parseKey } from "@terr/core";
 import pg from "pg";
+import { deleteExpiredShares } from "./shares.js";
 import { dispatchOutbox, expireProposals, sendDueDeliveries } from "./webhooks.js";
 
 /**
- * Worker (terr_system): outbox -> webhook deliveries -> signed POSTs with retries (D13), proposal expiry.
+ * Worker (terr_system): outbox -> webhook deliveries -> signed POSTs with retries (D13), proposal expiry,
+ * expired-share cleanup.
  * Periodic `audit verify` and generic jobs (pg-boss) arrive with the features that need them.
  */
 const log = createLogger("worker");
@@ -25,8 +27,9 @@ async function tick(): Promise<void> {
   const dispatched = await dispatchOutbox(pool);
   const sent = await sendDueDeliveries(pool, { key, allowPrivate });
   const expired = await expireProposals(pool);
-  if (dispatched.events + sent.delivered + sent.failed + sent.dead + expired > 0) {
-    log.info("tick", { events: dispatched.events, deliveries: dispatched.deliveries, ...sent, expired });
+  const sharesRemoved = await deleteExpiredShares(pool);
+  if (dispatched.events + sent.delivered + sent.failed + sent.dead + expired + sharesRemoved > 0) {
+    log.info("tick", { events: dispatched.events, deliveries: dispatched.deliveries, ...sent, expired, sharesRemoved });
   }
 }
 
