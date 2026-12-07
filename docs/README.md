@@ -16,6 +16,7 @@
 | [milestones/](milestones/) | Acceptance notes per finished milestone ([template](milestones/_template.md)) | a milestone closes |
 | [skills.md](skills.md) | Agent skills catalogue, sharing with the Terr coding app | a skill is added or changed |
 | [spikes.md](spikes.md) | Measured spike results (A0) | a spike runs |
+| [hosting-trial-mini-pc.md](hosting-trial-mini-pc.md) | Trial 1 (2026-12-07): can the bundle run on the home mini PC instead of AWS | a hosting trial runs |
 | [cost-report.md](cost-report.md) | Monthly AWS cost (from A.5) | monthly |
 | [reference/](reference/) | Normative handover, prompt, reverse engineering, plan (external, read-only). AWS account/resource IDs are redacted to `<AWS_ACCOUNT_ID>`, `<DEFAULT_VPC_ID>`, `<SUBNET_ID_1C>`, `<GPU_INSTANCE_ID>`; real values only in `infra/cdk.context.json` (gitignored) | Juan sends a new version (redact again) |
 | [archive/](archive/) | Superseded first draft | never |
