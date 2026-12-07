@@ -8,7 +8,7 @@
  * 401 not signed in · 403 not allowed · 404 unknown command or record · 409 conflict (versions, duplicates) · 429.
  */
 import type { AuthService } from "@terr/auth";
-import { createLogger, executeCommand, TerrError, type CommandRegistry, type TerrErrorCode } from "@terr/core";
+import { createLogger, executeCommand, TerrError, type CommandRegistry, type CommandServices, type TerrErrorCode } from "@terr/core";
 import { pgCommandPorts, withActor } from "@terr/db";
 import { TokenBucketLimiter } from "@terr/mcp";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
@@ -42,9 +42,10 @@ export interface CommandRoutesOptions {
   /** terr_app pool. */
   pool: Pool;
   registry: CommandRegistry;
+  services?: CommandServices;
 }
 
-export async function commandRoutes(app: FastifyInstance, { config, auth, pool, registry }: CommandRoutesOptions): Promise<void> {
+export async function commandRoutes(app: FastifyInstance, { config, auth, pool, registry, services }: CommandRoutesOptions): Promise<void> {
   const limiter = new TokenBucketLimiter(COMMAND_RATE);
   const allowedOrigins = new Set([new URL(config.TERR_PUBLIC_URL).origin, ...(config.TERR_WEB_ORIGIN ? [new URL(config.TERR_WEB_ORIGIN).origin] : [])]);
   let catalogue: unknown[] | undefined;
@@ -83,7 +84,7 @@ export async function commandRoutes(app: FastifyInstance, { config, auth, pool, 
     const d = limiter.take(`user:${actor.userId}`);
     if (!d.allowed) return reply.code(429).header("retry-after", String(d.retryAfterSeconds)).send({ error: "rate_limited" });
     const name = req.params?.name ?? "import.preview";
-    const out = await withActor(pool, actor, (db) => executeCommand(registry, pgCommandPorts(db), actor, name, req.body ?? {}));
+    const out = await withActor(pool, actor, (db) => executeCommand(registry, pgCommandPorts(db, services ? { services } : {}), actor, name, req.body ?? {}));
     reply.header("cache-control", "no-store");
     return out.status === "executed" ? out : reply.code(202).send(out);
   };

@@ -1,7 +1,7 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import type { AuthService } from "@terr/auth";
-import type { CommandRegistry } from "@terr/core";
+import type { CommandRegistry, CommandServices } from "@terr/core";
 import { rlsSelfCheck } from "@terr/db";
 import { TokenBucketLimiter } from "@terr/mcp";
 import { registerAuthRoutes } from "./auth-routes.js";
@@ -15,9 +15,11 @@ export interface ServerDeps {
   auth?: AuthService;
   /** The command registry (B7c). Served at /api/commands when auth and pool are there too. */
   registry?: CommandRegistry;
+  /** Handed to command handlers (e.g. the semantic search query embedder). */
+  services?: CommandServices;
 }
 
-export async function buildServer({ config, pool, auth, registry }: ServerDeps): Promise<FastifyInstance> {
+export async function buildServer({ config, pool, auth, registry, services }: ServerDeps): Promise<FastifyInstance> {
   // Fastify's own logger is off: request bodies may hold PII. Use @terr/core createLogger with ids only.
   // Only Caddy (loopback / Docker's private network) may set X-Forwarded-For; otherwise a client could fake
   // its IP and dodge the per-IP rate limits.
@@ -28,7 +30,7 @@ export async function buildServer({ config, pool, auth, registry }: ServerDeps):
   app.get("/healthz", async () => ({ status: "ok" }));
 
   if (auth) registerAuthRoutes(app, { config, auth, ...(pool ? { pool } : {}) });
-  if (auth && pool && registry) await app.register(commandRoutes, { prefix: "/api", config, auth, pool, registry });
+  if (auth && pool && registry) await app.register(commandRoutes, { prefix: "/api", config, auth, pool, registry, ...(services ? { services } : {}) });
 
   app.get("/readyz", async (_req, reply) => {
     if (!pool) return reply.code(503).send({ status: "no_database" });

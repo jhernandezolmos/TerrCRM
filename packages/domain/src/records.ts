@@ -40,6 +40,11 @@ export interface RecordSpec {
   json?: readonly string[];
   /** Reference columns -> object type; the referenced record must be visible to the caller. */
   references?: Readonly<Record<string, string>>;
+  /**
+   * Full-text search (D25): the fields in each weight group of the table's generated `search` column (0016). A search
+   * leaves out every group with a field the caller may not see. No `search` = no `<object>.search` command.
+   */
+  search?: Readonly<Partial<Record<SearchWeight, readonly string[]>>>;
   /** Extra equality filters for `list` (besides owner_id, team_id). */
   listFilters?: readonly string[];
   /** Fill derived values on create (e.g. account domain from website, a deal's default pipeline). */
@@ -51,6 +56,28 @@ export interface RecordSpec {
 }
 
 export type Row = Record<string, unknown> & { id: string; version: number };
+export type SearchWeight = "A" | "B" | "C" | "D";
+/** Initial limits, not measured. */
+export const SEARCH_DEFAULT_LIMIT = 20;
+export const SEARCH_MAX_LIMIT = 50;
+const SEARCH_MAX_TERMS = 8;
+
+/** Query text -> prefix terms (letters and digits only; the database unaccents and lower-cases them). */
+export function searchTerms(q: string): string[] {
+  return q
+    .normalize("NFC")
+    .split(/[^\p{L}\p{Nd}]+/u)
+    .filter((t) => t.length > 0)
+    .slice(0, SEARCH_MAX_TERMS)
+    .map((t) => t.slice(0, 50));
+}
+
+/**
+ * Params `$1` text[] terms and `$2` weights -> a prefix tsquery over the generated `search` columns (every term must
+ * match). Characters that unaccent turns into symbols are dropped, so the query always parses.
+ */
+export const TSQUERY_SQL = `(select to_tsquery('simple', string_agg(w || ':*' || $2, ' & ')) as query from
+   (select regexp_replace(app.search_text(t), '[^[:alnum:]]', '', 'g') as w from unnest($1::text[]) t) terms where w <> '')`;
 
 const IDENT = /^[a-z_][a-z0-9_]*$/;
 const SYSTEM_FIELDS = ["owner_id", "team_id"] as const;
@@ -81,7 +108,7 @@ export function mapDbError(err: unknown, objectType: string): never {
   throw err;
 }
 
-async function sensitivities(db: Queryable, objectType: string): Promise<Record<string, Sensitivity>> {
+export async function sensitivities(db: Queryable, objectType: string): Promise<Record<string, Sensitivity>> {
   const { rows } = await db.query<{ api_name: string; sensitivity: Sensitivity }>(
     `select f.api_name, f.sensitivity from field_definitions f
        join object_definitions o on o.tenant_id = f.tenant_id and o.id = f.object_id where o.api_name = $1`,
@@ -94,7 +121,9 @@ async function sensitivities(db: Queryable, objectType: string): Promise<Record<
 export async function visibleFields(db: Queryable, actor: ActorContext, objectType: string, rows: Row[]): Promise<Partial<Row>[]> {
   const s = await sensitivities(db, objectType);
   return rows.map((r) => {
-    const out = filterFields(actor, objectType, r, s);
+    // The generated search column and the rank are not fields.
+    const { search: _search, search_rank: _rank, score: _score, ...rest } = r;
+    const out = filterFields(actor, objectType, rest as Row, s);
     // Custom values follow the same field rules, key by key.
     if (out.custom && typeof out.custom === "object") {
       out.custom = Object.fromEntries(
@@ -407,5 +436,39 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
     },
   });
 
-  return [create, update, get, list, del, restore];
+  /** Full-text search (D25): prefix terms, best matches first, only rows the caller can read, hidden fields left out. */
+  const searchGroups = spec.search;
+  const search = searchGroups
+    ? defineCommand({
+        name: `${prefix}.search`,
+        objectType: prefix,
+        objectTypeOf,
+        kind: "read",
+        rbacAction: "read",
+        input: z
+          .object({ q: z.string().trim().min(1).max(200), limit: z.int().min(1).max(SEARCH_MAX_LIMIT).default(SEARCH_DEFAULT_LIMIT), ...objectInput })
+          .strict(),
+        defaultPolicy: "auto",
+        handler: async ({ actor, db }, i) => {
+          const obj = objectOf(i);
+          const s = await sensitivities(db, obj);
+          const weights = (Object.entries(searchGroups) as [SearchWeight, readonly string[]][])
+            .filter(([, fields]) => fields.every((f) => fieldAccess(actor, obj, f, s[f]) !== "hidden"))
+            .map(([w]) => w)
+            .join("");
+          const terms = searchTerms(i.q);
+          if (terms.length === 0 || weights === "") return { items: [] };
+          const params: unknown[] = [terms, weights, i.limit];
+          const { rows } = await db.query<Row>(
+            `select r.*, ts_rank(r.search, q.query) as search_rank from ${table} r, ${TSQUERY_SQL} q
+              where r.deleted_at is null and r.search @@ q.query${dynamic ? ` and r.object_type = $${params.push(obj)}` : ""}
+              order by search_rank desc, r.id limit $3`,
+            params,
+          );
+          return { items: await visibleFields(db, actor, obj, rows) };
+        },
+      })
+    : null;
+
+  return [create, update, get, list, del, restore, ...(search ? [search] : [])];
 }

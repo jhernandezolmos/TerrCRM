@@ -166,6 +166,10 @@ Over HTTP (D24) the web UI calls `POST /api/commands/<name>` with its session co
 person in their active tenant, with their membership re-read on every call; calls must come from Terr's own origin
 (CSRF); there is no other write path. MCP and Omy reach the same commands with their own limits (C, E).
 
+Search (D25) follows the same rules: full text returns only readable rows and never searches a field the caller may
+not see (weight groups); semantic vectors are visible only with their activity, restricted fields are never embedded,
+and the worker reads activity text only for tenants that switched semantic search on.
+
 ## 4. RLS shape (per shareable object)
 
 The transaction context gains `app.team_ids` and `app.perms` (set by `withActor`, transaction-local):

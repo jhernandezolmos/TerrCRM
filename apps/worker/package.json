@@ -16,6 +16,7 @@
     "@terr/core": "workspace:*",
     "@terr/db": "workspace:*",
     "@terr/domain": "workspace:*",
+    "@terr/llm": "workspace:*",
     "pg": "^8.23.1"
   },
   "devDependencies": {

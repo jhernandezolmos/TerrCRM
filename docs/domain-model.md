@@ -180,6 +180,8 @@ links like activities (`task_links`) [D16]. Reminders arrive with notifications 
   - Hosting: an embedding model on the 2 GiB host is unlikely to fit next to Postgres and the app; **NOT VERIFIED**.
     Spike 7 measures memory; options are a bigger host (cost decision for Juan), running embeddings only on the GPU
     box in batch (needs the §6 approval), or keeping semantic search off in production until then.
+- As built (B8, D25): `<object>.search` per object (weight groups so hidden fields are never searched);
+  `activity.semantic_search` behind a per-tenant switch and a configured local embedder; the mock embedder in CI.
 
 ## 10. Commands (all through `executeCommand`)
 

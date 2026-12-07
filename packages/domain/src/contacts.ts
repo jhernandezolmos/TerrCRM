@@ -48,6 +48,7 @@ export const contactSpec: RecordSpec = {
     do_not_contact: z.boolean(),
   },
   required: ["last_name"],
+  search: { A: ["first_name", "last_name"], B: ["email"], C: ["phone", "mobile"] },
   json: ["mailing_address"],
   references: { account_id: "account" },
   listFilters: ["account_id"],

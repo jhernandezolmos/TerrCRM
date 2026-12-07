@@ -8,6 +8,7 @@ import { customRecordSpec } from "./custom-records.js";
 import { languageCommands } from "./languages.js";
 import { duplicateCommands } from "./duplicates.js";
 import { importCommands } from "./imports.js";
+import { semanticSearchCommands } from "./semantic.js";
 import { objectCommands } from "./objects.js";
 import { pipelineCommands } from "./pipelines.js";
 import { recordLinkCommands } from "./record-links.js";
@@ -33,6 +34,7 @@ export * from "./pipelines.js";
 export * from "./record-links.js";
 export * from "./record-types.js";
 export * from "./records.js";
+export * from "./semantic.js";
 export * from "./sharing.js";
 export * from "./tasks.js";
 
@@ -40,7 +42,7 @@ export * from "./tasks.js";
 export function domainRegistry(): CommandRegistry {
   const registry = new CommandRegistry();
   for (const spec of [accountSpec, contactSpec, dealSpec, customRecordSpec]) for (const def of recordCommands(spec)) registry.register(def);
-  for (const def of [...contactLinkCommands(), ...dealCommands(), ...pipelineCommands(), ...activityCommands(), ...taskCommands(), ...fieldCommands(), ...recordTypeCommands(), ...objectCommands(), ...recordLinkCommands(), ...languageCommands(), ...duplicateCommands(), ...importCommands()]) registry.register(def);
+  for (const def of [...contactLinkCommands(), ...dealCommands(), ...pipelineCommands(), ...activityCommands(), ...taskCommands(), ...fieldCommands(), ...recordTypeCommands(), ...objectCommands(), ...recordLinkCommands(), ...languageCommands(), ...duplicateCommands(), ...importCommands(), ...semanticSearchCommands()]) registry.register(def);
   for (const obj of SHAREABLE_OBJECTS) for (const def of sharingCommands(obj)) registry.register(def);
   for (const def of sharingCommands("record", true)) registry.register(def);
   return registry;

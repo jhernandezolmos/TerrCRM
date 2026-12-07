@@ -2,6 +2,7 @@ import { AuthService, parseAuthKey } from "@terr/auth";
 import { createLogger } from "@terr/core";
 import { rlsSelfCheck } from "@terr/db";
 import { domainRegistry } from "@terr/domain";
+import { embedderFromEnv } from "@terr/llm";
 import pg from "pg";
 import { loadConfig } from "./config.js";
 import { buildServer } from "./server.js";
@@ -23,7 +24,12 @@ const systemPool = config.TERR_SYSTEM_DATABASE_URL
   : undefined;
 const auth = systemPool ? new AuthService({ pool: systemPool, authKey: parseAuthKey(config.TERR_AUTH_KEY) }) : undefined;
 
-const app = await buildServer({ config, registry: domainRegistry(), ...(pool ? { pool } : {}), ...(auth ? { auth } : {}) });
+// Semantic search queries (D25): only with a configured local embedder; otherwise the command says it is off.
+const embedder = embedderFromEnv();
+const services = embedder
+  ? { embedQuery: async (text: string) => ({ model: embedder.model, vector: (await embedder.embed([text]))[0]! }) }
+  : undefined;
+const app = await buildServer({ config, registry: domainRegistry(), ...(services ? { services } : {}), ...(pool ? { pool } : {}), ...(auth ? { auth } : {}) });
 await app.listen({ port: config.TERR_PORT, host: config.TERR_HOST });
 log.info("api listening", { port: config.TERR_PORT, db: Boolean(pool), auth: Boolean(auth) });
 

@@ -50,6 +50,9 @@ importers:
       '@terr/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@terr/llm':
+        specifier: workspace:*
+        version: link:../../packages/llm
       '@terr/mcp':
         specifier: workspace:*
         version: link:../../packages/mcp
@@ -112,6 +115,9 @@ importers:
       '@terr/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@terr/llm':
+        specifier: workspace:*
+        version: link:../../packages/llm
       pg:
         specifier: ^8.23.1
         version: 8.23.1

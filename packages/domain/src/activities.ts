@@ -26,6 +26,7 @@ export const activitySpec: RecordSpec = {
   createOnly: { type: z.enum(ACTIVITY_TYPES) },
   createExtras: { links: linkList },
   required: ["type"],
+  search: { A: ["subject"], B: ["body"] },
   prepareCreate(input) {
     if (input.subject == null && input.body == null) throw new TerrError("validation_failed", "subject or body is required");
     if (input.direction != null && input.type !== "call") throw new TerrError("validation_failed", "direction is only for calls");

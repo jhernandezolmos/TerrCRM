@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BudgetGuard, CircuitBreaker, InMemoryBudgetStore, MockProvider, OpenAICompatibleProvider } from "../src/index.js";
+import { BudgetGuard, CircuitBreaker, embedderFromEnv, InMemoryBudgetStore, MockEmbedder, MockProvider, OpenAICompatibleEmbedder, OpenAICompatibleProvider } from "../src/index.js";
 
 describe("OpenAICompatibleProvider", () => {
   it("speaks chat/completions and maps usage", async () => {
@@ -61,5 +61,34 @@ describe("CircuitBreaker", () => {
     now = 2000;
     b.success();
     expect(b.state).toBe("closed");
+  });
+});
+
+describe("embedders (D25)", () => {
+  it("mock: deterministic, unit length, shared words land close", async () => {
+    const m = new MockEmbedder(32);
+    const [a, b, c] = await m.embed(["Pádel courts", "padel COURTS", "march invoice"]);
+    expect(a).toEqual(b);
+    expect(Math.hypot(...a!)).toBeCloseTo(1);
+    const dot = (x: number[], y: number[]) => x.reduce((s, v, i) => s + v * y[i]!, 0);
+    expect(dot(a!, b!)).toBeGreaterThan(dot(a!, c!));
+  });
+
+  it("OpenAI-compatible: posts the batch and keeps input order", async () => {
+    let body: unknown;
+    const fetchImpl: typeof fetch = async (_url, init) => {
+      body = JSON.parse(String(init?.body));
+      return Response.json({ data: [{ index: 1, embedding: [0, 1] }, { index: 0, embedding: [1, 0] }] });
+    };
+    const e = new OpenAICompatibleEmbedder({ backend: "ollama", baseURL: "http://ollama:11434/v1", model: "some-model", fetchImpl });
+    expect(await e.embed(["a", "b"])).toEqual([[1, 0], [0, 1]]);
+    expect(body).toEqual({ model: "some-model", input: ["a", "b"] });
+  });
+
+  it("comes from configuration only; unset = off", () => {
+    expect(embedderFromEnv({})).toBeNull();
+    expect(embedderFromEnv({ TERR_EMBEDDINGS: "mock" })?.backend).toBe("mock");
+    expect(() => embedderFromEnv({ TERR_EMBEDDINGS: "ollama" })).toThrow(/TERR_EMBEDDINGS_URL/);
+    expect(() => embedderFromEnv({ TERR_EMBEDDINGS: "bedrock" })).toThrow(/unknown/);
   });
 });

@@ -1,6 +1,6 @@
 import { can, unwritableFields, type ActorContext, type Sensitivity } from "../context.js";
 import { TerrError } from "../errors.js";
-import { HUMAN_ONLY_ACTIONS, type CommandDefinition, type CommandRegistry, type Queryable, type WritePolicy } from "./registry.js";
+import { HUMAN_ONLY_ACTIONS, type CommandDefinition, type CommandRegistry, type CommandServices, type Queryable, type WritePolicy } from "./registry.js";
 
 export interface ProposalDraft {
   command: string;
@@ -26,6 +26,7 @@ export interface CommandPorts {
   emitEvent(actor: ActorContext, event: { type: string; payload: unknown }): Promise<void>;
   /** Field -> sensitivity for an object (field_definitions). Omitted = every field `normal`. */
   fieldSensitivities?(objectType: string): Promise<Readonly<Record<string, Sensitivity>>>;
+  services?: CommandServices;
 }
 
 export type CommandOutcome<O = unknown> =
@@ -88,7 +89,7 @@ export async function executeCommand(
     }
   }
 
-  const result = await def.handler({ actor, db: ports.db }, input);
+  const result = await def.handler({ actor, db: ports.db, ...(ports.services ? { services: ports.services } : {}) }, input);
   if (def.kind !== "read") {
     await ports.appendAudit(actor, { command: def.name, objectType, input: def.auditInput ? def.auditInput(input) : input, result });
     await ports.emitEvent(actor, { type: typeof def.event === "function" ? def.event(objectType) : (def.event ?? `${objectType}.${def.kind}`), payload: result });

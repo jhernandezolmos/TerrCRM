@@ -288,6 +288,27 @@ Open questions sit in the table at the end, with the milestone they block. Style
   no values. One route per command instead of REST resources: the registry stays the single contract, and the
   generated schemas document it. Resource-style URLs can be added later as thin aliases if a client needs them.
 
+## D25 — 2026-12-07 — Search: full text in weight groups; semantic search built, off until spike 7 (B8)
+- Juan (2026-12-07): build semantic search now, switched off until spike 7 picks the model. Claude, for review:
+- **Full text** (migration 0016): a generated `search` tsvector on accounts, contacts, deals, activities and custom
+  records, `simple` configuration over `unaccent` + lower-case text, GIN indexes. `<object>.search` (and
+  `record.search` for custom objects): every term must match as a prefix, best rank first, at most 50 results
+  (initial default), only rows the caller can read. Emails and domains are also indexed by their parts.
+- Fields sit in **weight groups** (A names; B email, domain, activity body; C phones). A search drops every group
+  holding a field the caller may not see, so a hidden field can never be probed through search. Custom field values
+  are not in the full-text index yet.
+- **Semantic** (activities: notes, calls, meetings): `embeddings` table per model (`vector` without a fixed size,
+  one HNSW index per model once spike 7 fixes the size); the worker embeds done activities (subject + body, first
+  8,000 characters, initial default), re-embeds changed text, drops vectors of deleted activities, drafts and
+  tenants that switch it off. Restricted fields are never embedded. RLS shows a vector only with its activity.
+  `activity.semantic_search` needs the tenant switch (`tenant.update_settings { semantic_search }`, admins), an
+  embedder on the deployment, and a caller who can see subjects and bodies.
+- Embedders live in `@terr/llm`: a deterministic mock (CI, dev) and Ollama's OpenAI-compatible `/embeddings`;
+  nothing names a model (configuration: `TERR_EMBEDDINGS=mock|ollama`, `TERR_EMBEDDINGS_URL`,
+  `TERR_EMBEDDINGS_MODEL`). Vendor or paid embedders are refused in code until Juan's OK (rules 9, 12).
+- To embed in the background the worker (`terr_system`) may read activity `subject` and `body` (column grants),
+  only for tenants with semantic search on, plus field metadata (sensitivity).
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

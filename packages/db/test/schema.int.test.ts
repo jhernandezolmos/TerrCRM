@@ -71,6 +71,7 @@ afterAll(async () => {
 function dbType(c: DbColumn): string {
   if (c.data_type === "ARRAY") return `${c.udt_name.replace(/^_/, "")}[]`;
   if (c.data_type === "time without time zone") return "time";
+  if (c.data_type === "USER-DEFINED") return c.udt_name; // extension types, e.g. pgvector `vector`
   if (c.data_type === "numeric" && c.numeric_precision !== null) return `numeric(${c.numeric_precision}, ${c.numeric_scale ?? 0})`;
   return c.data_type;
 }

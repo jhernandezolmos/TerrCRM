@@ -22,8 +22,15 @@ export interface Queryable {
   query<R extends Record<string, unknown> = Record<string, unknown>>(text: string, values?: unknown[]): Promise<{ rows: R[] }>;
 }
 
+/** Services a handler may need besides the database (absent when the deployment has none). */
+export interface CommandServices {
+  /** Embeds a search query with the deployment's embedding model (semantic search, D25). Absent = semantic search off. */
+  embedQuery?(text: string): Promise<{ model: string; vector: number[] }>;
+}
+
 export interface CommandContext {
   actor: ActorContext;
+  services?: CommandServices;
   /** Same transaction as the audit entry, outbox event and proposal: all commit or none do. */
   db: Queryable;
 }

@@ -12,4 +12,5 @@ export const customRecordSpec: RecordSpec = {
   table: "records",
   fields: { name: z.string().trim().min(1).max(255) },
   required: ["name"],
+  search: { A: ["name"] },
 };

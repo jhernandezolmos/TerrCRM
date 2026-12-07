@@ -10,6 +10,7 @@ import {
   type CommandOutcome,
   type CommandPorts,
   type CommandRegistry,
+  type CommandServices,
   type ExecuteOptions,
   type ProposalDraft,
   type Queryable,
@@ -29,6 +30,8 @@ export const DEFAULT_PROPOSAL_TTL_DAYS = 7;
 export interface PgPortsOptions {
   objectTables?: Readonly<Record<string, string>>;
   proposalTtlDays?: number;
+  /** Handed to handlers (e.g. the query embedder for semantic search). */
+  services?: CommandServices;
 }
 
 const IDENT = /^[a-z_][a-z0-9_]*$/;
@@ -49,6 +52,7 @@ export function pgCommandPorts(db: Queryable, opts: PgPortsOptions = {}): Comman
 
   return {
     db,
+    ...(opts.services ? { services: opts.services } : {}),
 
     fieldSensitivities: (objectType) => loadFieldSensitivities(db, objectType),
 

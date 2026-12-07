@@ -54,6 +54,7 @@ export const accountSpec: RecordSpec = {
     description: text(10_000),
   },
   required: ["name"],
+  search: { A: ["name"], B: ["domain"] },
   json: ["billing_address", "shipping_address"],
   references: { parent_account_id: "account" },
   createExtras: { confirm_duplicate: z.boolean() },

@@ -58,6 +58,7 @@ export const dealSpec: RecordSpec = {
   },
   createOnly: { pipeline_id: z.uuid(), stage_id: z.uuid() },
   required: ["name", "account_id"],
+  search: { A: ["name"] },
   references: { account_id: "account" },
   listFilters: ["account_id", "pipeline_id", "stage_id"],
   async prepareCreate(input, db) {

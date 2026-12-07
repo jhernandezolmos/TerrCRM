@@ -4,9 +4,17 @@
  * compares this file with a migrated real Postgres and fails on any drift (missing table or column, type,
  * nullability), so a migration and this file always change in the same commit.
  */
-import { bigint, boolean, date, integer, jsonb, numeric, pgTable, primaryKey, text, time, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, customType, date, integer, jsonb, numeric, pgTable, primaryKey, text, time, timestamp, uuid } from "drizzle-orm/pg-core";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
+/** Generated full-text column (0016); read-only, never selected into command results. */
+const tsvector = customType<{ data: string }>({ dataType: () => "tsvector" });
+/** pgvector column without a fixed size (one table for every embedding model, 0016). */
+const vector = customType<{ data: number[]; driverData: string }>({
+  dataType: () => "vector",
+  toDriver: (v) => `[${v.join(",")}]`,
+  fromDriver: (v) => JSON.parse(v) as number[],
+});
 
 /** Custom field types (domain-model §4); the same list for standard fields described in field_definitions. */
 export const FIELD_TYPES = ["text", "long_text", "email", "phone", "url", "number", "currency", "date", "datetime", "boolean", "picklist", "multi_picklist", "reference", "user"] as const;
@@ -30,6 +38,8 @@ export const tenants = pgTable("tenants", {
   // 0013
   defaultLocale: text("default_locale", { enum: ["en", "es", "de"] }).notNull().default("en"),
   defaultCurrency: text("default_currency"),
+  // 0016
+  semanticSearch: boolean("semantic_search").notNull().default(false),
 });
 
 export const users = pgTable("users", {
@@ -116,6 +126,7 @@ export const accounts = pgTable(
     updatedAt: ts("updated_at").notNull().defaultNow(),
     updatedBy: uuid("updated_by"),
     deletedAt: ts("deleted_at"),
+    search: tsvector("search"), // 0016, generated
     // 0007
     domain: text("domain"),
     industry: text("industry"),
@@ -407,6 +418,7 @@ export const contacts = pgTable(
     updatedAt: ts("updated_at").notNull().defaultNow(),
     updatedBy: uuid("updated_by"),
     deletedAt: ts("deleted_at"),
+    search: tsvector("search"), // 0016, generated
     // 0011
     recordTypeId: uuid("record_type_id"),
   },
@@ -498,6 +510,7 @@ export const deals = pgTable(
     updatedAt: ts("updated_at").notNull().defaultNow(),
     updatedBy: uuid("updated_by"),
     deletedAt: ts("deleted_at"),
+    search: tsvector("search"), // 0016, generated
     // 0011
     recordTypeId: uuid("record_type_id"),
   },
@@ -559,6 +572,7 @@ export const activities = pgTable(
     updatedAt: ts("updated_at").notNull().defaultNow(),
     updatedBy: uuid("updated_by"),
     deletedAt: ts("deleted_at"),
+    search: tsvector("search"), // 0016, generated
     // 0011
     recordTypeId: uuid("record_type_id"),
   },
@@ -667,6 +681,7 @@ export const records = pgTable(
     updatedAt: ts("updated_at").notNull().defaultNow(),
     updatedBy: uuid("updated_by"),
     deletedAt: ts("deleted_at"),
+    search: tsvector("search"), // 0016, generated
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
 );
@@ -727,4 +742,20 @@ export const importJobs = pgTable(
     finishedAt: ts("finished_at"),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);
+
+export const embeddings = pgTable(
+  "embeddings",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    objectType: text("object_type").notNull(),
+    recordId: uuid("record_id").notNull(),
+    chunk: integer("chunk").notNull().default(0),
+    model: text("model").notNull(),
+    dims: integer("dims").notNull(),
+    contentSha256: text("content_sha256").notNull(),
+    embedding: vector("embedding").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.objectType, t.recordId, t.model, t.chunk] })],
 );
