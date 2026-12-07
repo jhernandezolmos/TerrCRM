@@ -1,0 +1,94 @@
+/**
+ * The command API (B7c): every command in the registry over HTTP for the web UI and scripts, through the one command
+ * layer (rule 3). `POST /api/commands/<name>` with the input as JSON body runs as the signed-in person in their active
+ * tenant; `GET /api/commands` lists the commands and their input schemas. Sign-in is the session cookie (D12); OAuth
+ * bearer tokens for MCP come in C and do not reach these routes.
+ *
+ * Answers: 200 `{status: "executed", result}` · 202 `{status: "pending_approval", proposalId}` · 400 invalid input ·
+ * 401 not signed in · 403 not allowed · 404 unknown command or record · 409 conflict (versions, duplicates) · 429.
+ */
+import type { AuthService } from "@terr/auth";
+import { createLogger, executeCommand, TerrError, type CommandRegistry, type TerrErrorCode } from "@terr/core";
+import { pgCommandPorts, withActor } from "@terr/db";
+import { TokenBucketLimiter } from "@terr/mcp";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { Pool } from "pg";
+import { z } from "zod";
+import { requireActor } from "./auth-routes.js";
+import type { Config } from "./config.js";
+
+const log = createLogger("api.commands");
+
+/** Initial defaults, not measured: calls per signed-in person. */
+const COMMAND_RATE = { perMinute: 600, burst: 60 };
+/** JSON bodies; a CSV import carries the file (20 MiB, up to twice that once JSON-escaped). */
+const BODY_LIMIT = 1024 * 1024;
+const IMPORT_BODY_LIMIT = 41 * 1024 * 1024;
+
+const STATUS: Record<TerrErrorCode, number> = {
+  validation_failed: 400,
+  forbidden: 403,
+  not_found: 404,
+  unknown_command: 404,
+  conflict: 409,
+  rate_limited: 429,
+  budget_exhausted: 503,
+  model_unavailable: 503,
+};
+
+export interface CommandRoutesOptions {
+  config: Config;
+  auth: AuthService;
+  /** terr_app pool. */
+  pool: Pool;
+  registry: CommandRegistry;
+}
+
+export async function commandRoutes(app: FastifyInstance, { config, auth, pool, registry }: CommandRoutesOptions): Promise<void> {
+  const limiter = new TokenBucketLimiter(COMMAND_RATE);
+  const allowedOrigins = new Set([new URL(config.TERR_PUBLIC_URL).origin, ...(config.TERR_WEB_ORIGIN ? [new URL(config.TERR_WEB_ORIGIN).origin] : [])]);
+  let catalogue: unknown[] | undefined;
+
+  app.setErrorHandler((err, req, reply) => {
+    if (err instanceof TerrError) return reply.code(STATUS[err.code] ?? 400).send({ error: err.code, message: err.message, details: err.details });
+    const e = err as { statusCode?: number; code?: string; name?: string };
+    if (e.statusCode === 413) return reply.code(413).send({ error: "too_large" });
+    if (e.statusCode === 400 || e.statusCode === 415) return reply.code(e.statusCode).send({ error: "bad_request" });
+    // No values: bodies hold personal data.
+    log.error("command failed", { route: req.routeOptions.url, error: e.code ?? e.name ?? "unknown" });
+    return reply.code(500).send({ error: "internal" });
+  });
+
+  app.get("/commands", async (req, reply) => {
+    const actor = await requireActor(auth, config, pool, req);
+    if (!actor) return reply.code(401).send({ error: "unauthenticated" });
+    catalogue ??= registry
+      .list()
+      .map((d) => ({
+        name: d.name,
+        kind: d.kind,
+        object: d.objectTypeOf ? null : d.objectType,
+        human_only: Boolean(d.humanOnly),
+        input: z.toJSONSchema(d.input, { io: "input", unrepresentable: "any" }),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return { items: catalogue };
+  });
+
+  const handler = async (req: FastifyRequest<{ Params: { name?: string } }>, reply: FastifyReply) => {
+    // CSRF: the session is a cookie, so a call must come from our own origin (browsers always send Origin on POST).
+    if (!allowedOrigins.has(req.headers.origin ?? "")) return reply.code(403).send({ error: "bad_origin" });
+    const actor = await requireActor(auth, config, pool, req);
+    if (!actor) return reply.code(401).send({ error: "unauthenticated" });
+    const d = limiter.take(`user:${actor.userId}`);
+    if (!d.allowed) return reply.code(429).header("retry-after", String(d.retryAfterSeconds)).send({ error: "rate_limited" });
+    const name = req.params?.name ?? "import.preview";
+    const out = await withActor(pool, actor, (db) => executeCommand(registry, pgCommandPorts(db), actor, name, req.body ?? {}));
+    reply.header("cache-control", "no-store");
+    return out.status === "executed" ? out : reply.code(202).send(out);
+  };
+
+  // The import upload is the one large body; every other command keeps the 1 MiB limit.
+  app.post("/commands/import.preview", { bodyLimit: IMPORT_BODY_LIMIT }, handler);
+  app.post<{ Params: { name?: string } }>("/commands/:name", { bodyLimit: BODY_LIMIT }, handler);
+}

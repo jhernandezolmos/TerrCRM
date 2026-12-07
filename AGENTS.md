@@ -71,7 +71,7 @@ Status lives in `docs/milestones.md`; decisions in `docs/decisions.md` (D-number
 - `packages/domain`: CRM commands (`domainRegistry()`), milestone B onward (sharing first)
 - `packages/llm`: `LlmProvider` (OpenAI-compatible: Bedrock mantle / Mistral EU / Ollama / Qwen), MockProvider, BudgetGuard, CircuitBreaker
 - `packages/mcp`: tool catalogue from the registry (profiles, release_state, tenant opt-in, annotations), rate limiter
-- `apps/api`: Fastify (`/healthz`, `/readyz`, `/mcp`, `/.well-known/*`); `apps/worker`: outbox/webhooks/jobs;
+- `apps/api`: Fastify (`/healthz`, `/readyz`, `/auth/*`, `/api/commands/<name>` (D24), `/mcp`, `/.well-known/*`); `apps/worker`: outbox/webhooks/jobs;
   `apps/omy`: agent runtime; `apps/web`: Vite + React SPA
 - `infra/`: CDK v2 stacks (synth only); `docker/`, `compose*.yaml`: runtime bundle; `scripts/`: gates, backup, restore drill
 

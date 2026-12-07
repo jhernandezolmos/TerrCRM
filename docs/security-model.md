@@ -162,6 +162,10 @@ picklist and required-field rules must hold; then the command's policy decides `
 The command layer computes this and returns clear errors. **RLS repeats steps 1-3** as a backstop, so a bug in the
 app cannot return rows the user may not see.
 
+Over HTTP (D24) the web UI calls `POST /api/commands/<name>` with its session cookie: the actor is the signed-in
+person in their active tenant, with their membership re-read on every call; calls must come from Terr's own origin
+(CSRF); there is no other write path. MCP and Omy reach the same commands with their own limits (C, E).
+
 ## 4. RLS shape (per shareable object)
 
 The transaction context gains `app.team_ids` and `app.perms` (set by `withActor`, transaction-local):

@@ -276,6 +276,18 @@ Open questions sit in the table at the end, with the milestone they block. Style
   actions, ids and messages only.
 - The worker needs `TERR_DATABASE_URL` (terr_app) as well as its system URL; without it imports stay queued.
 
+## D24 — 2026-12-07 — One HTTP route for every command (B7c, Claude, for review)
+- Gap found while finishing B: the HTTP API had only health and sign-in routes. `POST /api/commands/<name>` runs any
+  registered command with the JSON body as input, as the signed-in person (session cookie, D12) in their active
+  tenant, in one transaction through `executeCommand` (rule 3). `GET /api/commands` lists names, kinds, objects,
+  `human_only` and JSON Schemas of the inputs (generated from the zod schemas), for the UI and scripts.
+- Statuses: 200 executed · 202 pending approval · 400 invalid · 401 not signed in, no active tenant or no longer a
+  member · 403 not allowed or another origin (CSRF) · 404 unknown command or record · 409 conflict · 413 · 429.
+- Limits (initial defaults, not measured): 600 calls a minute per person, burst 60; JSON bodies up to 1 MiB, except
+  `import.preview` (the CSV upload, up to 41 MiB of JSON for a 20 MiB file). Responses are `no-store`; errors log
+  no values. One route per command instead of REST resources: the registry stays the single contract, and the
+  generated schemas document it. Resource-style URLs can be added later as thin aliases if a client needs them.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

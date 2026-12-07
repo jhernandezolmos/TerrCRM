@@ -19,6 +19,7 @@
     "@terr/auth": "workspace:*",
     "@terr/core": "workspace:*",
     "@terr/db": "workspace:*",
+    "@terr/domain": "workspace:*",
     "@terr/mcp": "workspace:*",
     "fastify": "^5.12.8",
     "pg": "^8.23.1",

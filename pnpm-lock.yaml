@@ -47,6 +47,9 @@ importers:
       '@terr/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@terr/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@terr/mcp':
         specifier: workspace:*
         version: link:../../packages/mcp
