@@ -16,7 +16,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "build": "tsc -p tsconfig.build.json"
+    "build": "tsc -p tsconfig.build.json",
+    "bench:volume": "node --conditions=@terr/source --import tsx bench/volume.ts"
   },
   "dependencies": {
     "@terr/core": "workspace:*",

@@ -81,6 +81,8 @@ export const TSQUERY_SQL = `(select to_tsquery('simple', string_agg(w || ':*' ||
 
 const IDENT = /^[a-z_][a-z0-9_]*$/;
 const SYSTEM_FIELDS = ["owner_id", "team_id"] as const;
+/** Matches checked per search, newest first (D29). Initial value from the B11 run, NOT VERIFIED on the host. */
+export const SEARCH_CANDIDATES = 2000;
 /** Initial page size limits, not measured values. */
 export const LIST_DEFAULT_LIMIT = 50;
 export const LIST_MAX_LIMIT = 200;
@@ -458,14 +460,25 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
             .join("");
           const terms = searchTerms(i.q);
           if (terms.length === 0 || weights === "") return { items: [] };
-          const params: unknown[] = [terms, weights, i.limit];
+          // Newest matches by index first (app.search_candidates, D29), then only those the caller may read, best first.
+          const candidates = (
+            await db.query<{ id: string }>(`select app.search_candidates($3, q.query, $4, $5) as id from ${TSQUERY_SQL} q`, [
+              terms,
+              weights,
+              spec.table,
+              obj,
+              SEARCH_CANDIDATES,
+            ])
+          ).rows.map((r) => r.id);
+          if (candidates.length === 0) return { items: [], truncated: false };
           const { rows } = await db.query<Row>(
             `select r.*, ts_rank(r.search, q.query) as search_rank from ${table} r, ${TSQUERY_SQL} q
-              where r.deleted_at is null and r.search @@ q.query${dynamic ? ` and r.object_type = $${params.push(obj)}` : ""}
+              where r.id = any($4::uuid[]) and r.deleted_at is null and r.search @@ q.query
               order by search_rank desc, r.id limit $3`,
-            params,
+            [terms, weights, i.limit, candidates],
           );
-          return { items: await visibleFields(db, actor, obj, rows) };
+          // truncated: more records match than were checked; a narrower search finds the rest.
+          return { items: await visibleFields(db, actor, obj, rows), truncated: candidates.length === SEARCH_CANDIDATES };
         },
       })
     : null;

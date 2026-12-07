@@ -357,6 +357,34 @@ Open questions sit in the table at the end, with the milestone they block. Style
   milestones that use them. No default values (NOT VERIFIED against the host).
 - Not built: kill switches, tenant export and delete, support access (post-MVP or later milestones).
 
+## D28 — 2026-12-07 — Members: tenant admins invite, change and remove people; task.complete (gaps, Claude, for review)
+- D12 promised an admin invite command in B. `member.list`, `member.invite`, `member.set_role` (role and teams),
+  `member.remove`: tenant admins, people only, never MCP or Omy. Roles are the tenant's role permission sets; agent
+  roles are refused for people. Only an owner makes or removes an owner, and a tenant always keeps one. The users
+  limit (D27) applies. Removing a person keeps their records (owner id unchanged) for an admin to reassign.
+- **Invite links only for new people.** `AuthService.inviteToTenant` creates the account and a one-time link when the
+  email is new; for an existing account it only adds the membership and returns no link. Otherwise a tenant admin
+  could get a link that sets the password of someone else's account. Resets stay with the operator's invite (D12).
+  The link is returned to the admin once and never written to the audit log or the event (only user id, role, teams).
+- `task.complete` (domain-model.md §7): the same rules as `task.set_status` to `done`.
+- D16's `research_note` question stays open for milestone E (not needed for B); domain-model.md now says so.
+
+## D29 — 2026-12-08 — Access checks once per query; search through the index first (B11, Claude, for review)
+- **Found in B11** (docs/spikes.md): read policies called `app.sharing_default()` and `app.has_share()` on every row,
+  each running its own query (about 50 µs per row), and full-text search never used its index under forced RLS
+  because `@@` is not leakproof, so Postgres checked access on every row first.
+- **Migration 0019:** the read policies of accounts, contacts, deals, activities and tasks keep exactly the D5 rules
+  but evaluate the caller's context once per query (scalar sub-selects become InitPlans; manual shares one hashed
+  `id in (...)`). `app.record_visible` (link visibility) uses static primary-key lookups for the standard objects.
+  The link policies themselves stay function-based: sub-selects there make activities and their links recursive.
+  Custom records (`records`) keep `app.can_read` per row; their volumes are not measured.
+- **Search:** `app.search_candidates` (owner-run, tenant-scoped) returns the newest 2,000 matching ids by index; the
+  command then reads those under the caller's RLS and field rules and ranks them. It returns ids, never content,
+  and only to the command layer. Results carry `truncated: true` when more records matched than were checked;
+  a narrower search finds the rest. The 2,000 is an initial value (NOT VERIFIED on the host).
+- Result: every list, lookup, timeline and contact/account search 4-18 ms p95 at the design targets; the two
+  extreme cases under 0.5 s.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|
@@ -375,3 +403,4 @@ Open questions sit in the table at the end, with the milestone they block. Style
 | 13 | ~~Provide the CRM domain spec `HANDOVER.md` (§6-§10) and `PROMPT.md`~~ | B | 2026-12-05 Juan: not available; write it from the plan → `docs/domain-model.md` (D10). Business-specific points still open there (§13). |
 | 14 | ~~GitHub repo~~ → `jhernandezolmos/TerrCRM` (D1), public | A | 2026-12-05 Juan: redact AWS account/resource IDs before pushing. Placeholders in git; real values only in `infra/cdk.context.json` (gitignored). |
 | 15 | Name clash with the coding app (also "Terr"): keep both, or rename one? | — | |
+| 16 | AWS Amplify Hosting for the web UI only (`apps/web`), API staying on the mini PC; needs same-domain subdomains for sign-in cookies | after D | 2026-12-08 Juan: noted as an option. Amplify's own backend (managed sign-in, API generated from tables, Lambda-only background work) does not fit Terr (D12, AGENTS.md rule 3). No AWS before A.5 + Juan's go. |
