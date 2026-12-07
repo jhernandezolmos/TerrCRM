@@ -52,7 +52,7 @@ beforeAll(async () => {
   await seedDefaultRoles(su, T2);
   await su.query(`insert into users (id, email, display_name) values ($1, 'a@x.test', 'A'), ($2, 'b@x.test', 'B')`, [U1, U2]);
   await su.query(`insert into memberships (tenant_id, user_id, role) values ($1, $2, 'owner'), ($3, $4, 'owner')`, [T1, U1, T2, U2]);
-  await su.query(`insert into accounts (tenant_id, id, name) values ($1, gen_random_uuid(), 'Acme (t1)'), ($2, gen_random_uuid(), 'Globex (t2)')`, [T1, T2]);
+  await su.query(`insert into accounts (tenant_id, id, name, owner_id) values ($1, gen_random_uuid(), 'Acme (t1)', $3), ($2, gen_random_uuid(), 'Globex (t2)', $3)`, [T1, T2, U1]);
 
   app = new pg.Pool({ connectionString: url.toString() });
   app.on("error", ignoreTeardownKill);
@@ -101,7 +101,7 @@ describe("forced RLS", () => {
     await expect(
       withActor(app, actor(T1, U1), async (c) => {
         await c.query("set local role terr_app");
-        await c.query("insert into accounts (tenant_id, id, name) values ($1, gen_random_uuid(), 'sneaky')", [T2]);
+        await c.query("insert into accounts (tenant_id, id, name, owner_id) values ($1, gen_random_uuid(), 'sneaky', $2)", [T2, U1]);
       }),
     ).rejects.toThrow(/row-level security/);
   });

@@ -52,8 +52,11 @@ export function defineCommand<I extends z.ZodType, O>(def: CommandDefinition<I, 
 
 /** Commands that must never be exposed over MCP, whatever their definition says (HANDOVER-aws §15.3). */
 export const MCP_FORBIDDEN_KINDS: readonly CommandKind[] = ["delete"];
-/** Actions that change who sees what: web UI only, never MCP or Omy (AGENTS.md rule 5, D5 §2.4). */
-export const HUMAN_ONLY_ACTIONS: readonly RbacAction[] = ["share", "admin", "approve"];
+/**
+ * Web UI only, never MCP or Omy: who sees what (share, admin; AGENTS.md rule 5), approvals (rule 6) and deletes
+ * (rule 7, domain-model §6).
+ */
+export const HUMAN_ONLY_ACTIONS: readonly RbacAction[] = ["share", "admin", "approve", "delete"];
 export const MCP_FORBIDDEN_NAME_PATTERN = /(^|[._-])(delete|destroy|merge|send|export|approve|fetch_url|http|exec|code|read_file)($|[._-])/i;
 
 export class CommandRegistry {

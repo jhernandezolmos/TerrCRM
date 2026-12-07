@@ -104,4 +104,4 @@ export function sharingCommands(objectType: string): CommandDefinition[] {
 }
 
 /** Objects whose records can be shared today (grows with milestone B). Keep in step with app.record_table. */
-export const SHAREABLE_OBJECTS = ["account"] as const;
+export const SHAREABLE_OBJECTS = ["account", "contact"] as const;

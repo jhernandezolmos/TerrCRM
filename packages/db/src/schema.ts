@@ -4,9 +4,18 @@
  * compares this file with a migrated real Postgres and fails on any drift (missing table or column, type,
  * nullability), so a migration and this file always change in the same commit.
  */
-import { bigint, boolean, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, date, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
+
+/** Structured address (domain-model §4.1); country is ISO 3166-1 alpha-2. */
+export interface Address {
+  street?: string;
+  city?: string;
+  postal_code?: string;
+  region?: string;
+  country?: string;
+}
 
 // 0001 platform -----------------------------------------------------------------------------------------
 export const tenants = pgTable("tenants", {
@@ -83,7 +92,7 @@ export const accounts = pgTable(
     id: uuid("id").notNull(),
     name: text("name").notNull(),
     website: text("website"),
-    ownerId: uuid("owner_id"),
+    ownerId: uuid("owner_id").notNull(),
     teamId: uuid("team_id"),
     custom: jsonb("custom").$type<Record<string, unknown>>().notNull().default({}),
     version: integer("version").notNull().default(1),
@@ -94,6 +103,20 @@ export const accounts = pgTable(
     updatedAt: ts("updated_at").notNull().defaultNow(),
     updatedBy: uuid("updated_by"),
     deletedAt: ts("deleted_at"),
+    // 0007
+    domain: text("domain"),
+    industry: text("industry"),
+    phone: text("phone"),
+    billingAddress: jsonb("billing_address").$type<Address>(),
+    shippingAddress: jsonb("shipping_address").$type<Address>(),
+    country: text("country"),
+    vatId: text("vat_id"),
+    employeeCount: integer("employee_count"),
+    annualRevenue: numeric("annual_revenue", { precision: 18, scale: 2 }),
+    annualRevenueCurrency: text("annual_revenue_currency"),
+    parentAccountId: uuid("parent_account_id"),
+    language: text("language"),
+    description: text("description"),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
 );
@@ -336,4 +359,54 @@ export const recordShares = pgTable(
     ruleId: uuid("rule_id"),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);
+
+// 0007 accounts + contacts ------------------------------------------------------------------------------
+export const contacts = pgTable(
+  "contacts",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    id: uuid("id").notNull(),
+    firstName: text("first_name"),
+    lastName: text("last_name").notNull(),
+    email: text("email"),
+    phone: text("phone"),
+    mobile: text("mobile"),
+    title: text("title"),
+    accountId: uuid("account_id"),
+    language: text("language"),
+    mailingAddress: jsonb("mailing_address").$type<Address>(),
+    linkedinUrl: text("linkedin_url"),
+    lawfulBasis: text("lawful_basis", { enum: ["consent", "contract", "legitimate_interest", "legal_obligation"] }),
+    consentAt: ts("consent_at"),
+    consentSource: text("consent_source"),
+    doNotContact: boolean("do_not_contact").notNull().default(false),
+    ownerId: uuid("owner_id").notNull(),
+    teamId: uuid("team_id"),
+    custom: jsonb("custom").$type<Record<string, unknown>>().notNull().default({}),
+    version: integer("version").notNull().default(1),
+    externalId: text("external_id"),
+    source: text("source"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    createdBy: uuid("created_by"),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+    updatedBy: uuid("updated_by"),
+    deletedAt: ts("deleted_at"),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);
+
+export const accountContacts = pgTable(
+  "account_contacts",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    accountId: uuid("account_id").notNull(),
+    contactId: uuid("contact_id").notNull(),
+    role: text("role"),
+    isPrimary: boolean("is_primary").notNull().default(false),
+    startedAt: date("started_at"),
+    endedAt: date("ended_at"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.accountId, t.contactId] })],
 );

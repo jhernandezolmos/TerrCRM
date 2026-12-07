@@ -24,6 +24,8 @@ interface DbColumn {
   udt_name: string;
   is_nullable: "YES" | "NO";
   column_default: string | null;
+  numeric_precision: number | null;
+  numeric_scale: number | null;
 }
 
 let dbColumns: DbColumn[] = [];
@@ -45,7 +47,7 @@ beforeAll(async () => {
   await migrate(su);
   dbColumns = (
     await su.query<DbColumn>(
-      `select table_name, column_name, data_type, udt_name, is_nullable, column_default
+      `select table_name, column_name, data_type, udt_name, is_nullable, column_default, numeric_precision, numeric_scale
          from information_schema.columns where table_schema = 'public' and table_name <> 'schema_migrations'`,
     )
   ).rows;
@@ -68,6 +70,7 @@ afterAll(async () => {
 /** information_schema type -> the spelling Drizzle's getSQLType() uses. */
 function dbType(c: DbColumn): string {
   if (c.data_type === "ARRAY") return `${c.udt_name.replace(/^_/, "")}[]`;
+  if (c.data_type === "numeric" && c.numeric_precision !== null) return `numeric(${c.numeric_precision}, ${c.numeric_scale ?? 0})`;
   return c.data_type;
 }
 

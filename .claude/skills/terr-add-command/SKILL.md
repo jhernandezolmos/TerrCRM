@@ -31,8 +31,9 @@ export const updateDealStage = defineCommand({
 
 ## 2. Register it
 Add it to `domainRegistry()` in `packages/domain/src/index.ts`, so the API, MCP catalogue and Omy all see it.
-`rbacAction` `share`, `admin` and `approve` are human-only: the executor refuses agents and agent-limited actors, and `register` refuses `mcp` on them.
+`rbacAction` `share`, `admin`, `approve` and `delete` are human-only: the executor refuses agents and agent-limited actors, and `register` refuses `mcp` on them.
 `event` overrides the outbox type (default `<objectType>.<kind>`).
+Standard objects: describe fields in a `RecordSpec` and use `recordCommands(spec)` (create/update/get/list/delete/restore with version checks) instead of hand-writing CRUD.
 
 ## 3. Tests (in the same change)
 - Unit: permission denied without the permission; `auto` executes + audits + emits; `propose` requires a one-line summary and stores the snapshot; invalid input is `validation_failed`.

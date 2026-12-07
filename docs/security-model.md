@@ -92,7 +92,7 @@ A user shares one record with **another user or a team**, giving **read** or **e
 - *Who sees share rows*: the grantee (user or team), the grantor, and anyone with `share` or read-all on that
   object. "Everyone who can see the record" would make the record policy and the share policy read each other
   (infinite recursion in RLS). A share row reveals a record id and a grantee, never the record's data.
-- The command layer refuses `share`, `admin` and `approve` commands for any non-user or agent-limited actor, and
+- The command layer refuses `share`, `admin`, `approve` and (from B2) `delete` commands for any non-user or agent-limited actor, and
   `CommandRegistry.register` refuses to expose them over MCP (`HUMAN_ONLY_ACTIONS`).
 
 ### 2.5 Field rules and sensitivity

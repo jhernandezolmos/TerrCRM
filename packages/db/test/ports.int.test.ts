@@ -40,7 +40,7 @@ const registry = new CommandRegistry()
       handler: async ({ actor, db }, input) => {
         const id = uuidv7();
         const { rows } = await db.query<{ id: string; name: string; created_at: Date }>(
-          "insert into accounts (tenant_id, id, name, created_by) values ($1, $2, $3, $4) returning id, name, created_at",
+          "insert into accounts (tenant_id, id, name, owner_id, created_by) values ($1, $2, $3, $4, $4) returning id, name, created_at",
           [actor.tenantId, id, input.name, actor.userId],
         );
         return rows[0]!;
@@ -71,7 +71,7 @@ const registry = new CommandRegistry()
       input: z.object({}),
       defaultPolicy: "auto",
       handler: async ({ actor, db }) => {
-        await db.query("insert into accounts (tenant_id, id, name) values ($1, $2, 'half-done')", [actor.tenantId, uuidv7()]);
+        await db.query("insert into accounts (tenant_id, id, name, owner_id) values ($1, $2, 'half-done', $3)", [actor.tenantId, uuidv7(), actor.userId]);
         throw new TerrError("conflict", "boom after the insert");
       },
     }),

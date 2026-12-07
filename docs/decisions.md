@@ -128,6 +128,15 @@ Open questions sit in the table at the end, with the milestone they block. Style
   connected one. `TERR_WEBHOOK_ALLOW_PRIVATE=true` only for local development.
 - Endpoint secrets are sealed with `TERR_WEBHOOK_KEY` (AES-256-GCM, bound to tenant + endpoint).
 
+## D14 — 2026-12-07 — Accounts and contacts: field list, required owner, repeatable emails, several companies
+- Decision (Juan, asked before B2): (1) accounts get the **full field list** of domain-model §4.1; (2) every
+  account and contact has an **owner** (`owner_id not null`; the creator by default); (3) contact **emails may
+  repeat** within a tenant (no unique index; the B7 duplicate check flags them); (4) a contact can work at
+  **several companies** via `account_contacts`, with one primary mirrored in `contacts.account_id`.
+- Built in B2 (migration 0007, `packages/domain`). Also from B2 (Claude, for review): soft delete and restore need
+  `delete` and, like `share`/`admin`/`approve`, are human-only (refused for agents and over MCP); every update,
+  delete and restore carries the `version` the caller saw and a stale one is `conflict`.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

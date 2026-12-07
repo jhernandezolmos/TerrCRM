@@ -1,0 +1,300 @@
+/**
+ * Generic record commands (docs/domain-model.md §3, §10): create, update, get, list, delete, restore for one
+ * standard object. Input keys are the column names (snake_case), so field rules and proposal snapshots use the
+ * same names. Every update and delete carries the `version` the caller saw: a stale version is a `conflict`
+ * (optimistic concurrency), never a silent overwrite. Row access is RLS (0006/0007); fields are the command layer.
+ */
+import {
+  defineCommand,
+  filterFields,
+  TerrError,
+  uuidv7,
+  type ActorContext,
+  type CommandDefinition,
+  type Queryable,
+  type Sensitivity,
+} from "@terr/core";
+import { z } from "zod";
+
+export interface RecordSpec {
+  objectType: string;
+  table: string;
+  /** Writable standard fields: column -> schema of a present (non-null) value. */
+  fields: Readonly<Record<string, z.ZodType>>;
+  /** Fields a record must always have. */
+  required: readonly string[];
+  /** jsonb columns (serialised on write). */
+  json?: readonly string[];
+  /** Reference columns -> object type; the referenced record must be visible to the caller. */
+  references?: Readonly<Record<string, string>>;
+  /** Extra equality filters for `list` (besides owner_id, team_id). */
+  listFilters?: readonly string[];
+  /** Fill derived values on create (e.g. account domain from website). */
+  prepareCreate?(input: Record<string, unknown>): Record<string, unknown>;
+  /** Runs in the same transaction after a create or update (e.g. keep link tables in step). */
+  afterWrite?(db: Queryable, actor: ActorContext, row: Row, changed: Record<string, unknown>): Promise<void>;
+}
+
+export type Row = Record<string, unknown> & { id: string; version: number };
+
+const IDENT = /^[a-z_][a-z0-9_]*$/;
+const SYSTEM_FIELDS = ["owner_id", "team_id"] as const;
+/** Initial page size limits, not measured values. */
+export const LIST_DEFAULT_LIMIT = 50;
+export const LIST_MAX_LIMIT = 200;
+
+const quote = (ident: string): string => {
+  if (!IDENT.test(ident)) throw new TerrError("validation_failed", "invalid identifier", [ident]);
+  return `"${ident}"`;
+};
+
+/** Postgres errors -> the command layer's codes (the message never echoes values). */
+export function mapDbError(err: unknown, objectType: string): never {
+  if (err instanceof TerrError) throw err;
+  const code = (err as { code?: string }).code;
+  if (code === "42501") throw new TerrError("forbidden", `not allowed to write this ${objectType}`);
+  if (code === "23505") throw new TerrError("conflict", `${objectType} already exists`);
+  if (code === "23503") throw new TerrError("validation_failed", `a referenced record does not exist`);
+  if (code === "23502" || code === "23514" || code === "22P02" || code === "22003") {
+    throw new TerrError("validation_failed", `invalid ${objectType} values`);
+  }
+  throw err;
+}
+
+async function sensitivities(db: Queryable, objectType: string): Promise<Record<string, Sensitivity>> {
+  const { rows } = await db.query<{ api_name: string; sensitivity: Sensitivity }>(
+    `select f.api_name, f.sensitivity from field_definitions f
+       join object_definitions o on o.tenant_id = f.tenant_id and o.id = f.object_id where o.api_name = $1`,
+    [objectType],
+  );
+  return Object.fromEntries(rows.map((r) => [r.api_name, r.sensitivity]));
+}
+
+/** What the caller may see of a row (field rules + sensitivity, D5 §2.5). */
+export async function visibleFields(db: Queryable, actor: ActorContext, objectType: string, rows: Row[]): Promise<Partial<Row>[]> {
+  const s = await sensitivities(db, objectType);
+  return rows.map((r) => filterFields(actor, objectType, r, s));
+}
+
+async function assertMember(db: Queryable, userId: string): Promise<void> {
+  const { rows } = await db.query("select 1 from memberships where user_id = $1", [userId]);
+  if (rows.length === 0) throw new TerrError("validation_failed", "owner is not a member of this tenant");
+}
+
+async function assertReferences(db: Queryable, spec: RecordSpec, values: Record<string, unknown>): Promise<void> {
+  for (const [col, obj] of Object.entries(spec.references ?? {})) {
+    const ref = values[col];
+    if (ref === undefined || ref === null) continue;
+    const table = OBJECT_TABLE[obj];
+    if (!table) throw new Error(`no table for ${obj}`);
+    const { rows } = await db.query(`select 1 from ${quote(table)} where id = $1 and deleted_at is null`, [ref]);
+    if (rows.length === 0) throw new TerrError("validation_failed", `${col}: ${obj} not found`);
+  }
+}
+
+/** Object type -> table for references (kept in step with app.record_table). */
+const OBJECT_TABLE: Record<string, string> = { account: "accounts", contact: "contacts" };
+
+function columnValue(spec: RecordSpec, col: string, v: unknown): unknown {
+  return v !== null && spec.json?.includes(col) ? JSON.stringify(v) : v;
+}
+
+/** Why a guarded update/delete touched no row: not_found, forbidden or a version conflict. */
+async function explainMiss(db: Queryable, spec: RecordSpec, id: string, version: number, deleted = false): Promise<never> {
+  const { rows } = await db.query<{ version: number; gone: boolean; editable: boolean }>(
+    `select version, deleted_at is not null as gone, app.can_edit($2, id, owner_id, team_id) as editable from ${quote(spec.table)} where id = $1`,
+    [id, spec.objectType],
+  );
+  const r = rows[0];
+  if (!r || r.gone !== deleted) throw new TerrError("not_found", `${spec.objectType} not found`);
+  if (!r.editable) throw new TerrError("forbidden", `not allowed to change this ${spec.objectType}`);
+  if (r.version !== version) {
+    throw new TerrError("conflict", `${spec.objectType} was changed by someone else`, { currentVersion: r.version, yourVersion: version });
+  }
+  throw new TerrError("forbidden", `not allowed to change this ${spec.objectType}`);
+}
+
+export function recordCommands(spec: RecordSpec): CommandDefinition[] {
+  const obj = spec.objectType;
+  const table = quote(spec.table);
+  const writable = [...Object.keys(spec.fields), ...SYSTEM_FIELDS];
+  for (const f of writable) quote(f);
+
+  const optionalShape = (nullable: (f: string) => boolean) =>
+    Object.fromEntries(Object.entries(spec.fields).map(([f, s]) => [f, (nullable(f) ? s.nullable() : s).optional()]));
+  const system = { owner_id: z.uuid().optional(), team_id: z.uuid().nullable().optional() };
+
+  const createInput = z
+    .object({ ...optionalShape(() => true), ...system })
+    .strict()
+    .superRefine((input, ctx) => {
+      const v = input as Record<string, unknown>;
+      for (const f of spec.required) {
+        if (v[f] === undefined || v[f] === null) ctx.addIssue({ code: "custom", path: [f], message: "required" });
+      }
+    });
+  const updateInput = z
+    .object({ id: z.uuid(), version: z.int().positive(), ...optionalShape((f) => !spec.required.includes(f)), owner_id: z.uuid().optional(), team_id: system.team_id })
+    .strict()
+    .refine((v) => Object.keys(v).some((k) => k !== "id" && k !== "version"), "nothing to change");
+  const changedFields = (i: Record<string, unknown>) => Object.keys(i).filter((k) => k !== "id" && k !== "version" && i[k] !== undefined);
+
+  const create = defineCommand({
+    name: `${obj}.create`,
+    objectType: obj,
+    kind: "create",
+    rbacAction: "create",
+    input: createInput,
+    defaultPolicy: "propose",
+    handler: async ({ actor, db }, raw) => {
+      try {
+        const input = spec.prepareCreate ? spec.prepareCreate({ ...raw }) : { ...raw };
+        const ownerId = (input.owner_id as string | undefined) ?? actor.userId;
+        if (!ownerId) throw new TerrError("validation_failed", "owner_id is required");
+        if (ownerId !== actor.userId) await assertMember(db, ownerId);
+        await assertReferences(db, spec, input);
+        const values: Record<string, unknown> = { ...input, owner_id: ownerId };
+        const cols = Object.keys(values).filter((c) => values[c] !== undefined);
+        const id = uuidv7();
+        const params = [actor.tenantId, id, actor.userId, ...cols.map((c) => columnValue(spec, c, values[c]))];
+        const { rows } = await db.query<Row>(
+          `insert into ${table} (tenant_id, id, created_by, updated_by, ${cols.map(quote).join(", ")})
+           values ($1, $2, $3, $3, ${cols.map((_, n) => `$${n + 4}`).join(", ")}) returning *`,
+          params,
+        );
+        const row = rows[0]!;
+        await spec.afterWrite?.(db, actor, row, values);
+        return (await visibleFields(db, actor, obj, [row]))[0];
+      } catch (err) {
+        mapDbError(err, obj);
+      }
+    },
+  });
+
+  const update = defineCommand({
+    name: `${obj}.update`,
+    objectType: obj,
+    kind: "update",
+    rbacAction: "update",
+    input: updateInput,
+    defaultPolicy: "propose",
+    touchedFields: changedFields,
+    handler: async ({ actor, db }, raw) => {
+      try {
+        const input = raw as Record<string, unknown> & { id: string; version: number };
+        const cols = changedFields(input);
+        if (typeof input.owner_id === "string" && input.owner_id !== actor.userId) await assertMember(db, input.owner_id);
+        await assertReferences(db, spec, input);
+        const sets = cols.map((c, n) => `${quote(c)} = $${n + 4}`);
+        const { rows } = await db.query<Row>(
+          `update ${table} set ${sets.join(", ")}, version = version + 1, updated_at = now(), updated_by = $3
+            where id = $1 and version = $2 and deleted_at is null returning *`,
+          [input.id, input.version, actor.userId, ...cols.map((c) => columnValue(spec, c, input[c]))],
+        );
+        const row = rows[0] ?? (await explainMiss(db, spec, input.id, input.version));
+        await spec.afterWrite?.(db, actor, row, Object.fromEntries(cols.map((c) => [c, input[c]])));
+        return (await visibleFields(db, actor, obj, [row]))[0];
+      } catch (err) {
+        mapDbError(err, obj);
+      }
+    },
+  });
+
+  const get = defineCommand({
+    name: `${obj}.get`,
+    objectType: obj,
+    kind: "read",
+    rbacAction: "read",
+    input: z.object({ id: z.uuid() }).strict(),
+    defaultPolicy: "auto",
+    handler: async ({ actor, db }, i) => {
+      const { rows } = await db.query<Row>(`select * from ${table} where id = $1 and deleted_at is null`, [i.id]);
+      if (!rows[0]) throw new TerrError("not_found", `${obj} not found`);
+      return (await visibleFields(db, actor, obj, rows))[0];
+    },
+  });
+
+  const filters = ["owner_id", "team_id", ...(spec.listFilters ?? [])];
+  const list = defineCommand({
+    name: `${obj}.list`,
+    objectType: obj,
+    kind: "read",
+    rbacAction: "read",
+    input: z
+      .object({
+        limit: z.int().min(1).max(LIST_MAX_LIMIT).default(LIST_DEFAULT_LIMIT),
+        after: z.uuid().optional(),
+        deleted: z.boolean().default(false),
+        ...Object.fromEntries(filters.map((f) => [f, z.uuid().optional()])),
+      })
+      .strict(),
+    defaultPolicy: "auto",
+    handler: async ({ actor, db }, i) => {
+      const input = i as Record<string, unknown> & { limit: number; after?: string; deleted: boolean };
+      const where = [input.deleted ? "deleted_at is not null" : "deleted_at is null"];
+      const params: unknown[] = [];
+      if (input.after) where.push(`id > $${params.push(input.after)}`);
+      for (const f of filters) if (input[f] !== undefined) where.push(`${quote(f)} = $${params.push(input[f])}`);
+      const { rows } = await db.query<Row>(
+        `select * from ${table} where ${where.join(" and ")} order by id limit $${params.push(input.limit + 1)}`,
+        params,
+      );
+      const page = rows.slice(0, input.limit);
+      return { items: await visibleFields(db, actor, obj, page), next: rows.length > input.limit ? page.at(-1)!.id : null };
+    },
+  });
+
+  /** Soft delete (UI only: `delete` is a human-only action and never on MCP). The delete scope must cover the row. */
+  const del = defineCommand({
+    name: `${obj}.delete`,
+    objectType: obj,
+    kind: "delete",
+    rbacAction: "delete",
+    input: z.object({ id: z.uuid(), version: z.int().positive() }).strict(),
+    defaultPolicy: "auto",
+    handler: async ({ actor, db }, i) => {
+      try {
+        const { rows } = await db.query<Row>(
+          `update ${table} set deleted_at = now(), version = version + 1, updated_at = now(), updated_by = $3
+            where id = $1 and version = $2 and deleted_at is null
+              and (case app.perm_rank($4, 'delete') when 3 then true
+                                                    when 2 then owner_id = app.user_id() or team_id = any (app.team_ids())
+                                                    when 1 then owner_id = app.user_id() else false end)
+            returning id, version`,
+          [i.id, i.version, actor.userId, obj],
+        );
+        return rows[0] ?? (await explainMiss(db, spec, i.id, i.version));
+      } catch (err) {
+        mapDbError(err, obj);
+      }
+    },
+  });
+
+  const restore = defineCommand({
+    name: `${obj}.restore`,
+    objectType: obj,
+    kind: "update",
+    rbacAction: "delete",
+    input: z.object({ id: z.uuid(), version: z.int().positive() }).strict(),
+    defaultPolicy: "auto",
+    event: `${obj}.restore`,
+    handler: async ({ actor, db }, i) => {
+      try {
+        const { rows } = await db.query<Row>(
+          `update ${table} set deleted_at = null, version = version + 1, updated_at = now(), updated_by = $3
+            where id = $1 and version = $2 and deleted_at is not null
+              and (case app.perm_rank($4, 'delete') when 3 then true
+                                                    when 2 then owner_id = app.user_id() or team_id = any (app.team_ids())
+                                                    when 1 then owner_id = app.user_id() else false end)
+            returning id, version`,
+          [i.id, i.version, actor.userId, obj],
+        );
+        return rows[0] ?? (await explainMiss(db, spec, i.id, i.version, true));
+      } catch (err) {
+        mapDbError(err, obj);
+      }
+    },
+  });
+
+  return [create, update, get, list, del, restore];
+}
