@@ -229,6 +229,19 @@ Open questions sit in the table at the end, with the milestone they block. Style
   - `draftLanguage()` gives Omy's draft language: contact, else the given account or the contact's primary
     company, else the user's interface language; only records the caller can see count.
 
+## D21 — 2026-12-07 — Agents may propose schema changes; a human schema admin approves
+- Decision (Juan, during B7): AI agents (Omy, MCP clients such as Claude or Copilot) may **propose** new or changed
+  custom objects, fields (picklist values included) and record types, the way an assistant adds columns to a list.
+  Each call becomes a proposal; only a human with `schema:admin` approves it, and approval runs the normal command.
+  Agents never apply schema changes directly.
+- Unchanged: sharing, permissions, roles, field rules and deletes stay human-only (AGENTS.md rules 5, 6, 7); no
+  approve tool anywhere; restricted fields never exposed.
+- Supersedes domain-model §5 "proposing custom fields over MCP is post-MVP" and the §11 row "not available to MCP or
+  Omy" for objects, fields and record types (pipelines and stages stay admin-only for now).
+- To build (Claude, for review): in milestone C with the MCP transport, as an `admin-propose` MCP profile and an
+  agent-role permission; the command layer then lets schema commands through for agents only as proposals (today
+  `admin` is human-only, so the executor refuses them). A CLI `deploy` of config bundles (humans, CI) comes with B10.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

@@ -117,7 +117,8 @@ links like activities (`task_links`) [D16]. Reminders arrive with notifications 
   usable by tenant admins only until a role or permission set grants it.
 - Changing a field's type converts every existing value, or is refused (nothing changes) when one cannot be
   converted [D17]; rename labels freely; `api_name` never changes.
-- Admin-only; proposing custom fields over MCP (`admin-propose` profile) is post-MVP [plan].
+- Admins define them; agents (Omy, MCP) may only **propose** objects, fields and record types for a human schema
+  admin to approve (D21, built in C with the `admin-propose` MCP profile).
 - Limits (initial defaults, D17): 200 custom fields per object, 50 custom objects per tenant.
 
 ## 6. Relationships and deletes
@@ -185,7 +186,7 @@ links like activities (`task_links`) [D16]. Reminders arrive with notifications 
 | deal | `change_stage` (writes history, checks stage required fields and `lost_reason`) | `propose` |
 | activity | `create`, `update`, `create_draft`, `complete_draft` | `create_draft`: `auto` (drafts only); `create` of `research_note`: `auto` |
 | task | `create`, `update`, `complete` | `create`: `auto` [plan: "crear tarea" auto] |
-| pipeline, stage, record type, field, object | admin commands | not available to MCP or Omy |
+| pipeline, stage, record type, field, object | admin commands | objects, fields, record types: agents propose only, a human schema admin approves (D21, from C); pipelines, stages: not available to MCP or Omy |
 | import | `import.preview`, `import.run` | not available to MCP or Omy |
 | schema | `describe_schema` (index + detail modes, caller's read/write, `ai_guidance`) [plan] | read |
 
