@@ -208,6 +208,27 @@ Open questions sit in the table at the end, with the milestone they block. Style
     both records are, and written by whoever may edit the `from` record and see the other.
   - Deleting a custom object (or a custom field) is not built yet.
 
+## D20 — 2026-12-07 — Languages: user and tenant settings, fallback user → tenant → English, tenant language required
+- Decision (Juan, asked before B6): `users.locale` + `users.timezone` and `tenants.default_locale` +
+  `tenants.default_currency` as proposed in domain-model §7; labels fall back **user → tenant default → English**
+  (then any language); every label written must include the **tenant's default language** (English optional);
+  the interface offers **en, es, de** only (record data such as a contact's `language` takes any ISO code).
+- Built in B6 (migration 0013). Also from B6 (Claude, for review):
+  - The tenant-language rule applies when a label is written (objects, fields and picklist options, pipelines,
+    stages, record types); changing the tenant's language does not touch existing labels, which keep working
+    through the fallback.
+  - `user.set_preferences` changes only the caller's own row (a new restrictive policy; 0001 let a member update any
+    member it could see, and every column: now only `locale` and `timezone`). Every human default role gains
+    `profile:update:own`; agent roles do not, so Omy cannot change preferences.
+  - `tenant.update_settings` is tenant-admin only (human-only `admin`, plus an RLS backstop); `tenant.settings` is
+    readable with `schema:read`.
+  - A user without a time zone means UTC; there is no tenant time zone. Deals with an amount and no currency take
+    the pipeline's currency, else the tenant's default.
+  - Metadata lists (`object.list`, `field.list` with option labels, `pipeline.list` with stages, `record_type.list`)
+    add `display_label` in the caller's language; `app.label(label, locale)` does the same in SQL.
+  - `draftLanguage()` gives Omy's draft language: contact, else the given account or the contact's primary
+    company, else the user's interface language; only records the caller can see count.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

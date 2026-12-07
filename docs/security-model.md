@@ -119,6 +119,12 @@ A user shares one record with **another user or a team**, giving **read** or **e
 - `records` RLS uses the same helpers as standard objects with the row's `object_type`; dynamic checks
   (`app.record_visible`, `app.record_editable`, `app.can_grant`, the type conversion) filter `records` by object.
 
+### 2.5b Preferences and tenant settings (D20)
+- A member updates only their own `users` row and only `locale` / `timezone` (restrictive RLS policy + column
+  grants). Human default roles hold `profile:update:own`; agent roles do not.
+- Tenant settings (`default_locale`, `default_currency`) need tenant admin (`*:admin:all`), human only; RLS refuses
+  the update for anyone else.
+
 ### 2.6 Record types
 - `record_types` (0011): `tenant_id, id, object_type, api_name, label (translatable), description, active,
   pipeline_id (deals), picklist_values jsonb (custom picklist field → allowed values), required_fields text[], version`.

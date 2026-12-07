@@ -10,6 +10,7 @@ import { defineCommand, TerrError, uuidv7, type CommandDefinition, type Queryabl
 import { z } from "zod";
 import { httpUrl } from "./accounts.js";
 import { label } from "./labels.js";
+import { assertTenantLanguage, optionLabels, withDisplayLabel, type Label } from "./languages.js";
 import { recordExists, requireObject, STANDARD_OBJECTS } from "./objects.js";
 import { mapDbError } from "./records.js";
 
@@ -194,6 +195,7 @@ export function fieldCommands(): CommandDefinition[] {
     handler: async ({ actor, db }, i) => {
       try {
         checkOptions(i.type, i.options);
+        await assertTenantLanguage(db, { label: i.label, ...optionLabels(i.options) });
         const { table } = await requireObject(db, i.object);
         if (i.options?.object) await requireObject(db, i.options.object);
         const clash = await db.query("select 1 from information_schema.columns where table_schema = current_schema() and table_name = $1 and column_name = $2", [
@@ -242,6 +244,7 @@ export function fieldCommands(): CommandDefinition[] {
     handler: async ({ db }, raw) => {
       const i = raw as Record<string, unknown> & { id: string; version: number; type?: FieldType; options?: FieldOptions };
       try {
+        await assertTenantLanguage(db, { label: i.label as Label | undefined, ...optionLabels(i.options) });
         const cur = await db.query<{ type: FieldType; options: FieldOptions | null; version: number; object: string; is_custom: boolean; api_name: string }>(
           `select f.type, f.options, f.version, f.is_custom, f.api_name, o.api_name as object from field_definitions f
              join object_definitions o on o.tenant_id = f.tenant_id and o.id = f.object_id where f.id = $1`,
@@ -288,15 +291,18 @@ export function fieldCommands(): CommandDefinition[] {
     defaultPolicy: "auto",
     kind: "read",
     input: z.object({ object: z.string().regex(/^[a-z][a-z0-9_]*$/) }).strict(),
-    handler: async ({ db }, i) => {
-      const { rows } = await db.query(
+    handler: async ({ actor, db }, i) => {
+      const { rows } = await db.query<{ label: Label; options: FieldOptions | null }>(
         `select f.id, f.api_name, f.label, f.type, f.options, f.required, f.default_value, f.sensitivity, f.mcp_exposed, f.ai_guidance,
                 f.position, f.is_custom, f.version
            from field_definitions f join object_definitions o on o.tenant_id = f.tenant_id and o.id = f.object_id
           where o.api_name = $1 order by f.position, f.api_name`,
         [i.object],
       );
-      return { items: rows };
+      const items = withDisplayLabel(rows, actor).map((f) =>
+        f.options?.values ? { ...f, options: { ...f.options, values: withDisplayLabel(f.options.values, actor) } } : f,
+      );
+      return { items };
     },
   });
 

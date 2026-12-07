@@ -14,6 +14,9 @@ export const RBAC_SCOPES: readonly RbacScope[] = ["own", "team", "all"];
 export type Permission = `${string}:${RbacAction}:${RbacScope}`;
 
 export type FieldAccess = "hidden" | "read" | "edit";
+/** Interface languages (D10, D20). Record data may be in any language. */
+export const UI_LOCALES = ["en", "es", "de"] as const;
+export type UiLocale = (typeof UI_LOCALES)[number];
 export type Sensitivity = "normal" | "personal" | "restricted";
 
 export interface ActorContext {
@@ -36,6 +39,10 @@ export interface ActorContext {
   limit?: ReadonlySet<Permission>;
   /** "object.field" -> most permissive access across role and sets. Absent = default (see fieldAccess). */
   fieldRules?: ReadonlyMap<string, FieldAccess>;
+  /** The user's interface language, else the tenant's default (D20). Absent = English. */
+  locale?: UiLocale;
+  /** The tenant's default language: the second step of label fallback (D20). */
+  tenantLocale?: UiLocale;
 }
 
 const SCOPE_RANK: Record<RbacScope, number> = { own: 1, team: 2, all: 3 };

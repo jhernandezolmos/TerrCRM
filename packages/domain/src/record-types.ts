@@ -10,6 +10,7 @@ import { z } from "zod";
 import { loadFieldDefs } from "./custom-fields.js";
 import { objectName, requireObject } from "./objects.js";
 import { label } from "./labels.js";
+import { assertTenantLanguage, withDisplayLabel, type Label } from "./languages.js";
 import { mapDbError } from "./records.js";
 
 export interface RecordType {
@@ -145,6 +146,7 @@ export function recordTypeCommands(): CommandDefinition[] {
       try {
         await requireObject(db, i.object);
         if (i.pipeline_id && i.object !== "deal") throw new TerrError("validation_failed", "only deal types have a pipeline");
+        await assertTenantLanguage(db, { label: i.label });
         await checkDefinition(db, i.object, i.picklist_values, i.required_fields);
         const { rows } = await db.query(
           `insert into record_types (tenant_id, id, object_type, api_name, label, description, active, pipeline_id, picklist_values, required_fields)
@@ -181,6 +183,7 @@ export function recordTypeCommands(): CommandDefinition[] {
         if (!cur.rows[0]) throw new TerrError("not_found", "record type not found");
         if (cur.rows[0].version !== i.version) throw new TerrError("conflict", "record type was changed by someone else", { currentVersion: cur.rows[0].version });
         if (i.pipeline_id && cur.rows[0].object_type !== "deal") throw new TerrError("validation_failed", "only deal types have a pipeline");
+        await assertTenantLanguage(db, { label: i.label as Label | undefined });
         await checkDefinition(db, cur.rows[0].object_type, i.picklist_values, i.required_fields);
         const keys = ["label", "description", "active", "pipeline_id", "picklist_values", "required_fields"].filter((k) => i[k] !== undefined);
         if (keys.length === 0) throw new TerrError("validation_failed", "nothing to change");
@@ -249,15 +252,15 @@ export function recordTypeCommands(): CommandDefinition[] {
     defaultPolicy: "auto",
     kind: "read",
     input: z.object({ object: objectName }).strict(),
-    handler: async ({ db }, i) => {
-      const { rows } = await db.query(
+    handler: async ({ actor, db }, i) => {
+      const { rows } = await db.query<{ label: Label }>(
         `select rt.*, coalesce((select jsonb_agg(jsonb_build_object('permission_set', ps.api_name, 'is_default', a.is_default) order by ps.api_name)
                                   from record_type_assignments a join permission_sets ps on ps.tenant_id = a.tenant_id and ps.id = a.permission_set_id
                                  where a.record_type_id = rt.id), '[]') as assignments
            from record_types rt where rt.object_type = $1 order by rt.api_name`,
         [i.object],
       );
-      return { items: rows };
+      return { items: withDisplayLabel(rows, actor) };
     },
   });
 

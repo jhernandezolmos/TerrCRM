@@ -27,6 +27,9 @@ export const tenants = pgTable("tenants", {
   mcpEnabled: boolean("mcp_enabled").notNull().default(false),
   mcpBetaTools: boolean("mcp_beta_tools").notNull().default(false),
   createdAt: ts("created_at").notNull().defaultNow(),
+  // 0013
+  defaultLocale: text("default_locale", { enum: ["en", "es", "de"] }).notNull().default("en"),
+  defaultCurrency: text("default_currency"),
 });
 
 export const users = pgTable("users", {
@@ -34,6 +37,9 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   displayName: text("display_name").notNull(),
   createdAt: ts("created_at").notNull().defaultNow(),
+  // 0013
+  locale: text("locale", { enum: ["en", "es", "de"] }),
+  timezone: text("timezone"),
 });
 
 export const memberships = pgTable(

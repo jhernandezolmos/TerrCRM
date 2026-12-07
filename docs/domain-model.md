@@ -137,10 +137,12 @@ links like activities (`task_links`) [D16]. Reminders arrive with notifications 
 
 ## 7. Languages (EN, ES, DE)
 
-- `users.locale` (UI language) and `users.timezone`; `tenants.default_locale`, `tenants.default_currency` [new].
+- `users.locale` (UI language: en / es / de) and `users.timezone` (IANA; none = UTC); `tenants.default_locale`,
+  `tenants.default_currency` (deals without a pipeline currency) [D20].
 - Translatable labels: `object_definitions.labels`, `field_definitions.labels`, picklist option labels, pipeline and
-  stage names, record type names are stored as `{ "en": "...", "es": "...", "de": "..." }`; the UI falls back to the
-  tenant default, then to `en` [new]. Picklist **values** are stable keys; only labels are translated.
+  stage names, record type names are stored as `{ "en": "...", "es": "...", "de": "..." }` and must include the
+  tenant's default language; readers get their language, else the tenant default, else `en`, else any [D20].
+  Picklist **values** are stable keys; only labels are translated.
 - Record **data** is never translated automatically.
 - Omy: drafts use the contact's `language`, else the account's, else the requesting user's locale; research notes use
   the requesting user's locale.
@@ -211,7 +213,7 @@ write needs approval".
 | Custom fields | each type validates; picklist per record type; type change converts every value or changes nothing (D17); restricted never in MCP |
 | Record types | default per role/set; picklist values and required fields enforced for every writer; type of another object refused (D18) |
 | Custom objects | admins only until granted; a record is never read or written under another object's name; links visible only when both ends are (D19) |
-| Languages | labels fall back user → tenant → `en`; picklist values unchanged when labels change |
+| Languages | labels fall back user → tenant → `en` → any; labels without the tenant's language refused; users change only their own preferences; tenant settings admin-only (D20) |
 | Duplicates | same email / domain flagged on create and in the import dry run |
 | CSV import | dry run = no writes; re-running the same file creates nothing new; errors reported per row; MCP/Omy cannot import |
 | GDPR | `dsr export` contains the contact's personal fields and linked activities; `dsr erase` removes them and `audit verify` still passes |

@@ -6,6 +6,7 @@
 import { defineCommand, TerrError, uuidv7, type CommandDefinition, type Queryable } from "@terr/core";
 import { z } from "zod";
 import { label } from "./labels.js";
+import { assertTenantLanguage, withDisplayLabel, type Label } from "./languages.js";
 import { mapDbError } from "./records.js";
 
 export const STANDARD_OBJECTS = ["account", "contact", "deal", "activity", "task"] as const;
@@ -57,6 +58,7 @@ export function objectCommands(): CommandDefinition[] {
     input: z.object({ api_name: objectName, label, ...settings }).strict(),
     handler: async ({ actor, db }, i) => {
       try {
+        await assertTenantLanguage(db, { label: i.label });
         if ((STANDARD_OBJECTS as readonly string[]).includes(i.api_name)) throw new TerrError("validation_failed", `${i.api_name} is a standard object`);
         const { rows } = await db.query(
           `insert into object_definitions (tenant_id, id, api_name, label, is_custom, sharing_default, ai_guidance)
@@ -77,6 +79,7 @@ export function objectCommands(): CommandDefinition[] {
     kind: "update",
     input: z.object({ id: z.uuid(), version: z.int().positive(), label: label.optional(), ...settings }).strict(),
     handler: async ({ db }, i) => {
+      await assertTenantLanguage(db, { label: i.label });
       const changes = Object.entries({ label: i.label && JSON.stringify(i.label), sharing_default: i.sharing_default, ai_guidance: i.ai_guidance }).filter(
         ([, v]) => v !== undefined,
       );
@@ -101,13 +104,13 @@ export function objectCommands(): CommandDefinition[] {
     defaultPolicy: "auto",
     kind: "read",
     input: z.object({}).strict(),
-    handler: async ({ db }) => {
-      const { rows } = await db.query<{ api_name: string; is_custom: boolean }>(
+    handler: async ({ actor, db }) => {
+      const { rows } = await db.query<{ api_name: string; is_custom: boolean; label: Label }>(
         "select id, api_name, label, is_custom, sharing_default, ai_guidance, mcp_exposed, version from object_definitions order by is_custom, api_name",
       );
       const known = new Set(rows.map((r) => r.api_name));
       const standard = STANDARD_OBJECTS.filter((o) => !known.has(o)).map((o) => ({ api_name: o, label: { en: o }, is_custom: false }));
-      return { items: [...standard, ...rows] };
+      return { items: withDisplayLabel([...standard, ...rows], actor) };
     },
   });
 

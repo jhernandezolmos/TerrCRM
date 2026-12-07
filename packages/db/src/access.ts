@@ -14,7 +14,7 @@ import { and, eq, inArray, or, type SQL } from "drizzle-orm";
 import type { Pool } from "pg";
 import { withActor } from "./context.js";
 import { orm, type Orm } from "./orm.js";
-import { fieldRules as fieldRulesT, memberships, permissionSetItems, permissionSets, userPermissionSets } from "./schema.js";
+import { fieldRules as fieldRulesT, memberships, permissionSetItems, permissionSets, tenants, userPermissionSets, users } from "./schema.js";
 
 /**
  * Seeds the default roles (D5 §2.1) into a tenant. Run inside the tenant's context (or as the owner role
@@ -95,8 +95,15 @@ export async function loadActor(pool: Pool, req: ActorRequest): Promise<ActorCon
       fieldRules.set(key, mergeFieldAccess(fieldRules.get(key), r.access));
     }
 
+    // Languages (D20): the user's, else the tenant's default.
+    const [t] = await o.select({ locale: tenants.defaultLocale }).from(tenants).where(eq(tenants.id, req.tenantId));
+    const [u] = await o.select({ locale: users.locale }).from(users).where(eq(users.id, req.userId));
+    const tenantLocale = t?.locale ?? "en";
+
     const actor: ActorContext = {
       ...base,
+      locale: u?.locale ?? tenantLocale,
+      tenantLocale,
       role: m.role,
       teamIds: m.teamIds,
       permissions,

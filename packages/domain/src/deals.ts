@@ -82,8 +82,10 @@ export const dealSpec: RecordSpec = {
       input.stage_id = rows[0].id;
     }
     if (input.amount != null && input.currency == null) {
-      if (!pipeline.rows[0].currency) throw new TerrError("validation_failed", "amount needs currency");
-      input.currency = pipeline.rows[0].currency;
+      // The pipeline's currency, else the tenant's default (D20).
+      const fallback = pipeline.rows[0].currency ?? (await db.query<{ c: string | null }>("select default_currency as c from tenants where id = app.tenant_id()")).rows[0]?.c;
+      if (!fallback) throw new TerrError("validation_failed", "amount needs currency");
+      input.currency = fallback;
     }
     const stage = await stageOf(db, input.stage_id as string);
     if (stage.pipeline_id !== input.pipeline_id) throw new TerrError("validation_failed", "stage does not belong to the pipeline");

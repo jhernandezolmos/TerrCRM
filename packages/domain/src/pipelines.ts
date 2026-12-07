@@ -6,6 +6,7 @@
 import { defineCommand, TerrError, uuidv7, type CommandDefinition } from "@terr/core";
 import { z } from "zod";
 import { label } from "./labels.js";
+import { assertTenantLanguage, withDisplayLabel, type Label } from "./languages.js";
 import { mapDbError } from "./records.js";
 
 const apiName = z.string().regex(/^[a-z][a-z0-9_]*$/).max(63);
@@ -33,6 +34,7 @@ export function pipelineCommands(): CommandDefinition[] {
     input: z.object({ api_name: apiName, label, currency: currency.optional(), is_default: z.boolean().default(false), position: z.int().min(0).default(0) }).strict(),
     handler: async ({ actor, db }, i) => {
       try {
+        await assertTenantLanguage(db, { label: i.label });
         if (i.is_default) await db.query("update pipelines set is_default = false, version = version + 1 where is_default");
         const { rows } = await db.query(
           `insert into pipelines (tenant_id, id, api_name, label, currency, is_default, position) values ($1, $2, $3, $4, $5, $6, $7) returning *`,
@@ -57,6 +59,7 @@ export function pipelineCommands(): CommandDefinition[] {
     handler: async ({ db }, raw) => {
       const i = raw as Record<string, unknown> & { id: string; version: number; is_default?: boolean };
       try {
+        await assertTenantLanguage(db, { label: i.label as Label | undefined });
         const set = cols(i, updatable);
         if (set.length === 0) throw new TerrError("validation_failed", "nothing to change");
         if (i.is_default) await db.query("update pipelines set is_default = false, version = version + 1 where is_default and id <> $1", [i.id]);
@@ -82,14 +85,14 @@ export function pipelineCommands(): CommandDefinition[] {
     name: "pipeline.list",
     kind: "read",
     input: z.object({ include_inactive: z.boolean().default(false) }).strict(),
-    handler: async ({ db }, i) => {
-      const { rows } = await db.query(
+    handler: async ({ actor, db }, i) => {
+      const { rows } = await db.query<{ label: Label; stages: { label: Label }[] }>(
         `select p.*, coalesce((select jsonb_agg(to_jsonb(s) - 'tenant_id' order by s.position, s.id) from pipeline_stages s
                                 where s.tenant_id = p.tenant_id and s.pipeline_id = p.id), '[]') as stages
            from pipelines p where $1 or p.active order by p.position, p.id`,
         [i.include_inactive],
       );
-      return { items: rows };
+      return { items: withDisplayLabel(rows, actor).map((r) => ({ ...r, stages: withDisplayLabel(r.stages, actor) })) };
     },
   });
 
@@ -108,6 +111,7 @@ export function pipelineCommands(): CommandDefinition[] {
       .strict(),
     handler: async ({ actor, db }, i) => {
       try {
+        await assertTenantLanguage(db, { label: i.label });
         const { rows } = await db.query(
           `insert into pipeline_stages (tenant_id, id, pipeline_id, api_name, label, position, probability, kind, rotting_days, required_fields)
            values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning *`,
@@ -131,6 +135,7 @@ export function pipelineCommands(): CommandDefinition[] {
     handler: async ({ db }, raw) => {
       const i = raw as Record<string, unknown> & { id: string; version: number };
       try {
+        await assertTenantLanguage(db, { label: i.label as Label | undefined });
         const set = cols(i, stageUpdatable);
         if (set.length === 0) throw new TerrError("validation_failed", "nothing to change");
         const { rows } = await db.query(

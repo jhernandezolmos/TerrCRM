@@ -14,6 +14,9 @@ export interface RoleDefinition {
 const STANDARD = ["account", "contact", "deal", "activity", "task"] as const;
 const each = (objects: readonly string[], spec: string): Permission[] => objects.map((o) => `${o}:${spec}` as Permission);
 
+/** Every human role may set its own language and time zone (D20); agent roles may not. */
+const PROFILE: Permission = "profile:update:own";
+
 export const DEFAULT_ROLES: readonly RoleDefinition[] = [
   {
     apiName: "owner",
@@ -38,6 +41,7 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
       ...each(STANDARD, "share:team"),
       ...each(STANDARD, "approve:team"),
       ...each(STANDARD, "export:team"),
+      PROFILE,
     ],
   },
   {
@@ -52,13 +56,14 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
       ...each(STANDARD, "update:own"),
       ...each(STANDARD, "share:own"),
       ...each(STANDARD, "approve:own"),
+      PROFILE,
     ],
   },
   {
     apiName: "read_only",
     label: { en: "Read only", es: "Solo lectura", de: "Nur lesen" },
     description: "Reads every record; changes nothing.",
-    permissions: ["*:read:all"],
+    permissions: ["*:read:all", PROFILE],
   },
   {
     apiName: "agent_researcher",
