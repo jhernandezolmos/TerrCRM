@@ -32,7 +32,7 @@ Items marked **[new]** there are proposals awaiting Juan's review; ask before bu
    Pages (D6, D8): draft tools only, never publish/place/share/delete/storage over MCP or by Omy;
    schema (D21): agents may only *propose* objects, fields, record types; a human schema admin approves;
    annotations generated from the registry; token bucket 60/min burst 10 + 429 `Retry-After`.
-8. **Audit** is a hash chain; actor = user + client_id + agent_id + proposal_id. **Webhooks**: HMAC over `timestamp.body`.
+8. **Audit** is an append-only hash chain over a digest of each entry's data (redactable only by GDPR erase, D26); actor = user + client_id + agent_id + proposal_id. **Webhooks**: HMAC over `timestamp.body`.
 9. **LLMs:** only via `@terr/llm` `LlmProvider`. Mock (CI) + Ollama (dev) today. Bedrock after verification; Mistral EU
    only with Juan's OK + DPA. Never `global.` inference profiles. `BudgetGuard` before every paid call.
 10. **No prompt content or PII in logs.** Use `createLogger` with ids/counts only. No third-party telemetry.

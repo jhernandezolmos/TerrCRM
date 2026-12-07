@@ -170,6 +170,9 @@ Search (D25) follows the same rules: full text returns only readable rows and ne
 not see (weight groups); semantic vectors are visible only with their activity, restricted fields are never embedded,
 and the worker reads activity text only for tenants that switched semantic search on.
 
+GDPR (D26): `dsr.export` needs `contact:export` and is audited without its data; `dsr.erase` is for tenant admins
+only and redacts every trace of the person in the audit log, events and proposals while the chain stays verifiable.
+
 ## 4. RLS shape (per shareable object)
 
 The transaction context gains `app.team_ids` and `app.perms` (set by `withActor`, transaction-local):

@@ -309,6 +309,26 @@ Open questions sit in the table at the end, with the milestone they block. Style
 - To embed in the background the worker (`terr_system`) may read activity `subject` and `body` (column grants),
   only for tenants with semantic search on, plus field metadata (sensitivity).
 
+## D26 — 2026-12-07 — GDPR export and erase; audit entries chain over a digest of their data (B9)
+- Juan (2026-12-07): erase deletes what is only the person's and unlinks what is shared. Claude, for review:
+- **Audit hash version 2**: each new entry's hash covers a SHA-256 of its canonical data instead of the data, and the
+  digest is stored (`data_sha256`). Redacting an entry sets `data` to null and `redacted_at`; `audit.verify` checks
+  the chain, and the data against its digest wherever it is still present. Entries written before 0017 stay
+  version 1 (they verify as before and cannot be redacted; the erase reports how many it had to leave). Triggers
+  make audit_log append-only for every role, superusers included: redaction is the only update, deletes never.
+- **`dsr.export`** (needs `contact:export`, people only): the contact, its accounts, deals, linked activities and
+  tasks, record links, shares and processing history (who did what, when; never the logged data), as
+  `terr.dsr.v1` JSON. Field rules apply, so admins run it for a data subject. Audited with counts only; no event.
+- **`dsr.erase`** (tenant admins, people only, `confirm: true`): runs `app.dsr_erase_contact` as the owner role in the
+  caller's tenant. Deletes the contact, activities and tasks linked only to them (and their vectors and shares),
+  removes their links from shared ones, account and deal memberships, shares and record links; redacts every audit
+  entry, outbox event and webhook delivery whose data mentions their id or a deleted record's id, and the arguments,
+  snapshot and summary of proposals that do (pending ones expire). Emits `contact.erased` with the id and counts only.
+- Not covered (documented, not built): text in *shared* activities that mentions the person by name stays (a person
+  edits it); webhook payloads already delivered are the receiver's copy; CSV error files are cleared by their
+  owner or with the import's file; backups age out with the backup retention.
+- Gap closed: `audit.verify` command (tenant admins).
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

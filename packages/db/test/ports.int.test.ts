@@ -141,12 +141,24 @@ describe("command layer on Postgres", () => {
     const sys = await su.connect();
     try {
       const ok1 = await verifyAuditChain(sys, T1);
-      expect(ok1).toEqual({ ok: true, count: 3 });
-      expect(await verifyAuditChain(sys, T2)).toEqual({ ok: true, count: 1 });
+      expect(ok1).toEqual({ ok: true, count: 3, redacted: 0 });
+      expect(await verifyAuditChain(sys, T2)).toEqual({ ok: true, count: 1, redacted: 0 });
 
+      // Entries are append-only, even for a superuser (0017 triggers): only their data may be redacted.
+      const tamper = "update audit_log set data = jsonb_set(data, '{input,name}', '\"Tampered\"') where tenant_id = $1 and seq = 2";
+      await expect(sys.query(tamper, [T1])).rejects.toMatchObject({ code: "42501" });
+      await expect(sys.query("delete from audit_log where tenant_id = $1 and seq = 2", [T1])).rejects.toMatchObject({ code: "42501" });
+      await expect(sys.query("update audit_log set command = 'x' where tenant_id = $1 and seq = 2", [T1])).rejects.toMatchObject({ code: "42501" });
+      // Someone who switches the guard off is still caught by the chain.
       await sys.query("begin");
-      await sys.query("update audit_log set data = jsonb_set(data, '{input,name}', '\"Tampered\"') where tenant_id = $1 and seq = 2", [T1]);
-      expect(await verifyAuditChain(sys, T1)).toMatchObject({ ok: false, brokenAtSeq: 2, reason: "hash mismatch" });
+      await sys.query("alter table audit_log disable trigger audit_redact_only");
+      await sys.query(tamper, [T1]);
+      expect(await verifyAuditChain(sys, T1)).toMatchObject({ ok: false, brokenAtSeq: 2, reason: "data mismatch" });
+      await sys.query("rollback");
+      // Redaction keeps the chain valid.
+      await sys.query("begin");
+      await sys.query("update audit_log set data = null, redacted_at = now() where tenant_id = $1 and seq = 2", [T1]);
+      expect(await verifyAuditChain(sys, T1)).toEqual({ ok: true, count: 3, redacted: 1 });
       await sys.query("rollback");
     } finally {
       sys.release();
@@ -157,7 +169,7 @@ describe("command layer on Postgres", () => {
     await Promise.all(Array.from({ length: 8 }, (_, i) => createAccount(`Parallel ${i}`)));
     const sys = await su.connect();
     try {
-      expect(await verifyAuditChain(sys, T1)).toEqual({ ok: true, count: 11 });
+      expect(await verifyAuditChain(sys, T1)).toEqual({ ok: true, count: 11, redacted: 0 });
     } finally {
       sys.release();
     }

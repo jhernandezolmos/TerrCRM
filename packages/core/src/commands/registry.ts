@@ -54,6 +54,10 @@ export interface CommandDefinition<I extends z.ZodType = z.ZodType, O = unknown>
   humanOnly?: boolean;
   /** What the audit log keeps of the input (e.g. a file's hash instead of its contents). Default: the input. */
   auditInput?(input: z.infer<I>): unknown;
+  /** What the audit log keeps of the result (e.g. counts instead of an export). Default: the result. */
+  auditResult?(result: O): unknown;
+  /** Audit this read too (e.g. a GDPR export: who exported whose data). Reads never emit events. */
+  auditRead?: boolean;
   /** For update-class commands: the fields this call touches (snapshotted for proposals). */
   // Method syntax (bivariant) so typed commands fit in the untyped registry.
   touchedFields?(input: z.infer<I>): string[];

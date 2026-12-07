@@ -90,8 +90,15 @@ export async function executeCommand(
   }
 
   const result = await def.handler({ actor, db: ports.db, ...(ports.services ? { services: ports.services } : {}) }, input);
+  if (def.kind !== "read" || def.auditRead) {
+    await ports.appendAudit(actor, {
+      command: def.name,
+      objectType,
+      input: def.auditInput ? def.auditInput(input) : input,
+      result: def.auditResult ? def.auditResult(result) : result,
+    });
+  }
   if (def.kind !== "read") {
-    await ports.appendAudit(actor, { command: def.name, objectType, input: def.auditInput ? def.auditInput(input) : input, result });
     await ports.emitEvent(actor, { type: typeof def.event === "function" ? def.event(objectType) : (def.event ?? `${objectType}.${def.kind}`), payload: result });
   }
   return { status: "executed", result };

@@ -135,6 +135,9 @@ links like activities (`task_links`) [D16]. Reminders arrive with notifications 
   AGENTS.md rule 7). Restore within 30 days [new default]; a worker purges later, keeping the audit chain intact.
 - **GDPR erase** (`dsr erase`) is the only hard delete of personal data: removes the contact, its personal fields
   in activities' links, `page_data` with user/record scope, and records an audit entry without the erased values.
+  - As built (B9, D26): `dsr.export` (JSON, audited with counts only) and `dsr.erase` (tenant admins, `confirm: true`):
+    activities and tasks linked only to the person are deleted, shared ones unlinked; audit entries, events, webhook
+    deliveries and proposals that mention them are redacted; `audit.verify` still passes. `page_data` arrives with P.
 
 ## 7. Languages (EN, ES, DE)
 

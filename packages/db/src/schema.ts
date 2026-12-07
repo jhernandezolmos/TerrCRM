@@ -4,7 +4,7 @@
  * compares this file with a migrated real Postgres and fails on any drift (missing table or column, type,
  * nullability), so a migration and this file always change in the same commit.
  */
-import { bigint, boolean, customType, date, integer, jsonb, numeric, pgTable, primaryKey, text, time, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, customType, date, integer, jsonb, numeric, pgTable, primaryKey, smallint, text, time, timestamp, uuid } from "drizzle-orm/pg-core";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 /** Generated full-text column (0016); read-only, never selected into command results. */
@@ -188,9 +188,13 @@ export const auditLog = pgTable(
     proposalId: uuid("proposal_id"),
     command: text("command").notNull(),
     objectType: text("object_type").notNull(),
-    data: jsonb("data").notNull(),
+    data: jsonb("data"), // null once redacted (0017)
     prevHash: text("prev_hash").notNull(),
     hash: text("hash").notNull(),
+    // 0017
+    hashVersion: smallint("hash_version").notNull().default(1),
+    dataSha256: text("data_sha256"),
+    redactedAt: ts("redacted_at"),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.seq] })],
 );

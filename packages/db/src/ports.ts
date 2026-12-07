@@ -1,11 +1,11 @@
 import {
   appendEntry,
+  auditEntryFromRow,
   executeCommand,
   TerrError,
   uuidv7,
   verifyChain,
   type ActorContext,
-  type AuditEntry,
   type CommandDefinition,
   type CommandOutcome,
   type CommandPorts,
@@ -147,8 +147,8 @@ export function pgCommandPorts(db: Queryable, opts: PgPortsOptions = {}): Comman
       });
       await db.query(
         `insert into audit_log (tenant_id, seq, at, user_id, actor_type, client_id, agent_id, proposal_id,
-           command, object_type, data, prev_hash, hash)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+           command, object_type, data, prev_hash, hash, hash_version, data_sha256)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
         [
           next.tenantId,
           next.seq,
@@ -163,6 +163,8 @@ export function pgCommandPorts(db: Queryable, opts: PgPortsOptions = {}): Comman
           JSON.stringify(next.data),
           next.prevHash,
           next.hash,
+          next.version,
+          next.dataSha256,
         ],
       );
     },
@@ -191,41 +193,8 @@ export async function runCommand(
   return withActor(pool, actor, (client) => executeCommand(registry, pgCommandPorts(client, portOpts), actor, name, input, opts));
 }
 
-interface AuditRow extends Record<string, unknown> {
-  tenant_id: string;
-  seq: string;
-  at: Date;
-  user_id: string | null;
-  actor_type: string;
-  client_id: string | null;
-  agent_id: string | null;
-  proposal_id: string | null;
-  command: string;
-  object_type: string;
-  data: unknown;
-  prev_hash: string;
-  hash: string;
-}
-
 /** Re-hashes a tenant's whole audit chain. Run as terr_system (explicit policy) or inside the tenant's context. */
 export async function verifyAuditChain(db: Queryable, tenantId: string): Promise<VerifyResult> {
-  const { rows } = await db.query<AuditRow>("select * from audit_log where tenant_id = $1 order by seq", [tenantId]);
-  const entries: AuditEntry[] = rows.map((r) => ({
-    tenantId: r.tenant_id,
-    seq: Number(r.seq),
-    at: r.at.toISOString(),
-    actor: {
-      userId: r.user_id,
-      actorType: r.actor_type,
-      clientId: r.client_id ?? undefined,
-      agentId: r.agent_id ?? undefined,
-      proposalId: r.proposal_id ?? undefined,
-    },
-    command: r.command,
-    objectType: r.object_type,
-    data: r.data,
-    prevHash: r.prev_hash,
-    hash: r.hash,
-  }));
-  return verifyChain(entries);
+  const { rows } = await db.query<Record<string, unknown>>("select * from audit_log where tenant_id = $1 order by seq", [tenantId]);
+  return verifyChain(rows.map(auditEntryFromRow));
 }
