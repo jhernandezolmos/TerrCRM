@@ -151,16 +151,17 @@ links like activities (`task_links`) [D16]. Reminders arrive with notifications 
 
 ## 8. Duplicates and CSV import
 
-- **Duplicate checks** on create and import [new]: contacts by normalised email; accounts by normalised `domain`, then
-  by exact normalised name. Result: a `possible_duplicate` warning with the matching ids (the user decides).
+- **Duplicate checks** on create and import [D22]: contacts by normalised email; accounts by normalised `domain`, and
+  by exact normalised name. A matching create is refused (`conflict`) with the matching ids (records the caller
+  cannot see are only counted) and goes through when repeated with `confirm_duplicate: true`.
   **No merge in the MVP** (merge is risky and is banned over MCP; planned with leads in F).
 - **CSV import** [plan: idempotent]: upload → map columns to fields (saved as a reusable mapping) → **dry run** with a
   per-row report (create / update / skip / error) → run as a background job → result file of errors.
-  - Idempotent by `(source, external_id)`; without an external id, the duplicate rules above decide update vs create,
-    and the dry run shows it.
+  - Idempotent by `(source, external_id)`; without an external id, the duplicate rules above decide update vs create
+    (an update fills only the existing record's empty fields, D22), and the dry run shows it.
   - Every row goes through the normal create/update commands (permissions, validation, audit). Imports by a user are
   `auto`; there is no import over MCP or by Omy.
-  - Limits (initial defaults [new]): 50,000 rows and 20 MiB per file.
+  - Limits (initial defaults, D22): 50,000 rows and 20 MiB per file.
   - Personal data in imports needs a `lawful_basis` column or a default chosen in the mapping step.
 
 ## 9. Search
@@ -215,7 +216,7 @@ write needs approval".
 | Record types | default per role/set; picklist values and required fields enforced for every writer; type of another object refused (D18) |
 | Custom objects | admins only until granted; a record is never read or written under another object's name; links visible only when both ends are (D19) |
 | Languages | labels fall back user → tenant → `en` → any; labels without the tenant's language refused; users change only their own preferences; tenant settings admin-only (D20) |
-| Duplicates | same email / domain flagged on create and in the import dry run |
+| Duplicates | same email / domain / name stops a create until confirmed and shows in the import dry run; hidden matches counted, not identified (D22) |
 | CSV import | dry run = no writes; re-running the same file creates nothing new; errors reported per row; MCP/Omy cannot import |
 | GDPR | `dsr export` contains the contact's personal fields and linked activities; `dsr erase` removes them and `audit verify` still passes |
 | Search | full-text finds accented and unaccented ES/DE terms; semantic search returns only visible records (with the mock embedder in CI) |

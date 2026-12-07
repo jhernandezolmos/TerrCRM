@@ -242,6 +242,20 @@ Open questions sit in the table at the end, with the milestone they block. Style
   agent-role permission; the command layer then lets schema commands through for agents only as proposals (today
   `admin` is human-only, so the executor refuses them). A CLI `deploy` of config bundles (humans, CI) comes with B10.
 
+## D22 — 2026-12-07 — Duplicates stop the create until confirmed; imports fill empty fields; 50k rows / 20 MiB
+- Decision (Juan, asked before B7): a create that looks like a duplicate (contacts: same normalised email;
+  accounts: same normalised domain, or same normalised name) is **refused with the matching ids** and repeated with
+  `confirm_duplicate: true`; for Omy the check runs when the approved proposal executes. In a CSV import, a row
+  without an external id that matches an existing record **fills only that record's empty fields**. Import limits
+  start at **50,000 rows and 20 MiB** per file (initial defaults, not measured; B11 may change them).
+- Built in B7a (migration 0014). Also from B7a (Claude, for review):
+  - Matches the caller cannot see are **counted, not identified** (`hidden: n`), so a rep learns a colleague already
+    has the account without seeing which; records shared with the caller are identified. The check runs as the
+    owner role for that reason (verified by hand with a non-superuser owner).
+  - Names compare lower-cased, trimmed, inner spaces collapsed; no accent folding or legal-suffix stripping
+    ("ACME Corp" ≠ "ACME Corporation"). Updates are not checked, only creates (and imports).
+  - `account.duplicates` / `contact.duplicates` check before creating (forms, import dry run).
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

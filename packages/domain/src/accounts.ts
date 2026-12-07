@@ -1,6 +1,7 @@
 /** Accounts (companies), docs/domain-model.md §4.1 (field list confirmed in D14). */
 import { TerrError } from "@terr/core";
 import { z } from "zod";
+import { assertNoDuplicates } from "./duplicates.js";
 import type { RecordSpec } from "./records.js";
 
 const text = (max = 500) => z.string().trim().min(1).max(max);
@@ -55,11 +56,13 @@ export const accountSpec: RecordSpec = {
   required: ["name"],
   json: ["billing_address", "shipping_address"],
   references: { parent_account_id: "account" },
-  prepareCreate(input) {
+  createExtras: { confirm_duplicate: z.boolean() },
+  async prepareCreate(input, db) {
     if (input.domain === undefined && typeof input.website === "string") input.domain = normaliseDomain(input.website);
     if (input.annual_revenue != null && input.annual_revenue_currency == null) {
       throw new TerrError("validation_failed", "annual_revenue needs annual_revenue_currency");
     }
+    if (input.confirm_duplicate !== true) await assertNoDuplicates(db, "account", input); // D22
     return input;
   },
 };

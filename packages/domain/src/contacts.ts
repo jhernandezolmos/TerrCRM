@@ -7,6 +7,7 @@
  */
 import { defineCommand, TerrError, type ActorContext, type CommandDefinition, type Queryable } from "@terr/core";
 import { z } from "zod";
+import { assertNoDuplicates } from "./duplicates.js";
 import { address, httpUrl, languageCode } from "./accounts.js";
 import { mapDbError, type RecordSpec, type Row } from "./records.js";
 
@@ -50,6 +51,11 @@ export const contactSpec: RecordSpec = {
   json: ["mailing_address"],
   references: { account_id: "account" },
   listFilters: ["account_id"],
+  createExtras: { confirm_duplicate: z.boolean() },
+  async prepareCreate(input, db) {
+    if (input.confirm_duplicate !== true) await assertNoDuplicates(db, "contact", input); // D22
+    return input;
+  },
   async afterWrite(db, actor, row: Row, changed) {
     if ("account_id" in changed) await setPrimary(db, actor, row.id, (changed.account_id as string | null) ?? null);
   },

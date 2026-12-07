@@ -255,14 +255,19 @@ describe("delete and restore (UI only)", () => {
 });
 
 describe("contacts", () => {
-  it("create with a company sets the primary link; emails may repeat (D14)", async () => {
+  it("create with a company sets the primary link; emails may repeat once confirmed (D14, D22)", async () => {
     const acc = await result(REP_A, "account.create", { name: "Employer" });
     const c = await result(REP_A, "contact.create", { first_name: "Ana", last_name: "García", email: "ana@acme.example", account_id: acc.id, language: "es" });
     expect(c).toMatchObject({ owner_id: REP_A, account_id: acc.id, do_not_contact: false, version: 1 });
     expect((await su.query("select account_id, is_primary from account_contacts where contact_id = $1", [c.id])).rows).toEqual([
       { account_id: acc.id, is_primary: true },
     ]);
-    expect(await result(REP_A, "contact.create", { last_name: "Twin", email: "ana@acme.example" })).toMatchObject({ email: "ana@acme.example" });
+    // Emails may repeat, but only once the user confirms the duplicate (D22).
+    await expect(run(REP_A, "contact.create", { last_name: "Twin", email: "ANA@acme.example" })).rejects.toMatchObject({
+      code: "conflict",
+      details: { possible_duplicates: [{ id: c.id, matched_on: "email" }], hidden: 0 },
+    });
+    expect(await result(REP_A, "contact.create", { last_name: "Twin", email: "ana@acme.example", confirm_duplicate: true })).toMatchObject({ email: "ana@acme.example" });
     await expect(run(REP_A, "contact.create", { first_name: "No last name" })).rejects.toMatchObject({ code: "validation_failed" });
     await expect(run(REP_A, "contact.create", { last_name: "x", email: "not-an-email" })).rejects.toMatchObject({ code: "validation_failed" });
     await expect(run(REP_A, "contact.create", { last_name: "x", lawful_basis: "vibes" })).rejects.toMatchObject({ code: "validation_failed" });
