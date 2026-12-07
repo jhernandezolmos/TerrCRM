@@ -17,6 +17,7 @@ import {
 } from "@terr/core";
 import { z } from "zod";
 import { validateCustom } from "./custom-fields.js";
+import { assertUsable, checkRecordType, resolveRecordType } from "./record-types.js";
 
 export interface RecordSpec {
   objectType: string;
@@ -146,7 +147,10 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
   const optionalShape = (nullable: (f: string) => boolean) =>
     Object.fromEntries(Object.entries(spec.fields).map(([f, s]) => [f, (nullable(f) ? s.nullable() : s).optional()]));
   const system = { owner_id: z.uuid().optional(), team_id: z.uuid().nullable().optional() };
-  const custom = { custom: z.record(z.string().regex(/^[a-z][a-z0-9_]*$/), z.unknown()).optional() };
+  const custom = {
+    custom: z.record(z.string().regex(/^[a-z][a-z0-9_]*$/), z.unknown()).optional(),
+    record_type_id: z.uuid().nullable().optional(),
+  };
 
   const createInput = z
     .object({
@@ -180,7 +184,11 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
     defaultPolicy: "propose",
     handler: async ({ actor, db }, raw) => {
       try {
-        const input = spec.prepareCreate ? await spec.prepareCreate({ ...raw }, db) : { ...raw };
+        // The record type first: a deal type's pipeline is the default pipeline.
+        const type = await resolveRecordType(db, actor, obj, (raw as { record_type_id?: string | null }).record_type_id);
+        const base: Record<string, unknown> = { ...raw, record_type_id: type?.id ?? undefined };
+        if (type?.pipeline_id && base.pipeline_id === undefined) base.pipeline_id = type.pipeline_id;
+        const input = spec.prepareCreate ? await spec.prepareCreate(base, db) : base;
         const ownerId = (input.owner_id as string | undefined) ?? actor.userId;
         if (!ownerId) throw new TerrError("validation_failed", "owner_id is required");
         if (ownerId !== actor.userId) await assertMember(db, ownerId);
@@ -198,6 +206,7 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
           params,
         );
         const row = rows[0]!;
+        await checkRecordType(db, obj, row, null);
         await spec.afterWrite?.(db, actor, row, values);
         return (await visibleFields(db, actor, obj, [row]))[0];
       } catch (err) {
@@ -219,6 +228,7 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
         const input = raw as Record<string, unknown> & { id: string; version: number; custom?: Record<string, unknown> };
         const cols = changedFields(input);
         if (typeof input.owner_id === "string" && input.owner_id !== actor.userId) await assertMember(db, input.owner_id);
+        if (typeof input.record_type_id === "string") await assertUsable(db, actor, obj, input.record_type_id);
         await assertReferences(db, spec, input);
         const params: unknown[] = [input.id, input.version, actor.userId, ...cols.map((c) => columnValue(spec, c, input[c]))];
         const sets = cols.map((c, n) => `${quote(c)} = $${n + 4}`);
@@ -236,6 +246,8 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
           params,
         );
         const row = rows[0] ?? (await explainMiss(db, spec, input.id, input.version));
+        // A new type is checked in full; otherwise only the fields this write touched (tightened rules spare old records).
+        await checkRecordType(db, obj, row, input.record_type_id !== undefined ? null : new Set(touched(input)));
         await spec.afterWrite?.(db, actor, row, Object.fromEntries(cols.map((c) => [c, input[c]])));
         return (await visibleFields(db, actor, obj, [row]))[0];
       } catch (err) {

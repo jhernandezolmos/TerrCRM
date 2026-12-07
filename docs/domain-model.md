@@ -206,7 +206,8 @@ write needs approval".
 | Concurrency | stale `version` on update → `conflict` |
 | Deals | stage from another pipeline refused; `lost` without `lost_reason` refused; stage history written; required stage fields enforced |
 | Activities | visible iff any linked record is visible; drafts never sent; `research_note` keeps sources |
-| Custom fields | each type validates; picklist per record type; type change with values refused; restricted never in MCP |
+| Custom fields | each type validates; picklist per record type; type change converts every value or changes nothing (D17); restricted never in MCP |
+| Record types | default per role/set; picklist values and required fields enforced for every writer; type of another object refused (D18) |
 | Custom objects | same commands, RLS and sharing as standard objects |
 | Languages | labels fall back user → tenant → `en`; picklist values unchanged when labels change |
 | Duplicates | same email / domain flagged on create and in the import dry run |

@@ -172,6 +172,23 @@ Open questions sit in the table at the end, with the milestone they block. Style
   `schema:read:all`; making a field required, or removing a picklist option, does not touch existing records (they
   are checked when that field is next written). Deleting a field is not built yet.
 
+## D18 — 2026-12-07 — Record types as built (B5b)
+- Context: record types were decided in D5 (`docs/security-model.md` §2.6); B5b built them (migration 0011). These are
+  the choices made while building them (Claude, for review).
+- A type has an `api_name` and a translatable `label` (D17), `active`, `picklist_values` (custom picklist field →
+  allowed values, a subset of the field's options) and `required_fields` (standard columns or custom fields); a deal
+  type may fix a `pipeline_id`. Only `schema:admin` defines or assigns types; every member can read them (forms).
+- Assignments go to roles or permission sets, each with at most one default per object. A new record gets the type
+  asked for (must be active, of the object, and assigned to the caller's role or one of their sets; tenant admins may
+  use any type), else the caller's default (role default before set defaults), else none. `record_type_id: null`
+  creates a record without a type.
+- Rules apply to every writer (UI, REST, MCP proposals, Omy) on create, update and deal stage changes. Like D17,
+  tightening a type does not touch existing records: a write is checked on the fields it touches; a create or a type
+  change is checked in full.
+- Deviation from §2.6: changing a deal's type to one with another pipeline is **refused** for now (moving deals
+  between pipelines is not built), rather than moving the deal. A deal of a type with a pipeline lands in that pipeline.
+- A trigger also refuses, in the database, a type that belongs to another object.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

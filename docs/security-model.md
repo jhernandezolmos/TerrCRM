@@ -113,13 +113,14 @@ A user shares one record with **another user or a team**, giving **read** or **e
   not cover fields. The MCP catalogue, `describe_schema` and proposal snapshots apply the same filter.
 
 ### 2.6 Record types
-- `record_types`: `tenant_id, id, object_type, name, description, active, pipeline_id (deals), picklist_values jsonb
-  (field → allowed values), required_fields text[]`.
-- `record_type_assignments`: which roles/sets may create records of a type, and each role's default type.
+- `record_types` (0011): `tenant_id, id, object_type, api_name, label (translatable), description, active,
+  pipeline_id (deals), picklist_values jsonb (custom picklist field → allowed values), required_fields text[], version`.
+- `record_type_assignments`: which roles/sets may use a type, and each one's default type (role default first).
 - Records carry `record_type_id` (nullable for objects without types). The command layer validates picklist values
   and required fields against the record's type, so every writer (UI, REST, MCP proposals, Omy) gets the same rules.
-- Changing a record's type is an `update` that re-validates the record; changing a deal's type may move it to
-  another pipeline, so it is `propose` by default for agents.
+- Changing a record's type is an `update` that re-validates the whole record; otherwise a write is checked on the
+  fields it touches (tightening a type spares existing records, D18). A deal type with a pipeline puts new deals in
+  it; changing a deal to a type of another pipeline is refused until moving deals between pipelines exists (D18).
 - Page layouts per record type arrive with the UI (milestone D).
 
 ### 2.6a Terr Pages (D6, D8)

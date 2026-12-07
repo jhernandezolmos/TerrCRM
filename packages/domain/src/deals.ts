@@ -6,6 +6,7 @@
  */
 import { defineCommand, TerrError, type ActorContext, type CommandDefinition, type Queryable } from "@terr/core";
 import { z } from "zod";
+import { checkRecordType } from "./record-types.js";
 import { mapDbError, visibleFields, type RecordSpec, type Row } from "./records.js";
 
 const text = (max = 500) => z.string().trim().min(1).max(max);
@@ -146,6 +147,7 @@ export function dealCommands(): CommandDefinition[] {
           const editable = await db.query<{ ok: boolean }>("select app.can_edit('deal', id, owner_id, team_id) as ok from deals where id = $1", [i.id]);
           throw editable.rows[0]?.ok ? new TerrError("conflict", "deal was changed by someone else") : new TerrError("forbidden", "not allowed to change this deal");
         }
+        await checkRecordType(db, "deal", rows[0], new Set(["stage_id", "probability", "lost_reason"]));
         return { ...(await visibleFields(db, actor, "deal", rows))[0], from_stage_id: deal.stage_id };
       } catch (err) {
         mapDbError(err, "deal");

@@ -124,6 +124,8 @@ export const accounts = pgTable(
     parentAccountId: uuid("parent_account_id"),
     language: text("language"),
     description: text("description"),
+    // 0011
+    recordTypeId: uuid("record_type_id"),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
 );
@@ -399,6 +401,8 @@ export const contacts = pgTable(
     updatedAt: ts("updated_at").notNull().defaultNow(),
     updatedBy: uuid("updated_by"),
     deletedAt: ts("deleted_at"),
+    // 0011
+    recordTypeId: uuid("record_type_id"),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
 );
@@ -488,6 +492,8 @@ export const deals = pgTable(
     updatedAt: ts("updated_at").notNull().defaultNow(),
     updatedBy: uuid("updated_by"),
     deletedAt: ts("deleted_at"),
+    // 0011
+    recordTypeId: uuid("record_type_id"),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
 );
@@ -547,6 +553,8 @@ export const activities = pgTable(
     updatedAt: ts("updated_at").notNull().defaultNow(),
     updatedBy: uuid("updated_by"),
     deletedAt: ts("deleted_at"),
+    // 0011
+    recordTypeId: uuid("record_type_id"),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
 );
@@ -575,6 +583,8 @@ export const tasks = pgTable(
     updatedAt: ts("updated_at").notNull().defaultNow(),
     updatedBy: uuid("updated_by"),
     deletedAt: ts("deleted_at"),
+    // 0011
+    recordTypeId: uuid("record_type_id"),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
 );
@@ -595,4 +605,37 @@ export const taskLinks = pgTable(
   "task_links",
   { tenantId: uuid("tenant_id").notNull(), taskId: uuid("task_id").notNull(), ...linkColumns },
   (t) => [primaryKey({ columns: [t.tenantId, t.taskId, t.objectType, t.recordId] })],
+);
+
+// 0011 record types --------------------------------------------------------------------------------------
+export const recordTypes = pgTable(
+  "record_types",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    id: uuid("id").notNull(),
+    objectType: text("object_type", { enum: ["account", "contact", "deal", "activity", "task"] }).notNull(),
+    apiName: text("api_name").notNull(),
+    label: jsonb("label").$type<Partial<Record<string, string>>>().notNull(),
+    description: text("description"),
+    active: boolean("active").notNull().default(true),
+    pipelineId: uuid("pipeline_id"),
+    picklistValues: jsonb("picklist_values").$type<Record<string, string[]>>().notNull().default({}),
+    requiredFields: text("required_fields").array().notNull().default([]),
+    version: integer("version").notNull().default(1),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);
+
+export const recordTypeAssignments = pgTable(
+  "record_type_assignments",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    recordTypeId: uuid("record_type_id").notNull(),
+    permissionSetId: uuid("permission_set_id").notNull(),
+    objectType: text("object_type").notNull(),
+    isDefault: boolean("is_default").notNull().default(false),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.recordTypeId, t.permissionSetId] })],
 );
