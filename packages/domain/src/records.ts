@@ -23,6 +23,8 @@ export interface RecordSpec {
   fields: Readonly<Record<string, z.ZodType>>;
   /** Fields set only at create (e.g. a deal's pipeline and stage; later changes go through their own command). */
   createOnly?: Readonly<Record<string, z.ZodType>>;
+  /** Create inputs that are not columns (e.g. links); handed to afterWrite only. */
+  createExtras?: Readonly<Record<string, z.ZodType>>;
   /** Fields a record must always have. */
   required: readonly string[];
   /** jsonb columns (serialised on write). */
@@ -33,6 +35,8 @@ export interface RecordSpec {
   listFilters?: readonly string[];
   /** Fill derived values on create (e.g. account domain from website, a deal's default pipeline). */
   prepareCreate?(input: Record<string, unknown>, db: Queryable): Record<string, unknown> | Promise<Record<string, unknown>>;
+  /** SQL (params: $1 id, $2 object type) for "may the caller edit this row", if not the default app.can_edit. */
+  editableSql?: string;
   /** Runs in the same transaction after a create or update (e.g. keep link tables in step). */
   afterWrite?(db: Queryable, actor: ActorContext, row: Row, changed: Record<string, unknown>): Promise<void>;
 }
@@ -99,7 +103,7 @@ async function assertReferences(db: Queryable, spec: RecordSpec, values: Record<
 }
 
 /** Object type -> table for references (kept in step with app.record_table). */
-const OBJECT_TABLE: Record<string, string> = { account: "accounts", contact: "contacts", deal: "deals" };
+const OBJECT_TABLE: Record<string, string> = { account: "accounts", contact: "contacts", deal: "deals", activity: "activities", task: "tasks" };
 
 function columnValue(spec: RecordSpec, col: string, v: unknown): unknown {
   return v !== null && spec.json?.includes(col) ? JSON.stringify(v) : v;
@@ -108,7 +112,8 @@ function columnValue(spec: RecordSpec, col: string, v: unknown): unknown {
 /** Why a guarded update/delete touched no row: not_found, forbidden or a version conflict. */
 async function explainMiss(db: Queryable, spec: RecordSpec, id: string, version: number, deleted = false): Promise<never> {
   const { rows } = await db.query<{ version: number; gone: boolean; editable: boolean }>(
-    `select version, deleted_at is not null as gone, app.can_edit($2, id, owner_id, team_id) as editable from ${quote(spec.table)} where id = $1`,
+    `select version, deleted_at is not null as gone, (${spec.editableSql ?? "app.can_edit($2, id, owner_id, team_id)"}) as editable
+       from ${quote(spec.table)} where id = $1`,
     [id, spec.objectType],
   );
   const r = rows[0];
@@ -134,6 +139,7 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
     .object({
       ...optionalShape(() => true),
       ...Object.fromEntries(Object.entries(spec.createOnly ?? {}).map(([f, s]) => [f, s.optional()])),
+      ...Object.fromEntries(Object.entries(spec.createExtras ?? {}).map(([f, s]) => [f, s.optional()])),
       ...system,
     })
     .strict()
@@ -164,7 +170,8 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
         if (ownerId !== actor.userId) await assertMember(db, ownerId);
         await assertReferences(db, spec, input);
         const values: Record<string, unknown> = { ...input, owner_id: ownerId };
-        const cols = Object.keys(values).filter((c) => values[c] !== undefined);
+        const extras = Object.keys(spec.createExtras ?? {});
+        const cols = Object.keys(values).filter((c) => values[c] !== undefined && !extras.includes(c));
         const id = uuidv7();
         const params = [actor.tenantId, id, actor.userId, ...cols.map((c) => columnValue(spec, c, values[c]))];
         const { rows } = await db.query<Row>(

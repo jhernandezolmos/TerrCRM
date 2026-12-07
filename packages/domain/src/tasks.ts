@@ -1,0 +1,79 @@
+/**
+ * Tasks (docs/domain-model.md §4.6, D16): subject, due date/time, priority, status, an assignee who may differ
+ * from the owner and may work the task. Linked to records like activities. Reminders are post-MVP.
+ */
+import { defineCommand, TerrError, type CommandDefinition, type Queryable } from "@terr/core";
+import { z } from "zod";
+import { addLinks, forRecordCommand, linkCommands, linkList, linksOfCommand, TASK_LINKS, type LinkTarget } from "./links.js";
+import { mapDbError, recordCommands, visibleFields, type RecordSpec, type Row } from "./records.js";
+
+async function assertAssignee(db: Queryable, userId: unknown): Promise<void> {
+  if (typeof userId !== "string") return;
+  const { rows } = await db.query("select 1 from memberships where user_id = $1", [userId]);
+  if (rows.length === 0) throw new TerrError("validation_failed", "assignee is not a member of this tenant");
+}
+
+const assignee = "app.perm_rank($2, 'update') > 0 and assignee_id = app.user_id()";
+
+export const taskSpec: RecordSpec = {
+  objectType: "task",
+  table: "tasks",
+  fields: {
+    subject: z.string().trim().min(1).max(500),
+    description: z.string().max(10_000),
+    due_date: z.iso.date(),
+    due_time: z.iso.time({ precision: -1 }),
+    priority: z.enum(["low", "normal", "high"]),
+    assignee_id: z.uuid(),
+  },
+  createExtras: { links: linkList },
+  required: ["subject"],
+  editableSql: `app.can_edit($2, id, owner_id, team_id) or (${assignee})`,
+  async prepareCreate(input, db) {
+    await assertAssignee(db, input.assignee_id);
+    if (input.due_time != null && input.due_date == null) throw new TerrError("validation_failed", "due_time needs due_date");
+    return input;
+  },
+  async afterWrite(db, actor, row, changed) {
+    if ("assignee_id" in changed && changed.assignee_id !== row.owner_id) await assertAssignee(db, changed.assignee_id);
+    const links = changed.links as LinkTarget[] | undefined;
+    if (links?.length) await addLinks(db, actor, TASK_LINKS, row.id, links);
+  },
+};
+
+export function taskCommands(): CommandDefinition[] {
+  const setStatus = defineCommand({
+    name: "task.set_status",
+    objectType: "task",
+    kind: "update",
+    rbacAction: "update",
+    input: z.object({ id: z.uuid(), version: z.int().positive(), status: z.enum(["open", "in_progress", "done", "cancelled"]) }).strict(),
+    defaultPolicy: "propose",
+    touchedFields: () => ["status"],
+    handler: async ({ actor, db }, i) => {
+      try {
+        const { rows } = await db.query<Row>(
+          `update tasks set status = $3, completed_at = case when $3 = 'done' then coalesce(completed_at, now()) end,
+                  version = version + 1, updated_at = now(), updated_by = $4
+            where id = $1 and version = $2 and deleted_at is null returning *`,
+          [i.id, i.version, i.status, actor.userId],
+        );
+        if (!rows[0]) {
+          const r = await db.query<{ version: number; editable: boolean }>(
+            `select version, (app.can_edit('task', id, owner_id, team_id) or (${assignee.replaceAll("$2", "'task'")})) as editable from tasks where id = $1 and deleted_at is null`,
+            [i.id],
+          );
+          if (!r.rows[0]) throw new TerrError("not_found", "task not found");
+          throw r.rows[0].editable
+            ? new TerrError("conflict", "task was changed by someone else", { currentVersion: r.rows[0].version, yourVersion: i.version })
+            : new TerrError("forbidden", "not allowed to change this task");
+        }
+        return (await visibleFields(db, actor, "task", rows))[0];
+      } catch (err) {
+        mapDbError(err, "task");
+      }
+    },
+  });
+
+  return [...recordCommands({ ...taskSpec, listFilters: ["assignee_id"] }), setStatus, ...linkCommands(TASK_LINKS), forRecordCommand(TASK_LINKS, "x.due_date nulls last, x.id"), linksOfCommand(TASK_LINKS)];
+}

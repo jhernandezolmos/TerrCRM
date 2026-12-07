@@ -87,21 +87,21 @@ stage), `next_step` (text), `next_step_date`, `description`.
 
 ### 4.5 `activities` (timeline) [plan]
 Everything that happened or was written about a record.
-- `type`: `note | call | meeting | email_log | research_note` [new list]. `research_note` is written by
-  `omy-researcher` and carries `sources` (jsonb: url + title + retrieved_at).
+- `type`: `note | call | meeting` (D16; `email_log` and `research_note` are not in the MVP; where
+  `omy-researcher`'s output goes is open for milestone E).
 - `subject`, `body` (long text, Markdown-lite, rendered as text, never as HTML), `occurred_at`, `duration_minutes`,
   `direction` (`inbound | outbound`, calls and emails), `outcome` (picklist).
 - `status`: `done | draft`. **Drafts** are what `omy-drafter` produces ("never sends" [plan]); a human edits and marks
   them done, or copies the text into their mail client.
 - Links: `activity_links (tenant_id, activity_id, object_type, record_id)`: one activity can sit on an account, a
-  contact and a deal at once [new]. Visibility: a user sees an activity if they can read **any** linked record
-  (RLS `exists` over links) [new: check performance with the D5 measurement in B].
+  contact and a deal at once [D16]. Visibility: a user sees an activity if they can read **any** linked record
+  (RLS `exists` over links) [D16; performance measured in B11].
 - `language`: detected or set, used for search configuration and for Omy.
 
 ### 4.6 `tasks` [plan]
 `subject` (required), `description`, `due_date`, `due_time` (null), `priority` (`low | normal | high`),
 `status` (`open | in_progress | done | cancelled`), `completed_at`, `assignee_id` (a user; may differ from the owner),
-links like activities (`task_links`) [new]. Reminders arrive with notifications (post-MVP) [new].
+links like activities (`task_links`) [D16]. Reminders arrive with notifications (post-MVP) [new].
 
 ## 5. Custom fields and custom objects [plan]
 

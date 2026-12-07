@@ -148,6 +148,17 @@ Open questions sit in the table at the end, with the milestone they block. Style
   yes/no). Pipelines and stages are configuration: listed with `pipeline:read` (added to `sales_rep`), changed with
   `pipeline:admin` (human-only). Moving a deal to another pipeline is not supported yet.
 
+## D16 — 2026-12-07 — Activities and tasks: linked to several records, visible through any link, three types
+- Decision (Juan, asked before B4): an activity or task can be **linked to several records** (account, contact,
+  deal); whoever can see **any linked record** sees it; MVP activity types are **note, call, meeting** only
+  (`email_log` and `research_note` are out of the MVP).
+- Built in B4 (migration 0009). Also from B4 (Claude, for review): seeing an activity is not editing it (edits follow
+  the author's owner/scope rules); a task's assignee may see and work the task; an unlinked item is visible only to
+  its owner and read-all roles; Omy creates drafts directly (`activity.create_draft`, `auto`) and only a person
+  completes one; link visibility is checked per row (performance NOT VERIFIED until B11).
+- Open for milestone E: `omy-researcher` was to write `research_note` activities with sources; without that type it
+  needs another home for its output (for example a `note` plus a sources field). Ask Juan before E.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

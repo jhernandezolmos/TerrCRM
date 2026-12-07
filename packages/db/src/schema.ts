@@ -4,7 +4,7 @@
  * compares this file with a migrated real Postgres and fails on any drift (missing table or column, type,
  * nullability), so a migration and this file always change in the same commit.
  */
-import { bigint, boolean, date, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, date, integer, jsonb, numeric, pgTable, primaryKey, text, time, timestamp, uuid } from "drizzle-orm/pg-core";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -512,4 +512,80 @@ export const dealStageHistory = pgTable(
     probability: integer("probability"),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);
+
+// 0009 activities + tasks -------------------------------------------------------------------------------
+export const activities = pgTable(
+  "activities",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    id: uuid("id").notNull(),
+    type: text("type", { enum: ["note", "call", "meeting"] }).notNull(),
+    status: text("status", { enum: ["done", "draft"] }).notNull().default("done"),
+    subject: text("subject"),
+    body: text("body"),
+    occurredAt: ts("occurred_at").notNull().defaultNow(),
+    durationMinutes: integer("duration_minutes"),
+    direction: text("direction", { enum: ["inbound", "outbound"] }),
+    outcome: text("outcome"),
+    language: text("language"),
+    ownerId: uuid("owner_id").notNull(),
+    teamId: uuid("team_id"),
+    custom: jsonb("custom").$type<Record<string, unknown>>().notNull().default({}),
+    version: integer("version").notNull().default(1),
+    externalId: text("external_id"),
+    source: text("source"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    createdBy: uuid("created_by"),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+    updatedBy: uuid("updated_by"),
+    deletedAt: ts("deleted_at"),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);
+
+export const tasks = pgTable(
+  "tasks",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    id: uuid("id").notNull(),
+    subject: text("subject").notNull(),
+    description: text("description"),
+    dueDate: date("due_date"),
+    dueTime: time("due_time"),
+    priority: text("priority", { enum: ["low", "normal", "high"] }).notNull().default("normal"),
+    status: text("status", { enum: ["open", "in_progress", "done", "cancelled"] }).notNull().default("open"),
+    completedAt: ts("completed_at"),
+    assigneeId: uuid("assignee_id"),
+    ownerId: uuid("owner_id").notNull(),
+    teamId: uuid("team_id"),
+    custom: jsonb("custom").$type<Record<string, unknown>>().notNull().default({}),
+    version: integer("version").notNull().default(1),
+    externalId: text("external_id"),
+    source: text("source"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    createdBy: uuid("created_by"),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+    updatedBy: uuid("updated_by"),
+    deletedAt: ts("deleted_at"),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);
+
+const linkColumns = {
+  objectType: text("object_type", { enum: ["account", "contact", "deal"] }).notNull(),
+  recordId: uuid("record_id").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+};
+
+export const activityLinks = pgTable(
+  "activity_links",
+  { tenantId: uuid("tenant_id").notNull(), activityId: uuid("activity_id").notNull(), ...linkColumns },
+  (t) => [primaryKey({ columns: [t.tenantId, t.activityId, t.objectType, t.recordId] })],
+);
+
+export const taskLinks = pgTable(
+  "task_links",
+  { tenantId: uuid("tenant_id").notNull(), taskId: uuid("task_id").notNull(), ...linkColumns },
+  (t) => [primaryKey({ columns: [t.tenantId, t.taskId, t.objectType, t.recordId] })],
 );
