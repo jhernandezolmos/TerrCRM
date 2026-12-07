@@ -6,7 +6,7 @@
  */
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { migrate, rlsSelfCheck, withActor } from "../src/index.js";
+import { migrate, rlsSelfCheck, seedDefaultRoles, withActor } from "../src/index.js";
 
 const adminUrl = process.env.TERR_TEST_DATABASE_URL;
 if (!adminUrl) throw new Error("TERR_TEST_DATABASE_URL is required for RLS tests (see file header)");
@@ -48,6 +48,8 @@ beforeAll(async () => {
   await migrate(su);
 
   await su.query(`insert into tenants (id, name) values ($1, 'one'), ($2, 'two')`, [T1, T2]);
+  await seedDefaultRoles(su, T1);
+  await seedDefaultRoles(su, T2);
   await su.query(`insert into users (id, email, display_name) values ($1, 'a@x.test', 'A'), ($2, 'b@x.test', 'B')`, [U1, U2]);
   await su.query(`insert into memberships (tenant_id, user_id, role) values ($1, $2, 'owner'), ($3, $4, 'owner')`, [T1, U1, T2, U2]);
   await su.query(`insert into accounts (tenant_id, id, name) values ($1, gen_random_uuid(), 'Acme (t1)'), ($2, gen_random_uuid(), 'Globex (t2)')`, [T1, T2]);

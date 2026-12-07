@@ -23,7 +23,7 @@ export async function buildServer({ config, pool, auth }: ServerDeps): Promise<F
 
   app.get("/healthz", async () => ({ status: "ok" }));
 
-  if (auth) registerAuthRoutes(app, { config, auth });
+  if (auth) registerAuthRoutes(app, { config, auth, ...(pool ? { pool } : {}) });
 
   app.get("/readyz", async (_req, reply) => {
     if (!pool) return reply.code(503).send({ status: "no_database" });

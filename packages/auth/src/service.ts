@@ -290,6 +290,18 @@ export class AuthService {
     return outcome;
   }
 
+  /**
+   * Records which tenant a signed-in session works in. The caller must already have checked membership
+   * (as terr_app, in that tenant's RLS context): this service cannot see tenant data.
+   */
+  async setActiveTenant(token: string, tenantId: string): Promise<void> {
+    const res = await this.#pool.query("update sessions set active_tenant_id = $2 where token_hash = $1 and stage = 'full'", [
+      sha256Hex(token),
+      tenantId,
+    ]);
+    if (res.rowCount !== 1) throw new TerrError("forbidden", "sign in again");
+  }
+
   async logout(token: string | undefined): Promise<void> {
     if (token) await this.#pool.query("delete from sessions where token_hash = $1", [sha256Hex(token)]);
   }

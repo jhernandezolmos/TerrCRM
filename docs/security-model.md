@@ -1,6 +1,7 @@
 # Security model: who can see and change what
 
-Status: **design, decided in D5 (2026-12-05)**. Little of this is built yet (see "Build plan" at the end).
+Status: **design, decided in D5 (2026-12-05)**. Roles, permission sets, field rules and the last-owner rule are built
+(milestone A); sharing defaults, shares and record types come in B (see "Build plan" at the end).
 Scope: access inside one tenant (the platform operator and sandboxes: [tenancy-and-sandboxes.md](tenancy-and-sandboxes.md), D11). Isolation *between* tenants is forced RLS on `tenant_id` (see
 [architecture.md](architecture.md) and skill `postgres-rls`) and is not repeated here.
 The objects it applies to are specified in [domain-model.md](domain-model.md) (D10).
@@ -37,6 +38,8 @@ minus whatever their tool profile and field sensitivity remove.
 - Default roles (seeded per tenant): `owner`, `admin`, `sales_manager`, `sales_rep`, `read_only`, and the agent
   roles `agent_researcher`, `agent_drafter`, `agent_page_builder` (D8). Tenants may add their own roles and sets.
 - A tenant always keeps at least one `owner`; the last owner cannot be demoted or removed.
+- **[new]** What each default role grants is in `packages/core/src/default-roles.ts` (Claude's proposal, awaiting
+  Juan's review). Agent roles are *limits*: an Omy step gets the user's rights ∩ its agent role (§2.7).
 
 ### 2.2 Object permissions
 `<object>:<action>:<scope>`, e.g. `deal:update:team`.
@@ -187,7 +190,7 @@ create policy deals_read on deals for select to terr_app using (
 
 | Piece | Milestone |
 |---|---|
-| `share` action in `@terr/core`, permission sets + items, field rules, `withActor` passing teams/perms | A (foundations) |
+| `share` action in `@terr/core`, permission sets + items, field rules, `withActor` passing teams/perms | A (foundations) ✅ 2026-12-07 |
 | Sharing defaults, scopes in RLS, `record_shares` + policies, share/unshare commands, record types + validation | B (core domain) |
 | Proposal snapshots and MCP filtering apply field rules and sensitivity | C (approvals + MCP) |
 | Share dialog on records, "shared with me" list, admin screens for roles, sets, field rules, record types, sharing defaults | D (thin UI) |

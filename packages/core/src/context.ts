@@ -1,14 +1,20 @@
 /**
  * Who is acting. Every command, query and RLS transaction carries one.
  * Audit actor = user + client_id + agent_id + proposal_id (HANDOVER-aws §15.9).
+ * Access model (D5): docs/security-model.md.
  */
 export type ActorType = "user" | "agent" | "api_token" | "oauth_client" | "system";
 
-export type RbacAction = "read" | "create" | "update" | "delete" | "approve" | "export" | "admin";
+export type RbacAction = "read" | "create" | "update" | "delete" | "share" | "approve" | "export" | "admin";
 export type RbacScope = "own" | "team" | "all";
+export const RBAC_ACTIONS: readonly RbacAction[] = ["read", "create", "update", "delete", "share", "approve", "export", "admin"];
+export const RBAC_SCOPES: readonly RbacScope[] = ["own", "team", "all"];
 
-/** e.g. "deal:update:team" */
+/** e.g. "deal:update:team"; object "*" = every object in the tenant. */
 export type Permission = `${string}:${RbacAction}:${RbacScope}`;
+
+export type FieldAccess = "hidden" | "read" | "edit";
+export type Sensitivity = "normal" | "personal" | "restricted";
 
 export interface ActorContext {
   tenantId: string;
@@ -19,12 +25,85 @@ export interface ActorContext {
   agentId?: string;
   proposalId?: string;
   teamIds: readonly string[];
+  /** The user's role (api_name), when the actor is or acts for a member. */
+  role?: string;
+  /** Union of the role and every permission set (additive). */
   permissions: ReadonlySet<Permission>;
+  /**
+   * Agents and OAuth clients: the most they may do (agent role / client scope). Effective = permissions ∩ limit,
+   * so an AI caller never gets more than the user it acts for (§2.7).
+   */
+  limit?: ReadonlySet<Permission>;
+  /** "object.field" -> most permissive access across role and sets. Absent = default (see fieldAccess). */
+  fieldRules?: ReadonlyMap<string, FieldAccess>;
 }
 
-export function can(ctx: ActorContext, objectType: string, action: RbacAction): RbacScope | null {
+const SCOPE_RANK: Record<RbacScope, number> = { own: 1, team: 2, all: 3 };
+
+function bestScope(perms: ReadonlySet<Permission>, objectType: string, action: RbacAction): RbacScope | null {
   for (const scope of ["all", "team", "own"] as const) {
-    if (ctx.permissions.has(`${objectType}:${action}:${scope}`)) return scope;
+    if (perms.has(`${objectType}:${action}:${scope}`) || perms.has(`*:${action}:${scope}`)) return scope;
   }
   return null;
+}
+
+/** The widest scope the actor holds for `action` on `objectType`, or null. */
+export function can(ctx: ActorContext, objectType: string, action: RbacAction): RbacScope | null {
+  const own = bestScope(ctx.permissions, objectType, action);
+  if (!own || !ctx.limit) return own;
+  const cap = bestScope(ctx.limit, objectType, action);
+  if (!cap) return null;
+  return SCOPE_RANK[own] <= SCOPE_RANK[cap] ? own : cap;
+}
+
+/** Tenant administrator: `*:admin:all`. */
+export function isTenantAdmin(ctx: ActorContext): boolean {
+  return can(ctx, "*", "admin") === "all";
+}
+
+/** AI channels (MCP clients, Omy, LLM payloads) never receive restricted fields, whatever the role (§2.5). */
+export function isAiChannel(ctx: ActorContext): boolean {
+  return ctx.actorType === "agent" || ctx.actorType === "oauth_client";
+}
+
+const ACCESS_RANK: Record<FieldAccess, number> = { hidden: 0, read: 1, edit: 2 };
+
+/** Most permissive wins across role and sets (additive model). */
+export function mergeFieldAccess(a: FieldAccess | undefined, b: FieldAccess): FieldAccess {
+  return a === undefined || ACCESS_RANK[b] > ACCESS_RANK[a] ? b : a;
+}
+
+/**
+ * Effective access to one field. Explicit rules win (most permissive). Without a rule: `restricted` fields are
+ * hidden except for tenant admins; others are `edit` (object permissions still decide whether the record can be
+ * updated at all). AI channels never see restricted fields.
+ */
+export function fieldAccess(ctx: ActorContext, objectType: string, field: string, sensitivity: Sensitivity = "normal"): FieldAccess {
+  if (sensitivity === "restricted" && isAiChannel(ctx)) return "hidden";
+  const rule = ctx.fieldRules?.get(`${objectType}.${field}`);
+  if (rule) return rule;
+  if (sensitivity === "restricted") return isTenantAdmin(ctx) ? "edit" : "hidden";
+  return "edit";
+}
+
+/** Removes every field the actor may not see. `sensitivities` maps field -> class (missing = normal). */
+export function filterFields<T extends Record<string, unknown>>(
+  ctx: ActorContext,
+  objectType: string,
+  record: T,
+  sensitivities: Readonly<Record<string, Sensitivity>> = {},
+): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(record).filter(([k]) => fieldAccess(ctx, objectType, k, sensitivities[k]) !== "hidden"),
+  ) as Partial<T>;
+}
+
+/** Fields in `fields` the actor may not write (empty = all writable). */
+export function unwritableFields(
+  ctx: ActorContext,
+  objectType: string,
+  fields: readonly string[],
+  sensitivities: Readonly<Record<string, Sensitivity>> = {},
+): string[] {
+  return fields.filter((f) => fieldAccess(ctx, objectType, f, sensitivities[f]) !== "edit");
 }

@@ -4,7 +4,7 @@
  * Needs TERR_TEST_DATABASE_URL (see packages/db/test/rls.int.test.ts).
  */
 import { AuthService, base32Decode, hotp, totpStep } from "@terr/auth";
-import { migrate } from "@terr/db";
+import { migrate, seedDefaultRoles } from "@terr/db";
 import type { FastifyInstance } from "fastify";
 import { randomBytes } from "node:crypto";
 import pg from "pg";
@@ -19,6 +19,8 @@ const ORIGIN = "https://crm.example.test";
 const COOKIE = "__Host-terr_session";
 const PASSWORD = "tram lamp ocean 42";
 const dbName = `terr_auth_${Date.now()}`;
+const T1 = "00000000-0000-7000-8000-000000000001";
+const T2 = "00000000-0000-7000-8000-000000000002";
 
 let admin: pg.Client;
 let su: pg.Pool;
@@ -81,8 +83,12 @@ beforeAll(async () => {
   appRole = new pg.Pool({ connectionString: url.toString(), options: "-c role=terr_app" });
   appRole.on("error", ignoreTeardownKill);
 
+  await su.query("insert into tenants (id, name) values ($1, 'one'), ($2, 'two')", [T1, T2]);
+  await seedDefaultRoles(su, T1);
+  await seedDefaultRoles(su, T2);
+
   auth = new AuthService({ pool: system, authKey: randomBytes(32), now: () => clock });
-  server = await buildServer({ config: loadConfig({ TERR_PUBLIC_URL: ORIGIN }), auth });
+  server = await buildServer({ config: loadConfig({ TERR_PUBLIC_URL: ORIGIN }), auth, pool: appRole });
 });
 
 afterAll(async () => {
@@ -216,6 +222,29 @@ describe("sign-in: invite, password, mandatory authenticator", () => {
       statuses.push(res.statusCode);
     }
     expect(statuses).toContain(429);
+  });
+
+  it("works in a tenant only where the user is a member; /me shows role and permissions", async () => {
+    const s = await signIn();
+    const me = () => server.inject({ method: "GET", url: "/me", headers: { cookie: `${COOKIE}=${s}` } });
+    expect((await me()).statusCode).toBe(401); // signed in, but no tenant picked yet
+
+    const anaId = (await su.query("select id from users where email = 'ana@example.test'")).rows[0].id;
+    await su.query("insert into memberships (tenant_id, user_id, role) values ($1, $2, 'sales_rep')", [T1, anaId]);
+
+    expect((await post("/auth/tenant", { tenantId: T2 }, s)).statusCode).toBe(403); // exists, not a member
+    expect((await post("/auth/tenant", { tenantId: "00000000-0000-7000-8000-00000000ffff" }, s)).statusCode).toBe(403); // same answer
+    const pick = await post("/auth/tenant", { tenantId: T1 }, s);
+    expect(pick.json()).toEqual({ activeTenantId: T1, role: "sales_rep" });
+
+    const body = (await me()).json();
+    expect(body).toMatchObject({ tenantId: T1, role: "sales_rep" });
+    expect(body.permissions).toContain("deal:read:team");
+    expect(body.permissions).not.toContain("*:admin:all");
+
+    // Removing the membership takes effect on the next request, whatever the session says.
+    await su.query("delete from memberships where tenant_id = $1 and user_id = $2", [T1, anaId]);
+    expect((await me()).statusCode).toBe(401);
   });
 
   it("a password reset invite ends every session and can reset the authenticator", async () => {

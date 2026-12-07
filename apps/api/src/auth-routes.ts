@@ -1,5 +1,7 @@
 import type { AuthService, Session } from "@terr/auth";
-import { TerrError } from "@terr/core";
+import { TerrError, type ActorContext } from "@terr/core";
+import { loadActor } from "@terr/db";
+import type { Pool } from "pg";
 import { TokenBucketLimiter } from "@terr/mcp";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -11,6 +13,8 @@ const AUTH_RATE = { perMinute: 10, burst: 5 };
 export interface AuthRoutesOptions {
   config: Config;
   auth: AuthService;
+  /** terr_app pool: membership and permissions are read in the tenant's RLS context. */
+  pool?: Pool;
 }
 
 export function cookieName(config: Config): string {
@@ -37,6 +41,7 @@ function setSessionCookie(reply: FastifyReply, config: Config, token: string | n
 const Login = z.object({ email: z.string().max(320), password: z.string().max(1024) });
 const Code = z.object({ code: z.string().max(32) });
 const Accept = z.object({ token: z.string().max(128), password: z.string().max(1024) });
+const PickTenant = z.object({ tenantId: z.uuid() });
 
 /** Session resolution for other routes: a FULL session or nothing. */
 export async function requireSession(auth: AuthService, config: Config, req: FastifyRequest): Promise<Session | null> {
@@ -44,7 +49,17 @@ export async function requireSession(auth: AuthService, config: Config, req: Fas
   return s?.stage === "full" ? s : null;
 }
 
-export function registerAuthRoutes(app: FastifyInstance, { config, auth }: AuthRoutesOptions): void {
+/**
+ * The actor for a request: a full session, an active tenant, and a CURRENT membership there (checked on every
+ * request, so removing someone from a tenant takes effect at once). Null = 401.
+ */
+export async function requireActor(auth: AuthService, config: Config, pool: Pool, req: FastifyRequest): Promise<ActorContext | null> {
+  const s = await requireSession(auth, config, req);
+  if (!s?.activeTenantId) return null;
+  return loadActor(pool, { tenantId: s.activeTenantId, userId: s.userId });
+}
+
+export function registerAuthRoutes(app: FastifyInstance, { config, auth, pool }: AuthRoutesOptions): void {
   const limiter = new TokenBucketLimiter(AUTH_RATE);
   const allowedOrigins = new Set([new URL(config.TERR_PUBLIC_URL).origin, ...(config.TERR_WEB_ORIGIN ? [new URL(config.TERR_WEB_ORIGIN).origin] : [])]);
   const token = (req: FastifyRequest) => readCookie(req, cookieName(config));
@@ -104,6 +119,32 @@ export function registerAuthRoutes(app: FastifyInstance, { config, auth }: AuthR
     const body = Accept.parse(req.body);
     await auth.acceptInvite(body.token, body.password);
     return { next: "login" };
+  });
+
+  app.post("/auth/tenant", async (req, reply) => {
+    if (!pool) return reply.code(503).send({ error: "no_database" });
+    const { tenantId } = PickTenant.parse(req.body);
+    const s = await requireSession(auth, config, req);
+    if (!s) return reply.code(401).send({ error: "unauthenticated" });
+    // Same answer for "no such tenant" and "not a member": never reveal which tenants exist.
+    const actor = await loadActor(pool, { tenantId, userId: s.userId });
+    if (!actor) return reply.code(403).send({ error: "forbidden" });
+    await auth.setActiveTenant(token(req) ?? "", tenantId);
+    return { activeTenantId: tenantId, role: actor.role };
+  });
+
+  app.get("/me", async (req, reply) => {
+    if (!pool) return reply.code(503).send({ error: "no_database" });
+    const actor = await requireActor(auth, config, pool, req);
+    if (!actor) return reply.code(401).send({ error: "unauthenticated" });
+    return {
+      userId: actor.userId,
+      tenantId: actor.tenantId,
+      role: actor.role,
+      teamIds: actor.teamIds,
+      permissions: [...actor.permissions].sort(),
+      fieldRules: Object.fromEntries(actor.fieldRules ?? []),
+    };
   });
 
   app.get("/auth/session", async (req, reply) => {

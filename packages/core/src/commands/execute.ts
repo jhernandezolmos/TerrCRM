@@ -1,4 +1,4 @@
-import { can, type ActorContext } from "../context.js";
+import { can, unwritableFields, type ActorContext, type Sensitivity } from "../context.js";
 import { TerrError } from "../errors.js";
 import type { CommandDefinition, CommandRegistry, Queryable, WritePolicy } from "./registry.js";
 
@@ -24,6 +24,8 @@ export interface CommandPorts {
   createProposal(actor: ActorContext, draft: ProposalDraft): Promise<{ proposalId: string }>;
   appendAudit(actor: ActorContext, entry: { command: string; objectType: string; input: unknown; result: unknown }): Promise<void>;
   emitEvent(actor: ActorContext, event: { type: string; payload: unknown }): Promise<void>;
+  /** Field -> sensitivity for an object (field_definitions). Omitted = every field `normal`. */
+  fieldSensitivities?(objectType: string): Promise<Readonly<Record<string, Sensitivity>>>;
 }
 
 export type CommandOutcome<O = unknown> =
@@ -56,14 +58,20 @@ export async function executeCommand(
   }
 
   if (def.kind !== "read") {
+    // Field rules (D5 §2.5): every touched field must be `edit` for this actor. RLS cannot express this.
+    const touched = def.touchedFields?.(input) ?? [];
+    if (touched.length > 0) {
+      const sensitivities = (await ports.fieldSensitivities?.(def.objectType)) ?? {};
+      const denied = unwritableFields(actor, def.objectType, touched, sensitivities);
+      if (denied.length > 0) throw new TerrError("forbidden", `may not change ${def.objectType} fields`, denied);
+    }
     const policy = await ports.resolvePolicy(def, actor);
     if (policy === "propose") {
       const summary = opts.summary?.trim();
       if (!summary || summary.includes("\n")) {
         throw new TerrError("validation_failed", "a one-line summary is required for proposals");
       }
-      const fields = def.touchedFields?.(input) ?? [];
-      const snapshot = opts.targetId && fields.length > 0 ? await ports.readFields(def.objectType, opts.targetId, fields) : {};
+      const snapshot = opts.targetId && touched.length > 0 ? await ports.readFields(def.objectType, opts.targetId, touched) : {};
       const { proposalId } = await ports.createProposal(actor, {
         command: def.name,
         objectType: def.objectType,

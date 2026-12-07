@@ -17,6 +17,7 @@ import {
   type WritePolicy,
 } from "@terr/core";
 import type { Pool } from "pg";
+import { loadFieldSensitivities } from "./access.js";
 import { withActor } from "./context.js";
 
 /** Object type (as in command definitions) -> table. Grows with milestone B's objects. */
@@ -48,6 +49,8 @@ export function pgCommandPorts(db: Queryable, opts: PgPortsOptions = {}): Comman
 
   return {
     db,
+
+    fieldSensitivities: (objectType) => loadFieldSensitivities(db, objectType),
 
     async resolvePolicy(def: CommandDefinition, actor: ActorContext): Promise<WritePolicy> {
       // Humans and the system act directly; their access is checked by RBAC and RLS.

@@ -6,7 +6,7 @@ import { CommandRegistry, defineCommand, TerrError, uuidv7, type ActorContext, t
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { migrate, runCommand, verifyAuditChain, withActor } from "../src/index.js";
+import { migrate, runCommand, seedDefaultRoles, verifyAuditChain, withActor } from "../src/index.js";
 
 const adminUrl = process.env.TERR_TEST_DATABASE_URL;
 if (!adminUrl) throw new Error("TERR_TEST_DATABASE_URL is required for RLS tests (see rls.int.test.ts header)");
@@ -90,6 +90,8 @@ beforeAll(async () => {
   su.on("error", ignoreTeardownKill);
   await migrate(su);
   await su.query(`insert into tenants (id, name) values ($1, 'one'), ($2, 'two')`, [T1, T2]);
+  await seedDefaultRoles(su, T1);
+  await seedDefaultRoles(su, T2);
   await su.query(`insert into users (id, email, display_name) values ($1, 'a@x.test', 'A')`, [U1]);
   await su.query(`insert into memberships (tenant_id, user_id, role) values ($1, $3, 'owner'), ($2, $3, 'owner')`, [T1, T2, U1]);
 

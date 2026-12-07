@@ -10,8 +10,9 @@ export async function withActor<T>(pool: Pool, actor: ActorContext, fn: (client:
   try {
     await client.query("begin");
     await client.query(
-      `select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true), set_config('app.actor_type', $3, true)`,
-      [actor.tenantId, actor.userId ?? "", actor.actorType],
+      `select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true), set_config('app.actor_type', $3, true),
+              set_config('app.team_ids', $4, true)`,
+      [actor.tenantId, actor.userId ?? "", actor.actorType, `{${actor.teamIds.join(",")}}`],
     );
     const result = await fn(client);
     await client.query("commit");
