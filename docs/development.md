@@ -44,6 +44,12 @@ Flow: `POST /auth/invite/accept` → `POST /auth/login` → first time `POST /au
 To send webhooks to a receiver on your machine, also set `TERR_WEBHOOK_ALLOW_PRIVATE=true` (never on a server:
 it disables the guard that stops webhooks reaching internal addresses).
 
+## Container images
+`docker build -f docker/app.Dockerfile --build-arg APP=api -t terr-api .` (also `worker`, `omy`). CI builds all three
+natively on amd64 and arm64 and smoke-tests them; nothing is pushed to a registry before A.5. The Node base image is
+pinned by digest: to update it, pull the tag, take `docker inspect --format '{{index .RepoDigests 0}}'`, edit the
+Dockerfile and let CI rebuild both architectures.
+
 ## Backups and the restore drill
 `make backup` dumps the Compose `postgres` service (or `TERR_BACKUP_DATABASE_URL`) into `./backups/`: custom-format
 `pg_dump` from the same Postgres 18 image, a `.sha256` and a `.json` manifest; the newest 14 are kept. The folder

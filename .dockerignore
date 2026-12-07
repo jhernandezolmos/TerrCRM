@@ -1,0 +1,19 @@
+# Keep secrets, personal data and host artefacts out of the build context (and so out of every layer and cache).
+.env
+.env.*
+!.env.example
+backups/
+*.dump
+infra/cdk.context.json
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+coverage/
+cdk.out/
+infra/cdk.out/
+.git/
+.github/
+.claude/
+design/
+docs/
+**/.DS_Store

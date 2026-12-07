@@ -46,5 +46,35 @@ jobs:
       - run: pnpm licence
       - name: CDK synth (no AWS credentials, no deploy)
         run: pnpm --filter @terr/infra exec cdk synth --no-notices --quiet -c terr:account=000000000000 -c terr:vpcId=vpc-00000000000000000 -c terr:subnetId=subnet-00000000000000000
+  image:
+    # Native builds on both architectures (arm64 = the t4g host); nothing is pushed until A.5.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build api, worker, omy
+        run: |
+          for app in api worker omy; do
+            docker build -f docker/app.Dockerfile --build-arg APP=$app -t terr-$app:ci .
+          done
+          docker image ls 'terr-*'
+      - name: Smoke test (read-only rootfs, non-root, no dev dependencies)
+        run: |
+          docker run --rm terr-api:ci sh -c 'test "$(id -un)" = node && test ! -d node_modules/typescript && test ! -d node_modules/@terr/core/src && test -f node_modules/@terr/db/migrations/0001_platform.sql'
+          docker run -d --name api --read-only --tmpfs /tmp -p 127.0.0.1:3000:3000 terr-api:ci
+          for i in $(seq 1 20); do curl -fsS 127.0.0.1:3000/healthz && break; sleep 1; done
+          curl -fsS 127.0.0.1:3000/healthz | grep -q '"ok"'
+          docker logs api
+          # worker: loads, then refuses to run without its database (exit 1 with a clear message)
+          if docker run --rm --read-only terr-worker:ci > worker.log 2>&1; then echo "worker should need a database" && exit 1; fi
+          grep -q "TERR_SYSTEM_DATABASE_URL is required" worker.log
+          # omy: starts and stays up
+          docker run -d --name omy --read-only terr-omy:ci && sleep 3
+          test "$(docker inspect -f '{{.State.Running}}' omy)" = true && docker logs omy | grep -q "Omy agent runtime starting"
+          uname -m
+
 # Deploy workflow (OIDC, aws-actions/configure-aws-credentials@v6, protected `prod` environment,
 # SSM Run Command, smoke tests, rollback by digest) is added in milestone A.5 with Juan's go.
