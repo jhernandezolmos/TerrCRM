@@ -43,6 +43,10 @@ export interface CommandDefinition<I extends z.ZodType = z.ZodType, O = unknown>
   defaultPolicy: WritePolicy;
   /** Omit to keep the command off MCP entirely. */
   mcp?: McpExposure;
+  /** Web UI / signed-in people only, whatever the action: never MCP, Omy or a limited actor (e.g. CSV import). */
+  humanOnly?: boolean;
+  /** What the audit log keeps of the input (e.g. a file's hash instead of its contents). Default: the input. */
+  auditInput?(input: z.infer<I>): unknown;
   /** For update-class commands: the fields this call touches (snapshotted for proposals). */
   // Method syntax (bivariant) so typed commands fit in the untyped registry.
   touchedFields?(input: z.infer<I>): string[];
@@ -71,7 +75,7 @@ export class CommandRegistry {
     if (this.#commands.has(def.name)) throw new Error(`duplicate command: ${def.name}`);
     if (
       def.mcp &&
-      (MCP_FORBIDDEN_KINDS.includes(def.kind) || HUMAN_ONLY_ACTIONS.includes(def.rbacAction) || MCP_FORBIDDEN_NAME_PATTERN.test(def.name))
+      (MCP_FORBIDDEN_KINDS.includes(def.kind) || HUMAN_ONLY_ACTIONS.includes(def.rbacAction) || def.humanOnly || MCP_FORBIDDEN_NAME_PATTERN.test(def.name))
     ) {
       throw new Error(`command ${def.name} may not be exposed over MCP`);
     }

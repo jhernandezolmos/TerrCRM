@@ -256,6 +256,26 @@ Open questions sit in the table at the end, with the milestone they block. Style
     ("ACME Corp" ≠ "ACME Corporation"). Updates are not checked, only creates (and imports).
   - `account.duplicates` / `contact.duplicates` check before creating (forms, import dry run).
 
+## D23 — 2026-12-07 — CSV import as background jobs run as the importing person (B7b, Claude, for review)
+- Built in B7b (migration 0015) on top of D22. `import.save_mapping` / `import.mappings` (per object, shared in the
+  tenant, changed only by their author), `import.preview` (dry run), `import.run` (repeats a finished preview, once),
+  `import.status`, `import.errors_csv`, `import.discard`. Accounts, contacts and custom objects.
+- Import commands are **human-only** (new `humanOnly` flag: refused for agents, MCP-limited tokens and Omy, and
+  never registered as MCP tools). The worker claims jobs as `terr_system` and works each row **as the person who
+  started it** (`terr_app`, RLS, their permissions at run time) through the normal record commands, so validation,
+  field rules, record types, duplicates, audit and events all apply. A person sees only their own imports.
+- The **preview runs every row in one transaction that is rolled back**, so it reports exactly what the run will do,
+  including rows that depend on earlier rows of the same file. A run commits in batches of 500 rows (initial
+  default, not measured); every row has its own savepoint, so a bad row never spoils the rest.
+- Rows: an `external_id` (with the mapping's `source`) updates what changed or skips as unchanged; otherwise the D22
+  duplicate rules fill only empty fields; otherwise create. Several matches, or only hidden ones, are row errors.
+  Contacts may name their account by `account_external_id`. Values are coerced from text (numbers, EN/ES/DE yes/no,
+  `;`-separated multi-picklists); the command still validates them. `,` or `;` delimiters, quotes, BOM.
+- Personal data: the audit log keeps the file's name, size and SHA-256, never its rows. The file is cleared when its
+  run finishes; `import.discard` clears the file and the errors CSV earlier. The per-row report keeps row numbers,
+  actions, ids and messages only.
+- The worker needs `TERR_DATABASE_URL` (terr_app) as well as its system URL; without it imports stay queued.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

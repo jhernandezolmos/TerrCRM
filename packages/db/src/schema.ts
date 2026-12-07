@@ -685,3 +685,46 @@ export const recordLinks = pgTable(
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.fromObject, t.fromId, t.toObject, t.toId, t.relation] })],
 );
+
+export const importMappings = pgTable(
+  "import_mappings",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    id: uuid("id").notNull(),
+    objectType: text("object_type").notNull(),
+    name: text("name").notNull(),
+    columns: jsonb("columns").$type<Record<string, string>>().notNull(),
+    defaults: jsonb("defaults").$type<Record<string, unknown>>().notNull().default({}),
+    source: text("source").notNull().default("csv"),
+    createdBy: uuid("created_by"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    version: integer("version").notNull().default(1),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);
+
+export const importJobs = pgTable(
+  "import_jobs",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    id: uuid("id").notNull(),
+    mode: text("mode").notNull(),
+    previewId: uuid("preview_id"),
+    objectType: text("object_type").notNull(),
+    fileName: text("file_name").notNull(),
+    fileSha256: text("file_sha256").notNull(),
+    content: text("content"),
+    rowCount: integer("row_count").notNull(),
+    mapping: jsonb("mapping").$type<Record<string, unknown>>().notNull(),
+    status: text("status").notNull().default("queued"),
+    counts: jsonb("counts").$type<Record<string, number>>().notNull().default({}),
+    report: jsonb("report").$type<unknown[]>().notNull().default([]),
+    error: text("error"),
+    errorsCsv: text("errors_csv"),
+    createdBy: uuid("created_by").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    startedAt: ts("started_at"),
+    finishedAt: ts("finished_at"),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);

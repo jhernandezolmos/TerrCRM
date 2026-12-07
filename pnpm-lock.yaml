@@ -106,6 +106,9 @@ importers:
       '@terr/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@terr/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       pg:
         specifier: ^8.23.1
         version: 8.23.1

@@ -54,8 +54,8 @@ export async function executeCommand(
   const input = parsed.data;
   const objectType = def.objectTypeOf?.(input) ?? def.objectType;
 
-  if (HUMAN_ONLY_ACTIONS.includes(def.rbacAction) && (actor.actorType !== "user" || actor.limit !== undefined)) {
-    throw new TerrError("forbidden", `only a signed-in user may ${def.rbacAction} (not ${actor.actorType})`);
+  if ((HUMAN_ONLY_ACTIONS.includes(def.rbacAction) || def.humanOnly) && (actor.actorType !== "user" || actor.limit !== undefined)) {
+    throw new TerrError("forbidden", `only a signed-in user may ${def.humanOnly ? `run ${def.name}` : def.rbacAction} (not ${actor.actorType})`);
   }
   if (!can(actor, objectType, def.rbacAction)) {
     throw new TerrError("forbidden", `${actor.actorType} may not ${def.rbacAction} ${objectType}`);
@@ -90,7 +90,7 @@ export async function executeCommand(
 
   const result = await def.handler({ actor, db: ports.db }, input);
   if (def.kind !== "read") {
-    await ports.appendAudit(actor, { command: def.name, objectType, input, result });
+    await ports.appendAudit(actor, { command: def.name, objectType, input: def.auditInput ? def.auditInput(input) : input, result });
     await ports.emitEvent(actor, { type: typeof def.event === "function" ? def.event(objectType) : (def.event ?? `${objectType}.${def.kind}`), payload: result });
   }
   return { status: "executed", result };

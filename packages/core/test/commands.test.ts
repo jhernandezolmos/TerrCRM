@@ -80,6 +80,29 @@ describe("command layer", () => {
     expect(q.createProposal).toHaveBeenCalledWith(a, expect.objectContaining({ objectType: "project" }));
   });
 
+  it("keeps human-only commands from agents and MCP, and audits a redacted input", async () => {
+    const upload = defineCommand({
+      name: "import.preview",
+      objectType: "contact",
+      kind: "create",
+      rbacAction: "create",
+      humanOnly: true,
+      auditInput: (i: { content: string }) => ({ bytes: i.content.length }),
+      input: z.object({ content: z.string() }),
+      defaultPolicy: "auto",
+      handler: async () => ({ ok: true }),
+    });
+    const reg = new CommandRegistry().register(upload);
+    const agent = actor({ actorType: "agent", agentId: "omy" }, ["contact:create:all"]);
+    await expect(executeCommand(reg, ports("auto"), agent, "import.preview", { content: "a,b" })).rejects.toThrow(/only a signed-in user may run import.preview/);
+    const limited = { ...actor({}, ["contact:create:all"]), limit: new Set(["contact:create:all" as const]) };
+    await expect(executeCommand(reg, ports("auto"), limited, "import.preview", { content: "a,b" })).rejects.toThrow(TerrError);
+    const p = ports("auto");
+    await executeCommand(reg, p, actor({}, ["contact:create:all"]), "import.preview", { content: "secret,data" });
+    expect(p.appendAudit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ input: { bytes: 11 } }));
+    expect(() => new CommandRegistry().register({ ...upload, mcp: updateDealStage.mcp })).toThrow(/may not be exposed over MCP/);
+  });
+
   it("refuses to register delete/merge/approve commands for MCP", () => {
     const bad = { ...updateDealStage, name: "deal.delete", kind: "delete" as const };
     expect(() => new CommandRegistry().register(bad)).toThrow(/may not be exposed over MCP/);

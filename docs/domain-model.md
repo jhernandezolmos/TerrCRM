@@ -163,6 +163,8 @@ links like activities (`task_links`) [D16]. Reminders arrive with notifications 
   `auto`; there is no import over MCP or by Omy.
   - Limits (initial defaults, D22): 50,000 rows and 20 MiB per file.
   - Personal data in imports needs a `lawful_basis` column or a default chosen in the mapping step.
+  - As built (B7b, D23): the dry run runs the rows in a rolled-back transaction (exact report); the worker runs
+    rows as the importing person; the file is cleared after the run; the audit log keeps only its fingerprint.
 
 ## 9. Search
 

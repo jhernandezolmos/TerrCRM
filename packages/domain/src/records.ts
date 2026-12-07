@@ -185,10 +185,14 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
       ...system,
       ...custom,
       ...objectInput,
+      // Idempotent imports and integrations: unique per (source, external_id).
+      source: z.string().regex(/^[a-z0-9][a-z0-9_.:-]{0,62}$/).optional(),
+      external_id: z.string().trim().min(1).max(255).optional(),
     })
     .strict()
     .superRefine((input, ctx) => {
       const v = input as Record<string, unknown>;
+      if (v.external_id !== undefined && v.source === undefined) ctx.addIssue({ code: "custom", path: ["source"], message: "external_id needs source" });
       for (const f of spec.required) {
         if (v[f] === undefined || v[f] === null) ctx.addIssue({ code: "custom", path: [f], message: "required" });
       }

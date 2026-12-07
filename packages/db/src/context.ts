@@ -13,7 +13,12 @@ function permArray(perms: Iterable<string>): string {
  * Without this, forced RLS returns no rows: deny by default. app.perms / app.limit let the record policies
  * (0006) enforce object permissions and scopes; an AI caller's limit caps its user's rights in SQL too.
  */
-export async function withActor<T>(pool: Pool, actor: ActorContext, fn: (client: PoolClient) => Promise<T>): Promise<T> {
+export interface WithActorOptions {
+  /** Roll back instead of committing (dry runs: everything runs, nothing stays). */
+  rollback?: boolean;
+}
+
+export async function withActor<T>(pool: Pool, actor: ActorContext, fn: (client: PoolClient) => Promise<T>, opts: WithActorOptions = {}): Promise<T> {
   const client = await pool.connect();
   try {
     await client.query("begin");
@@ -30,7 +35,7 @@ export async function withActor<T>(pool: Pool, actor: ActorContext, fn: (client:
       ],
     );
     const result = await fn(client);
-    await client.query("commit");
+    await client.query(opts.rollback ? "rollback" : "commit");
     return result;
   } catch (err) {
     await client.query("rollback").catch(() => {});
