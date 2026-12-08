@@ -453,6 +453,24 @@ Open questions sit in the table at the end, with the milestone they block. Style
 - Build in milestone C with the MCP server; acceptance: an allowed field/record reaches MCP, a disallowed one never
   does through any tool, search, timeline, snapshot or error, and the UI still shows both.
 
+## D32 — 2026-12-08 — Human approvals of agent proposals (C1) [new]
+- Commands `proposal.list`, `proposal.get`, `proposal.approve`, `proposal.reject`: people only (`humanOnly`), never
+  over MCP or by Omy (AGENTS.md rule 6). Claude's design, **[new] for Juan's review**.
+- **Who decides:** `<object>:approve` with a scope that covers the record: `all`; `team` = the record's team is one of
+  mine; `own` = I own it. The record must also be visible to the approver (RLS). A proposed create (no record yet) is
+  decided by the person it was made for, or with team scope by a teammate. The person a proposal was made for always
+  sees it in their list, even without the right to decide.
+- **Edits:** approvers may change only the proposed fields (custom fields key by key); never `id`, `version`, `object`.
+- **Conflicts:** the field snapshot taken at proposal time is compared with the record now; any difference (or a
+  deleted record) marks the proposal `conflict` with `changed_fields` and nothing runs. A stale `version` caught by
+  the command itself is also `conflict`.
+- **Running:** the command runs nested in the same transaction **as the approver**, with every check, behind a
+  savepoint; the audit entry names the approver plus the proposal, agent and client (`CommandContext.run(..., as)`).
+  `forbidden` for this approver leaves the proposal pending for someone else; other errors mark it `failed` with the
+  message as feedback. Expired proposals become `expired` when someone tries to decide them (the worker also expires).
+- `proposal.get` hides fields the approver may not see (field rules and sensitivity) and lists them in `hidden_fields`.
+- Event `proposal.decided` carries only `{id, status}`.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

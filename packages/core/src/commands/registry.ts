@@ -30,6 +30,14 @@ export interface CommandServices {
   inviteUser?(email: string, displayName: string, createdBy: string): Promise<{ userId: string; created: boolean; token?: string; expiresAt?: Date }>;
 }
 
+/** Who a nested command is recorded as: approving a proposal runs its command as the approver, with the
+ * proposal, agent and client it came from in the audit entry (AGENTS.md rule 8). */
+export interface NestedActor {
+  proposalId: string;
+  agentId?: string;
+  clientId?: string;
+}
+
 export interface CommandContext {
   actor: ActorContext;
   services?: CommandServices;
@@ -37,7 +45,9 @@ export interface CommandContext {
    * Runs another command in the same transaction as the same actor, with all its checks, audit and events (e.g.
    * `config.apply` creating fields through `field.create`). Throws unless the command executed directly.
    */
-  run?(name: string, input: unknown): Promise<unknown>;
+  run?(name: string, input: unknown, as?: NestedActor): Promise<unknown>;
+  /** Current values of fields on one record (approvals compare them with a proposal's snapshot). */
+  readFields?(objectType: string, targetId: string, fields: string[]): Promise<Record<string, unknown>>;
   /** Same transaction as the audit entry, outbox event and proposal: all commit or none do. */
   db: Queryable;
 }
@@ -72,6 +82,9 @@ export interface CommandDefinition<I extends z.ZodType = z.ZodType, O = unknown>
   event?: string | ((objectType: string) => string);
   /** What the event carries instead of the whole result (e.g. never a one-time token). */
   eventPayload?(result: O): unknown;
+  /** The handler makes the whole access decision itself (e.g. approvals check `approve` on the target record), so
+   * the executor skips its generic object-permission gate. Human-only and every other check still apply. */
+  authorizedInHandler?: boolean;
   handler(ctx: CommandContext, input: z.infer<I>): Promise<O>;
 }
 

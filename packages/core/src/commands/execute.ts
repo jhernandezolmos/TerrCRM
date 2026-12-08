@@ -1,6 +1,6 @@
 import { can, unwritableFields, type ActorContext, type Sensitivity } from "../context.js";
 import { TerrError } from "../errors.js";
-import { HUMAN_ONLY_ACTIONS, type CommandDefinition, type CommandRegistry, type CommandServices, type Queryable, type WritePolicy } from "./registry.js";
+import { HUMAN_ONLY_ACTIONS, type CommandDefinition, type CommandRegistry, type CommandServices, type NestedActor, type Queryable, type WritePolicy } from "./registry.js";
 
 export interface ProposalDraft {
   command: string;
@@ -58,7 +58,7 @@ export async function executeCommand(
   if ((HUMAN_ONLY_ACTIONS.includes(def.rbacAction) || def.humanOnly) && (actor.actorType !== "user" || actor.limit !== undefined)) {
     throw new TerrError("forbidden", `only a signed-in user may ${def.humanOnly ? `run ${def.name}` : def.rbacAction} (not ${actor.actorType})`);
   }
-  if (!can(actor, objectType, def.rbacAction)) {
+  if (!def.authorizedInHandler && !can(actor, objectType, def.rbacAction)) {
     throw new TerrError("forbidden", `${actor.actorType} may not ${def.rbacAction} ${objectType}`);
   }
 
@@ -91,12 +91,16 @@ export async function executeCommand(
 
   if (actor.readOnly && def.kind !== "read") throw new TerrError("forbidden", "the tenant is suspended (read-only)");
 
-  const run = async (nested: string, nestedInput: unknown): Promise<unknown> => {
-    const out = await executeCommand(registry, ports, actor, nested, nestedInput);
+  const run = async (nested: string, nestedInput: unknown, as?: NestedActor): Promise<unknown> => {
+    const by: ActorContext = as
+      ? { ...actor, proposalId: as.proposalId, ...(as.agentId ? { agentId: as.agentId } : {}), ...(as.clientId ? { clientId: as.clientId } : {}) }
+      : actor;
+    const out = await executeCommand(registry, ports, by, nested, nestedInput);
     if (out.status !== "executed") throw new TerrError("forbidden", `${nested} needs approval and cannot run inside ${name}`);
     return out.result;
   };
-  const result = await def.handler({ actor, db: ports.db, run, ...(ports.services ? { services: ports.services } : {}) }, input);
+  const readFields = (objectType: string, targetId: string, fields: string[]) => ports.readFields(objectType, targetId, fields);
+  const result = await def.handler({ actor, db: ports.db, run, readFields, ...(ports.services ? { services: ports.services } : {}) }, input);
   if (def.kind !== "read" || def.auditRead) {
     await ports.appendAudit(actor, {
       command: def.name,
