@@ -418,15 +418,17 @@ Open questions sit in the table at the end, with the milestone they block. Style
 
 ## D31 — 2026-12-08 — AI egress policy: admins decide what leaves through MCP, the API and Omy [new]
 - Juan (2026-12-08): tenant admins limit which fields and records AI clients reach over MCP or the API; people in the
-  UI keep seeing what their role allows. Design below is Claude's proposal, **[new] for Juan's review**.
+  UI keep seeing what their role allows. New objects and fields are **allowed by default** (Juan). The rest of the
+  design is Claude's proposal, **[new] for Juan's review**.
 - **Channels.** `ui` = a person's browser session. `external` = an MCP OAuth token, an API token for an integration,
   and anything Omy sends to an LLM. Every rule below applies to `external` only and only ever removes access:
   effective = (user's rights) ∩ tenant AI policy ∩ connection profile ∩ field sensitivity (security-model.md §2.7).
 - **Tenant AI policy** (tenant admins, people only, set in the UI, never over MCP or by Omy; audited):
-  - Objects: which objects AI may read, and which it may propose changes to. Proposed default: **deny** (an object,
-    standard or custom, is invisible to AI until an admin allows it; templates can preset this).
+  - Objects: which objects AI may read, and which it may propose changes to. Default: **allowed** (Juan,
+    2026-12-08); an admin switches an object off for AI.
   - Fields: per field `ai_access` = `none` / `read` (generalises today's `mcp_exposed`; standard fields too).
-    Proposed default for new fields: `none`. `restricted` fields stay never-AI whatever the setting.
+    Default for new fields: `read` (Juan, 2026-12-08). Unchanged on top: `restricted` fields never reach AI, and
+    `personal` fields only when the tenant opted in (security-model.md §2.5).
   - Records: an `ai_excluded` flag people set on a record in the UI, and record types marked "never to AI" (e.g.
     contacts with health or legal notes). Activities and tasks linked to an excluded record are excluded too.
 - **Connection profile** (per OAuth client or API token, optional): narrows further (objects, read or propose, own /
