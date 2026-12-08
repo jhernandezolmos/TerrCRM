@@ -406,6 +406,15 @@ Open questions sit in the table at the end, with the milestone they block. Style
   HMAC-SHA256 webhook signatures, SHA-256 audit chain, argon2id passwords. TOTP uses HMAC-SHA1 as RFC 6238
   authenticator apps expect; a short-lived MAC, not a quantum concern.
 - Proof goes in docs/spikes.md (spike 1) and the C acceptance notes; nothing goes public before the TLS check passes.
+- **Added 2026-12-08 (Juan),** after Anthropic research (30 Nov) on a theoretical, impractical quantum attack on the
+  lattice math behind ML-KEM / ML-DSA, and an Anthropic + OpenAI statement (5 Dec) urging a faster move to
+  post-quantum crypto (as reported by Juan; not re-checked here). The hybrid key exchange and hashed opaque tokens
+  above already follow that advice (two kinds of math; no dependence on ML-DSA).
+  - **Crypto agility:** TLS key-exchange groups and SSH algorithms live in configuration (Caddyfile, Node TLS
+    options from the environment, sshd_config), never in code, so they can change in one deploy if ML-KEM weakens.
+  - **Strongest level where it is cheap:** prefer an ML-KEM-1024 hybrid (e.g. SecP384r1MLKEM1024) when both sides
+    support it; X25519MLKEM768 stays the default. Whether Caddy 2.11 and Node 26 offer the 1024 groups is
+    NOT VERIFIED: spike 1 checks it.
 
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
