@@ -22,6 +22,13 @@ describe("MCP catalogue", () => {
     expect(buildCatalogue(registry, "read", { enabled: true, betaTools: true }).map((t) => t.name)).toContain("deal_forecast");
   });
 
+  it("follows the tenant's AI policy: `read` hides an object's writes, `none` all its tools (D31)", () => {
+    const tenant = { enabled: true, betaTools: true };
+    const policy = (deal: "none" | "read") => ({ objects: new Map([["deal", deal] as const]), blockedFields: new Set<string>(), personalData: false });
+    expect(buildCatalogue(registry, "write-propose", tenant, policy("read")).map((t) => t.name)).toEqual(["record_search", "deal_forecast"]);
+    expect(buildCatalogue(registry, "write-propose", tenant, policy("none")).map((t) => t.name)).toEqual(["record_search"]);
+  });
+
   it("generates annotations and JSON schema from the registry", () => {
     const [search, update] = buildCatalogue(registry, "write-propose", { enabled: true, betaTools: false });
     expect(search?.annotations).toEqual({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });

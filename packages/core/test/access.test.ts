@@ -67,6 +67,26 @@ describe("field rules (D5 §2.5)", () => {
     expect(fieldAccess(rep, "deal", "amount")).toBe("read");
   });
 
+  it("the external channel follows the tenant's AI policy; people in the UI do not (D31)", () => {
+    const aiPolicy = { objects: new Map([["deal", "read"] as const, ["contract", "none"] as const]), blockedFields: new Set(["contact.phone"]), personalData: false };
+    const person = actor({ aiPolicy }, ["*:read:all", "*:update:all"]);
+    const omy = { ...person, actorType: "agent" as const };
+    const token = { ...person, actorType: "api_token" as const };
+    // Objects: allowed by default; `read` keeps reads only; `none` nothing.
+    expect(can(omy, "account", "update")).toBe("all");
+    expect(can(omy, "deal", "read")).toBe("all");
+    expect(can(omy, "deal", "update")).toBeNull();
+    expect(can(token, "contract", "read")).toBeNull();
+    expect(can(person, "contract", "read")).toBe("all");
+    // Fields: blocked ones and personal data (unless opted in) are hidden; restricted always.
+    expect(fieldAccess(omy, "contact", "phone")).toBe("hidden");
+    expect(fieldAccess(omy, "contact", "birthday", "personal")).toBe("hidden");
+    expect(fieldAccess({ ...omy, aiPolicy: { ...aiPolicy, personalData: true } }, "contact", "birthday", "personal")).toBe("edit");
+    expect(fieldAccess(token, "contact", "iban", "restricted")).toBe("hidden");
+    expect(fieldAccess(person, "contact", "phone")).toBe("edit");
+    expect(fieldAccess(person, "contact", "birthday", "personal")).toBe("edit");
+  });
+
   it("filterFields drops hidden fields", () => {
     const rep = actor({ fieldRules: rules([["contact.birthday", "hidden"]]) });
     expect(filterFields(rep, "contact", { name: "Ana", birthday: "1990-01-01", iban: "DE.." }, { iban: "restricted" })).toEqual({ name: "Ana" });

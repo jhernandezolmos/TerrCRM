@@ -19,6 +19,17 @@ export const UI_LOCALES = ["en", "es", "de"] as const;
 export type UiLocale = (typeof UI_LOCALES)[number];
 export type Sensitivity = "normal" | "personal" | "restricted";
 
+/** What a tenant lets reach the external channel (D31). Only ever removes access. */
+export type AiObjectAccess = "none" | "read" | "propose";
+export interface AiPolicy {
+  /** object -> access; an object without an entry is `propose` (allowed by default, Juan 2026-12-08). */
+  objects: ReadonlyMap<string, AiObjectAccess>;
+  /** "object.field" that never reach AI (standard or custom). */
+  blockedFields: ReadonlySet<string>;
+  /** `personal` fields reach AI only when the tenant opted in (§2.5). */
+  personalData: boolean;
+}
+
 export interface ActorContext {
   tenantId: string;
   /** The human the action is for (also set for agents / OAuth clients acting on behalf of a user). */
@@ -45,6 +56,8 @@ export interface ActorContext {
   locale?: UiLocale;
   /** The tenant's default language: the second step of label fallback (D20). */
   tenantLocale?: UiLocale;
+  /** External channel only (D31): the tenant's AI egress policy. Absent = defaults (personal data off). */
+  aiPolicy?: AiPolicy;
 }
 
 const SCOPE_RANK: Record<RbacScope, number> = { own: 1, team: 2, all: 3 };
@@ -56,8 +69,21 @@ function bestScope(perms: ReadonlySet<Permission>, objectType: string, action: R
   return null;
 }
 
+/** The external channel (D31): MCP clients, API tokens and Omy. People in the UI are `user`. */
+export function isExternalChannel(ctx: ActorContext): boolean {
+  return ctx.actorType === "agent" || ctx.actorType === "oauth_client" || ctx.actorType === "api_token";
+}
+
+/** What the tenant's AI policy allows on an object for this actor; `propose` for people in the UI. */
+export function aiObjectAccess(ctx: ActorContext, objectType: string): AiObjectAccess {
+  if (!isExternalChannel(ctx)) return "propose";
+  return ctx.aiPolicy?.objects.get(objectType) ?? "propose";
+}
+
 /** The widest scope the actor holds for `action` on `objectType`, or null. */
 export function can(ctx: ActorContext, objectType: string, action: RbacAction): RbacScope | null {
+  const ai = aiObjectAccess(ctx, objectType);
+  if (ai === "none" || (ai === "read" && action !== "read")) return null;
   const own = bestScope(ctx.permissions, objectType, action);
   if (!own || !ctx.limit) return own;
   const cap = bestScope(ctx.limit, objectType, action);
@@ -85,10 +111,16 @@ export function mergeFieldAccess(a: FieldAccess | undefined, b: FieldAccess): Fi
 /**
  * Effective access to one field. Explicit rules win (most permissive). Without a rule: `restricted` fields are
  * hidden except for tenant admins; others are `edit` (object permissions still decide whether the record can be
- * updated at all). AI channels never see restricted fields.
+ * updated at all). AI channels never see restricted fields; the external channel also follows the tenant's AI
+ * policy (D31): blocked fields and, unless the tenant opted in, personal fields are hidden.
  */
 export function fieldAccess(ctx: ActorContext, objectType: string, field: string, sensitivity: Sensitivity = "normal"): FieldAccess {
-  if (sensitivity === "restricted" && isAiChannel(ctx)) return "hidden";
+  if (sensitivity === "restricted" && isExternalChannel(ctx)) return "hidden";
+  if (isExternalChannel(ctx)) {
+    // D31: the tenant's AI policy, on top of the user's own rules.
+    if (ctx.aiPolicy?.blockedFields.has(`${objectType}.${field}`)) return "hidden";
+    if (sensitivity === "personal" && !ctx.aiPolicy?.personalData) return "hidden";
+  }
   const rule = ctx.fieldRules?.get(`${objectType}.${field}`);
   if (rule) return rule;
   if (sensitivity === "restricted") return isTenantAdmin(ctx) ? "edit" : "hidden";

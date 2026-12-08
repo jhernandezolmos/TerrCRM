@@ -452,6 +452,20 @@ Open questions sit in the table at the end, with the milestone they block. Style
   answer of 2026-12-08 and stays NOT VERIFIED.
 - Build in milestone C with the MCP server; acceptance: an allowed field/record reaches MCP, a disallowed one never
   does through any tool, search, timeline, snapshot or error, and the UI still shows both.
+- **Built 2026-12-08 (C2):** migration 0020 (`ai_object_policies`, `ai_field_blocks`, `tenant_ai_settings`,
+  `ai_exclusions`, `record_types.ai_excluded`; GUCs `app.channel` and `app.ai_denied`; restrictive RLS policies on
+  accounts, contacts, deals, records, activities and tasks, which also hide activities and tasks linked to anything
+  excluded). `can` and `fieldAccess` in @terr/core apply the policy for `agent`, `oauth_client` and `api_token`
+  actors, so every read path that already filters fields follows it; `buildCatalogue` hides the tools. Commands
+  `ai_policy.get/set_object/set_field/set_personal_data/set_record_type` (admins) and `ai_exclusion.set` (anyone
+  who may update the record), all people only. Tests: `packages/domain/test/ai-policy.int.test.ts`,
+  `packages/core/test/access.test.ts`, `packages/mcp/test/mcp.test.ts`.
+- **Still to build:** connection profiles per OAuth client or API token (with the OAuth server, later in C);
+  the self-hosting ceiling; auditing every external read; the policy in config bundles (D27). `mcp_exposed` on
+  objects and fields predates D31 and is not used for enforcement; drop or migrate it when the MCP server lands.
+  Link rows (`activity_links`, `record_links`, ...) still show an excluded record's id, never its content.
+  The UI-channel cost of the new policies was not re-measured against the B11 volumes (NOT VERIFIED; expected
+  one constant check per query).
 
 ## D32 — 2026-12-08 — Human approvals of agent proposals (C1) [new]
 - Commands `proposal.list`, `proposal.get`, `proposal.approve`, `proposal.reject`: people only (`humanOnly`), never

@@ -1,9 +1,12 @@
 import {
   DEFAULT_ROLES,
+  isExternalChannel,
   mergeFieldAccess,
   uuidv7,
   type ActorContext,
   type ActorType,
+  type AiObjectAccess,
+  type AiPolicy,
   type FieldAccess,
   type Permission,
   type Queryable,
@@ -113,6 +116,7 @@ export async function loadActor(pool: Pool, req: ActorRequest): Promise<ActorCon
       ...(req.agentId ? { agentId: req.agentId } : {}),
       ...(req.clientId ? { clientId: req.clientId } : {}),
     };
+    if (isExternalChannel(actor)) actor.aiPolicy = await loadAiPolicy(db);
     if (req.agentRole) {
       const limit = await permissionsOf(o, and(eq(permissionSets.apiName, req.agentRole), eq(permissionSets.kind, "role")));
       if (limit.size === 0) return null; // unknown agent role: no access rather than the user's full rights
@@ -123,6 +127,18 @@ export async function loadActor(pool: Pool, req: ActorRequest): Promise<ActorCon
     }
     return actor;
   });
+}
+
+/** The tenant's AI egress policy (D31), read in the caller's tenant (RLS). */
+export async function loadAiPolicy(db: Queryable): Promise<AiPolicy> {
+  const objects = await db.query<{ object_type: string; access: AiObjectAccess }>("select object_type, access from ai_object_policies");
+  const fields = await db.query<{ object_type: string; field: string }>("select object_type, field from ai_field_blocks");
+  const settings = await db.query<{ personal_data: boolean }>("select personal_data from tenant_ai_settings");
+  return {
+    objects: new Map(objects.rows.map((r) => [r.object_type, r.access])),
+    blockedFields: new Set(fields.rows.map((r) => `${r.object_type}.${r.field}`)),
+    personalData: settings.rows[0]?.personal_data ?? false,
+  };
 }
 
 /** field api_name -> sensitivity for an object (field_definitions; standard columns without a row are normal). */

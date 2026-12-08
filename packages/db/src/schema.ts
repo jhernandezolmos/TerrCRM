@@ -653,6 +653,7 @@ export const recordTypes = pgTable(
     requiredFields: text("required_fields").array().notNull().default([]),
     version: integer("version").notNull().default(1),
     createdAt: ts("created_at").notNull().defaultNow(),
+    aiExcluded: boolean("ai_excluded").notNull().default(false),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
 );
@@ -809,4 +810,48 @@ export const configSnapshots = pgTable(
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);
+
+// AI egress policy (0020, D31).
+export const aiObjectPolicies = pgTable(
+  "ai_object_policies",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    objectType: text("object_type").notNull(),
+    access: text("access", { enum: ["none", "read"] }).notNull(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+    updatedBy: uuid("updated_by"),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.objectType] })],
+);
+
+export const aiFieldBlocks = pgTable(
+  "ai_field_blocks",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    objectType: text("object_type").notNull(),
+    field: text("field").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    createdBy: uuid("created_by"),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.objectType, t.field] })],
+);
+
+export const tenantAiSettings = pgTable("tenant_ai_settings", {
+  tenantId: uuid("tenant_id").primaryKey(),
+  personalData: boolean("personal_data").notNull().default(false),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+  updatedBy: uuid("updated_by"),
+});
+
+export const aiExclusions = pgTable(
+  "ai_exclusions",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    objectType: text("object_type").notNull(),
+    recordId: uuid("record_id").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    createdBy: uuid("created_by"),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.objectType, t.recordId] })],
 );

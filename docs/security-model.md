@@ -147,9 +147,10 @@ Effective rights of an MCP call or Omy step:
 - No tool for sharing, permission changes, deletes, merges, sends or exports (AGENTS.md rule 7).
 - Agent writes follow the command's policy and usually become proposals (human-only approval). Who may approve,
   edits, conflicts and auditing: D32.
-- **AI egress policy (D31, [new], milestone C):** tenant admins allow objects, fields (`ai_access`) and records
+- **AI egress policy (D31, [new]):** tenant admins allow objects, fields (`ai_access`) and records
   (`ai_excluded`, excluded record types) for the `external` channel (MCP, API tokens, Omy's LLM payloads); people in
-  the UI are unaffected. Enforced in the MCP catalogue, the command layer and RLS (`app.channel`).
+  the UI are unaffected. Enforced in the MCP catalogue, the command layer and RLS (`app.channel`). Built in C2
+  (migration 0020); connection profiles per client follow with OAuth.
 
 ## 3. How a decision is made
 
