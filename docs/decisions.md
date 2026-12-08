@@ -416,6 +416,41 @@ Open questions sit in the table at the end, with the milestone they block. Style
     support it; X25519MLKEM768 stays the default. Whether Caddy 2.11 and Node 26 offer the 1024 groups is
     NOT VERIFIED: spike 1 checks it.
 
+## D31 — 2026-12-08 — AI egress policy: admins decide what leaves through MCP, the API and Omy [new]
+- Juan (2026-12-08): tenant admins limit which fields and records AI clients reach over MCP or the API; people in the
+  UI keep seeing what their role allows. Design below is Claude's proposal, **[new] for Juan's review**.
+- **Channels.** `ui` = a person's browser session. `external` = an MCP OAuth token, an API token for an integration,
+  and anything Omy sends to an LLM. Every rule below applies to `external` only and only ever removes access:
+  effective = (user's rights) ∩ tenant AI policy ∩ connection profile ∩ field sensitivity (security-model.md §2.7).
+- **Tenant AI policy** (tenant admins, people only, set in the UI, never over MCP or by Omy; audited):
+  - Objects: which objects AI may read, and which it may propose changes to. Proposed default: **deny** (an object,
+    standard or custom, is invisible to AI until an admin allows it; templates can preset this).
+  - Fields: per field `ai_access` = `none` / `read` (generalises today's `mcp_exposed`; standard fields too).
+    Proposed default for new fields: `none`. `restricted` fields stay never-AI whatever the setting.
+  - Records: an `ai_excluded` flag people set on a record in the UI, and record types marked "never to AI" (e.g.
+    contacts with health or legal notes). Activities and tasks linked to an excluded record are excluded too.
+- **Connection profile** (per OAuth client or API token, optional): narrows further (objects, read or propose, own /
+  team / all scope, expiry). It can never widen the tenant policy. Revocable at any time.
+- **Self-hosting:** a deployment-wide ceiling in configuration (e.g. allowed objects and "personal fields never to
+  AI") that no tenant setting can exceed, for operators who host Terr for others.
+- **Enforcement, three layers:**
+  1. MCP catalogue: `tools/list` shows only the tools the token's policy allows (the MCP spec allows the list to
+     vary by the authorization presented, not per connection); `tools/call` checks again.
+  2. Command layer: with `actor.channel = external`, field and record filters on every read path: get, list,
+     search, timelines, linked records, proposal snapshots, duplicate counts and error messages.
+  3. RLS backstop: an `app.channel` setting; read policies hide `ai_excluded` rows and excluded record types when
+     the channel is external, so an app bug cannot leak them.
+- **OAuth (milestone C):** a few coarse scopes (`terr:read`, `terr:propose`); the fine-grained policy is server-side,
+  as the MCP security guidance says scopes alone are not enough. Opaque tokens (D30), audience-checked; per-client
+  consent; every external read audited with client id and record ids (no content).
+- **Fronting other systems (post-MVP):** a Terr-run MCP gateway to e.g. Salesforce would hold its own credential
+  (the MCP spec forbids passing the client's token through) and apply the same allow-list before data leaves.
+- Research notes: MCP spec 2026-07-28 (no protocol-level data control; scope challenges; per-token tool lists;
+  no token passthrough). Salesforce: official docs could not be read automatically; what is known is in the chat
+  answer of 2026-12-08 and stays NOT VERIFIED.
+- Build in milestone C with the MCP server; acceptance: an allowed field/record reaches MCP, a disallowed one never
+  does through any tool, search, timeline, snapshot or error, and the UI still shows both.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|
