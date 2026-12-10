@@ -460,7 +460,7 @@ Open questions sit in the table at the end, with the milestone they block. Style
   `ai_policy.get/set_object/set_field/set_personal_data/set_record_type` (admins) and `ai_exclusion.set` (anyone
   who may update the record), all people only. Tests: `packages/domain/test/ai-policy.int.test.ts`,
   `packages/core/test/access.test.ts`, `packages/mcp/test/mcp.test.ts`.
-- **Still to build:** connection profiles per OAuth client or API token (with the OAuth server, later in C);
+- **Still to build:** ~~connection profiles per OAuth client or API token~~ (built, D35);
   the self-hosting ceiling; auditing every external read; the policy in config bundles (D27). `mcp_exposed` on
   objects and fields predates D31 and is not used for enforcement; drop or migrate it when the MCP server lands.
   Link rows (`activity_links`, `record_links`, ...) still show an excluded record's id, never its content.
@@ -538,8 +538,25 @@ Open questions sit in the table at the end, with the milestone they block. Style
   proposal tool gets 403 with `WWW-Authenticate: Bearer error="insufficient_scope", scope="mcp:read mcp:write-propose"`.
   Switching MCP off for the tenant stops every token at once.
 - **Not yet:** CIMD; pre-registering clients by the operator (the table allows it, no CLI); per-connection object
-  limits and expiry (connection profiles, D31); a real client tried end to end (spike 3, needs public HTTPS);
+  limits and expiry (built since: D35); a real client tried end to end (spike 3, needs public HTTPS);
   cleaning up unused registrations. Token lifetimes are initial defaults, not measured.
+
+## D35 — 2026-12-10 — Connection profiles: each MCP connection and token narrower than its person (C5) [new]
+- Finishes D31's `effective = user ∩ AI policy ∩ connection profile ∩ field sensitivity`. Claude's design,
+  **[new] for Juan's review**.
+- **What a connection carries:** objects (none listed = every object the AI policy allows; else object -> read or
+  propose), a record scope (all / team: my teams' records and mine / own: records I own, tasks also assigned to me),
+  and an end date. Personal access tokens get them at creation (`mcp_token.create`); OAuth connections on the
+  consent page (record scope, and an end after 7, 30 or 90 days, 90 preselected, or only on disconnect).
+- **Only ever narrower.** `mcp_token.restrict` and `oauth_grant.restrict` (people, their own) take objects away,
+  turn propose into read, shrink the scope or bring the end forward; anything that widens is refused with the
+  fields named. Widening means a new token or a new consent.
+- **Enforcement:** objects and access become the actor's permission limit and narrow the tenant's AI policy (per
+  object the lower of the two; unlisted objects none), so the catalogue, `can` and field access all follow. The
+  record scope is in RLS too (`app.ai_scope`, in the AI egress policies), because sharing defaults and manual shares
+  would otherwise reach past a permission limit: an `own` connection never sees a record shared with its person.
+  `schema.describe` and pipelines stay readable by every connection (configuration, not records).
+- **Not yet:** a page to narrow connections (milestone D; commands today); objects chosen on the consent page.
 
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |

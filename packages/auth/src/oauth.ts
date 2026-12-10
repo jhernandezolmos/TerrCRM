@@ -204,20 +204,27 @@ export class OAuthServer {
   }
 
   /** The person said yes: a grant (the connection) and a one-use code for the client. */
-  async approve(req: AuthorizeRequest, userId: string, tenantId: string, profile: OAuthProfile): Promise<string> {
+  async approve(
+    req: AuthorizeRequest,
+    userId: string,
+    tenantId: string,
+    profile: OAuthProfile,
+    narrowing: { recordScope?: "own" | "team" | "all"; expiresInDays?: number | null } = {},
+  ): Promise<string> {
+    const recordScope = narrowing.recordScope ?? "all";
+    const days = narrowing.expiresInDays ?? null;
+    if (!["own", "team", "all"].includes(recordScope)) throw new OAuthError("invalid_request", "record scope: own, team or all");
+    if (days !== null && (!Number.isInteger(days) || days < 1 || days > 365)) throw new OAuthError("invalid_request", "the connection ends after 1 to 365 days, or never");
     if (profile === "write-propose" && req.requested !== "write-propose") throw new OAuthError("invalid_scope", "the client did not ask to propose changes");
     return this.#tx(async (c) => {
       const allowed = await c.query("select 1 from app.oauth_tenants($1) where tenant_id = $2", [userId, tenantId]);
       if (allowed.rows.length === 0) throw new OAuthError("access_denied", "not a member of that tenant, or MCP is off there", 403);
       const grantId = uuidv7();
-      await c.query("insert into oauth_grants (tenant_id, id, client_id, client_name, user_id, profile) values ($1, $2, $3, $4, $5, $6)", [
-        tenantId,
-        grantId,
-        req.client.id,
-        req.client.name,
-        userId,
-        profile,
-      ]);
+      await c.query(
+        `insert into oauth_grants (tenant_id, id, client_id, client_name, user_id, profile, record_scope, expires_at)
+         values ($1, $2, $3, $4, $5, $6, $7, case when $8::int is null then null else now() + make_interval(days => $8::int) end)`,
+        [tenantId, grantId, req.client.id, req.client.name, userId, profile, recordScope, days],
+      );
       const code = newBearerToken("terr_ac_");
       await c.query(
         `insert into oauth_codes (code_hash, tenant_id, grant_id, redirect_uri, code_challenge, expires_at)

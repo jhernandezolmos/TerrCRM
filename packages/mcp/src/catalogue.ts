@@ -51,7 +51,7 @@ const SUMMARY_SCHEMA = { type: "string", minLength: 1, maxLength: 200, descripti
 
 /** Does the tenant's AI policy (D31) allow this tool at all? `none` hides an object's tools, `read` its writes. */
 function policyAllows(def: CommandDefinition, policy: AiPolicy | undefined): boolean {
-  const access = policy?.objects.get(def.objectType) ?? "propose";
+  const access = policy?.objects.get(def.objectType) ?? policy?.defaultAccess ?? "propose";
   return access === "propose" || (access === "read" && def.kind === "read");
 }
 

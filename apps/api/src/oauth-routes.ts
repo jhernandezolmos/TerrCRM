@@ -144,7 +144,9 @@ export async function oauthRoutes(app: FastifyInstance, { config, auth, oauth }:
     if (f.decision !== "allow") return redirect(reply, r.redirectUri, { error: "access_denied", ...state });
     const profile: OAuthProfile = f.profile === "write-propose" ? "write-propose" : "read";
     try {
-      const code = await oauth.approve(r, session.userId, f.tenant_id ?? "", profile);
+      const recordScope = f.record_scope === "own" || f.record_scope === "team" ? f.record_scope : "all";
+      const expiresInDays = f.expires === "never" ? null : Number(f.expires ?? "90");
+      const code = await oauth.approve(r, session.userId, f.tenant_id ?? "", profile, { recordScope, expiresInDays });
       log.info("oauth grant", { client: r.client.id, profile });
       return redirect(reply, r.redirectUri, { code, ...state });
     } catch (err) {

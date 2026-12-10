@@ -212,6 +212,48 @@ describe("MCP over HTTP (C3)", () => {
   });
 });
 
+describe("connection profiles (C5)", () => {
+  it("a token limited to some objects sees and calls only those, read or propose as set", async () => {
+    const t = (await result<{ token: string }>(REP, "mcp_token.create", { label: "accounts only", profile: "write-propose", objects: { account: "read", deal: "propose" } })).token;
+    const names = await toolNames(t);
+    expect(names).toEqual(expect.arrayContaining(["account_get", "deal_get", "deal_update", "schema_describe", "pipeline_list"]));
+    expect(names).not.toContain("account_update");
+    expect(names).not.toContain("contact_get");
+    expect((await rpc(t, "tools/call", { name: "contact_list", arguments: {} })).json().error.code).toBe(-32602);
+    const objects = (await tool(t, "schema_describe", {})).result as { structuredContent: { objects: Rec[] } };
+    expect(objects.structuredContent.objects.map((o) => o.api_name).sort()).toEqual(["account", "deal"]);
+    await fails(result(REP, "mcp_token.create", { label: "bad", objects: { nonsense: "read" } }), "validation_failed");
+  });
+
+  it("record scope `own` keeps shared and team records away, in SQL too", async () => {
+    const shared = await result<{ id: string }>(OWNER, "account.create", { name: "Owner's company" });
+    await result(OWNER, "account.share", { recordId: shared.id, granteeType: "user", granteeId: REP, access: "read" });
+    const mine = await result<{ id: string }>(REP, "account.create", { name: "Rep's company" });
+    expect(await result(REP, "account.get", { id: shared.id })).toMatchObject({ name: "Owner's company" }); // the UI sees it
+
+    const all = (await result<{ token: string }>(REP, "mcp_token.create", { label: "all" })).token;
+    const own = (await result<{ token: string }>(REP, "mcp_token.create", { label: "own", record_scope: "own" })).token;
+    expect(await tool(all, "account_get", { id: shared.id })).toMatchObject({ result: { structuredContent: { name: "Owner's company" } } });
+    expect(await tool(own, "account_get", { id: shared.id })).toMatchObject({ result: { isError: true, structuredContent: { error: "not_found" } } });
+    expect(await tool(own, "account_get", { id: mine.id })).toMatchObject({ result: { structuredContent: { name: "Rep's company" } } });
+    const listed = ((await tool(own, "account_list", {})).result as { structuredContent: { items: Rec[] } }).structuredContent.items;
+    expect(listed.map((r) => r.id)).not.toContain(shared.id);
+  });
+
+  it("tokens and connections can only be narrowed; an ended one stops at once", async () => {
+    const created = await result<{ id: string; token: string }>(REP, "mcp_token.create", { label: "narrow me", profile: "write-propose", objects: { account: "propose", contact: "read" }, record_scope: "team" });
+    expect(await result(REP, "mcp_token.restrict", { id: created.id, objects: { account: "read" }, record_scope: "own" })).toMatchObject({ objects: { account: "read" }, record_scope: "own" });
+    await fails(result(REP, "mcp_token.restrict", { id: created.id, objects: { account: "propose" } }), "validation_failed");
+    await fails(result(REP, "mcp_token.restrict", { id: created.id, objects: null }), "validation_failed");
+    await fails(result(REP, "mcp_token.restrict", { id: created.id, record_scope: "all" }), "validation_failed");
+    await fails(result(REP, "mcp_token.restrict", { id: created.id, expires_at: "2099-01-01T00:00:00Z" }), "validation_failed");
+    await fails(result(OWNER, "mcp_token.restrict", { id: created.id, record_scope: "own" }), "not_found"); // someone else's
+    expect((await rpc(created.token, "ping")).statusCode).toBe(200);
+    await su.query("update mcp_tokens set created_at = now() - interval '2 days', expires_at = now() - interval '1 second' where id = $1", [created.id]);
+    expect((await rpc(created.token, "ping")).statusCode).toBe(401);
+  });
+});
+
 function fails(p: Promise<unknown>, code: string) {
   return expect(p).rejects.toMatchObject({ code });
 }

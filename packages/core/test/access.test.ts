@@ -4,6 +4,8 @@ import {
   AGENT_ROLE_NAMES,
   can,
   CommandRegistry,
+  connectionLimit,
+  narrowAiPolicy,
   DEFAULT_ROLES,
   defineCommand,
   executeCommand,
@@ -140,5 +142,36 @@ describe("default roles", () => {
       const role = DEFAULT_ROLES.find((r) => r.apiName === name)!;
       for (const p of role.permissions) expect(p).not.toMatch(/:(delete|share|approve|export|admin):/);
     }
+  });
+});
+
+describe("connection profiles (D35)", () => {
+  it("turn a connection into a permission limit", () => {
+    expect(connectionLimit({ profile: "read", objects: null, recordScope: "own" })).toEqual(["*:read:own", "schema:read:all", "pipeline:read:all"]);
+    expect(connectionLimit({ profile: "write-propose", objects: { deal: "propose", account: "read" }, recordScope: "team" })).toEqual([
+      "schema:read:all",
+      "pipeline:read:all",
+      "deal:read:team",
+      "deal:create:team",
+      "deal:update:team",
+      "account:read:team",
+    ]);
+  });
+
+  it("narrow the tenant's AI policy, never widen it", () => {
+    const tenant = { objects: new Map([["deal", "read"] as const, ["contract", "none"] as const]), blockedFields: new Set(["account.website"]), personalData: false };
+    const listed = narrowAiPolicy(tenant, { profile: "write-propose", objects: { deal: "propose", account: "propose", contract: "read" }, recordScope: "all" });
+    expect(listed.objects.get("deal")).toBe("read"); // the tenant says read
+    expect(listed.objects.get("account")).toBe("propose");
+    expect(listed.objects.get("contract")).toBe("none");
+    expect(listed.defaultAccess).toBe("none"); // unlisted objects
+    expect(listed.blockedFields.has("account.website")).toBe(true);
+    const readOnly = narrowAiPolicy(tenant, { profile: "read", objects: null, recordScope: "own" });
+    expect(readOnly.defaultAccess).toBe("read");
+    expect(readOnly.recordScope).toBe("own");
+    const omy = { ...actor({ aiPolicy: listed }, ["*:read:all", "*:update:all"]), actorType: "oauth_client" as const };
+    expect(can(omy, "account", "update")).toBe("all");
+    expect(can(omy, "contact", "read")).toBeNull();
+    expect(can(omy, "schema", "read")).toBe("all");
   });
 });

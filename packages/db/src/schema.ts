@@ -871,6 +871,8 @@ export const mcpTokens = pgTable(
     expiresAt: ts("expires_at").notNull(),
     revokedAt: ts("revoked_at"),
     lastUsedAt: ts("last_used_at"),
+    objects: jsonb("objects").$type<Record<string, "read" | "propose">>(),
+    recordScope: text("record_scope", { enum: ["own", "team", "all"] }).notNull().default("all"),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
 );
@@ -897,6 +899,9 @@ export const oauthGrants = pgTable(
     createdAt: ts("created_at").notNull().defaultNow(),
     lastUsedAt: ts("last_used_at"),
     revokedAt: ts("revoked_at"),
+    objects: jsonb("objects").$type<Record<string, "read" | "propose">>(),
+    recordScope: text("record_scope", { enum: ["own", "team", "all"] }).notNull().default("all"),
+    expiresAt: ts("expires_at"),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
 );

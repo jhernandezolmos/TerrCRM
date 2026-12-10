@@ -87,7 +87,14 @@ export function consentPage(v: ConsentView): string {
 <fieldset><legend>It may</legend>
 <div class="choice"><input type="radio" id="p-read" name="profile" value="read" checked><label for="p-read"><strong>Read</strong> what you can see in Terr, minus anything your admins keep from AI.</label></div>${propose}
 </fieldset>
-<p class="muted">It acts as you. It can never delete, share, export, approve or change settings. You can disconnect it any time.</p>
+<fieldset><legend>Which records</legend>
+<div class="choice"><input type="radio" id="s-all" name="record_scope" value="all" checked><label for="s-all">Everything you can see</label></div>
+<div class="choice"><input type="radio" id="s-team" name="record_scope" value="team"><label for="s-team">Your teams' records and yours</label></div>
+<div class="choice"><input type="radio" id="s-own" name="record_scope" value="own"><label for="s-own">Only records you own</label></div>
+</fieldset>
+<label for="expires">Connection ends</label><select id="expires" name="expires">
+<option value="7">In 7 days</option><option value="30">In 30 days</option><option value="90" selected>In 90 days</option><option value="never">Only when you disconnect it</option></select>
+<p class="muted">It acts as you. It can never delete, share, export, approve or change settings. You can narrow or disconnect it any time in Terr.</p>
 <div class="actions"><button class="primary" type="submit" name="decision" value="allow">Allow</button><button type="submit" name="decision" value="deny">Deny</button></div></form>`,
   );
 }

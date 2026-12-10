@@ -294,6 +294,28 @@ describe("OAuth for MCP clients (C4)", () => {
     expect(JSON.stringify((await su.query("select * from oauth_tokens")).rows)).not.toContain("terr_");
   });
 
+  it("consent sets the record scope and when the connection ends; people narrow it later (D35)", async () => {
+    const p = pkce();
+    const query = authorizeQuery(p.challenge, { scope: "mcp:read" });
+    const res = await form("/oauth/authorize", { query, decision: "allow", profile: "read", tenant_id: T1, record_scope: "own", expires: "7" }, { origin: ORIGIN, cookie: `${COOKIE}=${cookie}` });
+    const authCode = new URL(res.headers.location as string).searchParams.get("code")!;
+    const t = (await exchange(authCode, p.verifier)).json();
+    const { rows } = await su.query(
+      "select g.id, g.record_scope, g.expires_at > now() + interval '6 days' and g.expires_at < now() + interval '8 days' as seven from oauth_grants g join oauth_tokens k on k.grant_id = g.id where k.token_hash = $1",
+      [createHash("sha256").update(t.access_token).digest()],
+    );
+    expect(rows[0]).toMatchObject({ record_scope: "own", seven: true });
+    const person = (await loadActor(appRole, { tenantId: T1, userId }))!;
+    const narrowed = await runCommand(appRole, registry, person, "oauth_grant.restrict", { id: rows[0].id, objects: { account: "read" } });
+    expect((narrowed as { result: Rec }).result).toMatchObject({ objects: { account: "read" }, record_scope: "own" });
+    await expect(runCommand(appRole, registry, person, "oauth_grant.restrict", { id: rows[0].id, record_scope: "all" })).rejects.toMatchObject({ code: "validation_failed" });
+    const names = ((await mcp(t.access_token, { jsonrpc: "2.0", id: 10, method: "tools/list" })).json().result.tools as { name: string }[]).map((x) => x.name);
+    expect(names).toContain("account_get");
+    expect(names).not.toContain("contact_get");
+    await su.query("update oauth_grants set expires_at = now() - interval '1 second' where id = $1", [rows[0].id]);
+    expect((await mcp(t.access_token, { jsonrpc: "2.0", id: 11, method: "ping" })).statusCode).toBe(401);
+  });
+
   it("stops at once when the tenant switches MCP off", async () => {
     const t = await connect("read", "mcp:read");
     await su.query("update tenants set mcp_enabled = false where id = $1", [T1]);

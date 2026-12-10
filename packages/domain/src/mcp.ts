@@ -14,6 +14,7 @@ import {
   uuidv7,
   type CommandDefinition,
   type McpExposure,
+  type Queryable,
   type Sensitivity,
 } from "@terr/core";
 import { z } from "zod";
@@ -24,6 +25,53 @@ export const MCP_TOKEN_PREFIX = "terr_pat_";
 /** Initial defaults, not measured. */
 export const MCP_TOKEN_MAX_DAYS = 90;
 const MCP_TOKENS_PER_USER = 20;
+
+
+type ObjectAccess = Record<string, "read" | "propose">;
+const SCOPE_RANK = { own: 1, team: 2, all: 3 } as const;
+type Scope = keyof typeof SCOPE_RANK;
+/** A connection's objects (D35): null = every object the AI policy allows. */
+const connectionObjects = z.record(objectName, z.enum(["read", "propose"])).nullable();
+const recordScope = z.enum(["own", "team", "all"]);
+
+async function checkObjects(db: Queryable, objects: ObjectAccess | null | undefined): Promise<void> {
+  if (!objects) return;
+  if (Object.keys(objects).length === 0) throw new TerrError("validation_failed", "list at least one object, or none to keep every object");
+  if (Object.keys(objects).length > 100) throw new TerrError("validation_failed", "at most 100 objects");
+  for (const o of Object.keys(objects)) await requireObject(db, o);
+}
+
+type Narrowing = {
+  objects: ObjectAccess | null;
+  record_scope: Scope;
+  expires_at: Date | null;
+};
+
+/** The new settings, if they only narrow the current ones (D35); otherwise validation_failed with what widens. */
+function narrowOnly(current: Narrowing, next: { objects?: ObjectAccess | null | undefined; record_scope?: Scope | undefined; expires_at?: string | undefined }): Narrowing {
+  const wider: string[] = [];
+  const objects = next.objects === undefined ? current.objects : next.objects;
+  if (current.objects) {
+    if (!objects) wider.push("objects");
+    else
+      for (const [o, a] of Object.entries(objects)) {
+        const was = current.objects[o];
+        if (!was || (was === "read" && a === "propose")) wider.push(`objects.${o}`);
+      }
+  }
+  const scope = next.record_scope ?? current.record_scope;
+  if (SCOPE_RANK[scope] > SCOPE_RANK[current.record_scope]) wider.push("record_scope");
+  const expires = next.expires_at === undefined ? current.expires_at : new Date(next.expires_at);
+  if (expires && expires.getTime() <= Date.now()) throw new TerrError("validation_failed", "expires_at must be in the future");
+  if (current.expires_at && (!expires || expires > current.expires_at)) wider.push("expires_at");
+  if (wider.length > 0) throw new TerrError("validation_failed", "a connection can only be narrowed", wider);
+  return { objects, record_scope: scope, expires_at: expires };
+}
+
+const restrictInput = z
+  .object({ id: z.uuid(), objects: connectionObjects.optional(), record_scope: recordScope.optional(), expires_at: z.iso.datetime({ offset: true }).optional() })
+  .strict()
+  .refine((v) => v.objects !== undefined || v.record_scope !== undefined || v.expires_at !== undefined, "nothing to change");
 
 export function mcpTokenCommands(): CommandDefinition[] {
   // Every member may hold tokens; RLS keeps each person to their own. A token never carries more than its person.
@@ -38,6 +86,9 @@ export function mcpTokenCommands(): CommandDefinition[] {
         label: z.string().trim().min(1).max(100),
         profile: z.enum(["read", "write-propose"]).default("read"),
         expires_in_days: z.int().min(1).max(MCP_TOKEN_MAX_DAYS).default(30),
+        /** Narrower than the person (D35): objects (null = all the AI policy allows) and record scope. */
+        objects: connectionObjects.default(null),
+        record_scope: recordScope.default("all"),
       })
       .strict(),
     // The token is in the result once; never in the audit log or events.
@@ -47,13 +98,14 @@ export function mcpTokenCommands(): CommandDefinition[] {
       if (!actor.userId) throw new TerrError("forbidden", "tokens belong to a person");
       const { rows: live } = await db.query<{ n: number }>("select count(*)::int as n from mcp_tokens where revoked_at is null and expires_at > now()");
       if ((live[0]?.n ?? 0) >= MCP_TOKENS_PER_USER) throw new TerrError("validation_failed", `at most ${MCP_TOKENS_PER_USER} live tokens per person`);
+      await checkObjects(db, i.objects);
       const token = newBearerToken(MCP_TOKEN_PREFIX);
       const id = uuidv7();
       const { rows } = await db.query(
-        `insert into mcp_tokens (tenant_id, id, user_id, label, profile, token_hash, expires_at)
-         values ($1, $2, $3, $4, $5, $6, now() + make_interval(days => $7))
-         returning id, label, profile, created_at, expires_at`,
-        [actor.tenantId, id, actor.userId, i.label, i.profile, hashBearerToken(token), i.expires_in_days],
+        `insert into mcp_tokens (tenant_id, id, user_id, label, profile, token_hash, expires_at, objects, record_scope)
+         values ($1, $2, $3, $4, $5, $6, now() + make_interval(days => $7), $8, $9)
+         returning id, label, profile, objects, record_scope, created_at, expires_at`,
+        [actor.tenantId, id, actor.userId, i.label, i.profile, hashBearerToken(token), i.expires_in_days, i.objects === null ? null : JSON.stringify(i.objects), i.record_scope],
       );
       return { ...(rows[0] as Record<string, unknown>), id, token };
     },
@@ -67,7 +119,7 @@ export function mcpTokenCommands(): CommandDefinition[] {
     handler: async ({ db }) => ({
       items: (
         await db.query(
-          "select id, label, profile, created_at, expires_at, revoked_at, last_used_at, (revoked_at is null and expires_at > now()) as live from mcp_tokens order by created_at desc",
+          "select id, label, profile, objects, record_scope, created_at, expires_at, revoked_at, last_used_at, (revoked_at is null and expires_at > now()) as live from mcp_tokens order by created_at desc",
         )
       ).rows,
     }),
@@ -94,7 +146,7 @@ export function mcpTokenCommands(): CommandDefinition[] {
     handler: async ({ db }) => ({
       items: (
         await db.query(
-          "select id, client_id, client_name, profile, created_at, last_used_at, revoked_at, (revoked_at is null) as live from oauth_grants order by created_at desc",
+          "select id, client_id, client_name, profile, objects, record_scope, expires_at, created_at, last_used_at, revoked_at, (revoked_at is null and (expires_at is null or expires_at > now())) as live from oauth_grants order by created_at desc",
         )
       ).rows,
     }),
@@ -112,7 +164,27 @@ export function mcpTokenCommands(): CommandDefinition[] {
     },
   });
 
-  return [create, list, revoke, grants, disconnect];
+  /** Narrow a token or connection (D35): fewer objects, read instead of propose, a smaller scope, an earlier end. */
+  const restrict = (name: string, table: "mcp_tokens" | "oauth_grants") =>
+    defineCommand({
+      ...people,
+      name,
+      kind: "update",
+      input: restrictInput,
+      handler: async ({ db }, i) => {
+        const { rows } = await db.query<Narrowing>(`select objects, record_scope, expires_at from ${table} where id = $1 and revoked_at is null for update`, [i.id]);
+        if (!rows[0]) throw new TerrError("not_found", "not found or already ended");
+        await checkObjects(db, i.objects);
+        const next = narrowOnly(rows[0], i);
+        const { rows: out } = await db.query(
+          `update ${table} set objects = $2, record_scope = $3, expires_at = $4 where id = $1 returning id, objects, record_scope, expires_at`,
+          [i.id, next.objects === null ? null : JSON.stringify(next.objects), next.record_scope, next.expires_at],
+        );
+        return out[0];
+      },
+    });
+
+  return [create, list, revoke, grants, disconnect, restrict("mcp_token.restrict", "mcp_tokens"), restrict("oauth_grant.restrict", "oauth_grants")];
 }
 
 /** Columns that are not fields an AI client needs (internal, generated or expanded elsewhere). */

@@ -31,7 +31,7 @@ export async function withActor<T>(pool: Pool, actor: ActorContext, fn: (client:
     await client.query(
       `select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true), set_config('app.actor_type', $3, true),
               set_config('app.team_ids', $4, true), set_config('app.perms', $5, true), set_config('app.limit', $6, true),
-              set_config('app.channel', $7, true), set_config('app.ai_denied', $8, true)`,
+              set_config('app.channel', $7, true), set_config('app.ai_denied', $8, true), set_config('app.ai_scope', $9, true)`,
       [
         actor.tenantId,
         actor.userId ?? "",
@@ -42,6 +42,8 @@ export async function withActor<T>(pool: Pool, actor: ActorContext, fn: (client:
         isExternalChannel(actor) ? "external" : "ui",
         // Objects the tenant keeps from AI (D31): the RLS backstop hides their rows on the external channel.
         objectArray([...(actor.aiPolicy?.objects ?? new Map())].filter(([, a]) => a === "none").map(([o]) => o)),
+        // A connection's record scope (D35); people in the UI and Omy: all (their own rights decide).
+        isExternalChannel(actor) ? (actor.aiPolicy?.recordScope ?? "all") : "all",
       ],
     );
     const result = await fn(client);

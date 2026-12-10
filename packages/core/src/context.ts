@@ -28,6 +28,58 @@ export interface AiPolicy {
   blockedFields: ReadonlySet<string>;
   /** `personal` fields reach AI only when the tenant opted in (§2.5). */
   personalData: boolean;
+  /** Objects without an entry: `propose` unless a connection lists its objects (then `none`, D35). */
+  defaultAccess?: AiObjectAccess;
+  /** A connection's record scope (D35): own / team / all records. RLS enforces it too (`app.ai_scope`). */
+  recordScope?: RbacScope;
+}
+
+/** How one MCP connection or token is narrowed (D35). Never wider than its person or the tenant's AI policy. */
+export interface ConnectionProfile {
+  profile: "read" | "write-propose";
+  /** null = every object the AI policy allows; else object -> read / propose. */
+  objects: Readonly<Record<string, "read" | "propose">> | null;
+  recordScope: RbacScope;
+}
+
+/** Objects every connection may read: the schema description and pipelines (configuration, no records). */
+const CONNECTION_META_OBJECTS = ["schema", "pipeline"] as const;
+
+/** The permission limit a connection puts on its person (an actor's `limit`). */
+export function connectionLimit(c: ConnectionProfile): Permission[] {
+  const scope = c.recordScope;
+  const write = c.profile === "write-propose";
+  const meta = CONNECTION_META_OBJECTS.map((o) => `${o}:read:all` as Permission);
+  if (!c.objects) return [`*:read:${scope}`, ...(write ? [`*:create:${scope}` as const, `*:update:${scope}` as const] : []), ...meta];
+  const perms: Permission[] = [...meta];
+  for (const [obj, access] of Object.entries(c.objects)) {
+    perms.push(`${obj}:read:${scope}`);
+    if (write && access === "propose") perms.push(`${obj}:create:${scope}`, `${obj}:update:${scope}`);
+  }
+  return perms;
+}
+
+const AI_RANK: Record<AiObjectAccess, number> = { none: 0, read: 1, propose: 2 };
+const minAccess = (a: AiObjectAccess, b: AiObjectAccess): AiObjectAccess => (AI_RANK[a] <= AI_RANK[b] ? a : b);
+
+/** The tenant's AI policy narrowed by a connection: per object the lowest of the two, capped by the profile. */
+export function narrowAiPolicy(base: AiPolicy | undefined, c: ConnectionProfile): AiPolicy {
+  const policy: AiPolicy = base ?? { objects: new Map(), blockedFields: new Set(), personalData: false };
+  const cap: AiObjectAccess = c.profile === "write-propose" ? "propose" : "read";
+  const baseAccess = (o: string) => policy.objects.get(o) ?? policy.defaultAccess ?? "propose";
+  const objects = new Map<string, AiObjectAccess>();
+  if (c.objects) {
+    for (const [o, a] of Object.entries(c.objects)) objects.set(o, minAccess(minAccess(baseAccess(o), a), cap));
+    for (const o of CONNECTION_META_OBJECTS) objects.set(o, "read");
+  } else {
+    for (const [o, a] of policy.objects) objects.set(o, minAccess(a, cap));
+  }
+  return {
+    ...policy,
+    objects,
+    defaultAccess: c.objects ? "none" : minAccess(policy.defaultAccess ?? "propose", cap),
+    recordScope: c.recordScope,
+  };
 }
 
 export interface ActorContext {
@@ -77,7 +129,7 @@ export function isExternalChannel(ctx: ActorContext): boolean {
 /** What the tenant's AI policy allows on an object for this actor; `propose` for people in the UI. */
 export function aiObjectAccess(ctx: ActorContext, objectType: string): AiObjectAccess {
   if (!isExternalChannel(ctx)) return "propose";
-  return ctx.aiPolicy?.objects.get(objectType) ?? "propose";
+  return ctx.aiPolicy?.objects.get(objectType) ?? ctx.aiPolicy?.defaultAccess ?? "propose";
 }
 
 /** The widest scope the actor holds for `action` on `objectType`, or null. */
