@@ -36,7 +36,11 @@ minus whatever their tool profile and field sensitivity remove.
 - Each user has **exactly one role per tenant** and **zero or more sets**. Effective rights = role ∪ sets.
 - **Additive only**: no "muting" sets that take rights away. Simpler to reason about and to test.
 - Default roles (seeded per tenant): `owner`, `admin`, `sales_manager`, `sales_rep`, `read_only`, and the agent
-  roles `agent_researcher`, `agent_drafter`, `agent_page_builder` (D8). Tenants may add their own roles and sets.
+  roles `agent_researcher`, `agent_drafter`, `agent_page_builder` (D8), `agent_schema_designer` (D36). Tenants may
+  add their own roles and sets.
+- Schema proposals (D21, D36): `schema:propose:all` lets an agent or MCP connection *propose* objects, fields and
+  record types when its person may too; only `schema:admin` people approve; sharing defaults, sensitivity, AI
+  exposure and AI guidance are never proposable.
 - A tenant always keeps at least one `owner`; the last owner cannot be demoted or removed.
 - **[new]** What each default role grants is in `packages/core/src/default-roles.ts` (Claude's proposal, awaiting
   Juan's review). Agent roles are *limits*: an Omy step gets the user's rights ∩ its agent role (§2.7).

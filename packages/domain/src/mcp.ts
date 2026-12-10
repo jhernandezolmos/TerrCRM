@@ -84,7 +84,7 @@ export function mcpTokenCommands(): CommandDefinition[] {
     input: z
       .object({
         label: z.string().trim().min(1).max(100),
-        profile: z.enum(["read", "write-propose"]).default("read"),
+        profile: z.enum(["read", "write-propose", "admin-propose"]).default("read"),
         expires_in_days: z.int().min(1).max(MCP_TOKEN_MAX_DAYS).default(30),
         /** Narrower than the person (D35): objects (null = all the AI policy allows) and record scope. */
         objects: connectionObjects.default(null),
@@ -278,6 +278,7 @@ export function schemaDescribeCommand(): CommandDefinition {
 
 const read = (description: string): McpExposure => ({ profile: "read", releaseState: "ga", description });
 const propose = (description: string): McpExposure => ({ profile: "write-propose", releaseState: "ga", description });
+const proposeSchema = (description: string): McpExposure => ({ profile: "admin-propose", releaseState: "ga", description });
 
 /**
  * The MCP tools (D33): reads for the `read` profile, creates and updates (always proposals) for `write-propose`.
@@ -317,6 +318,14 @@ export const MCP_TOOLS: Readonly<Record<string, McpExposure>> = {
   "task.create": propose("Propose a task; a person approves it in Terr."),
   "task.update": propose("Propose changes to a task; a person approves them in Terr."),
   "task.complete": propose("Propose marking a task done; a person approves it in Terr."),
+  // Schema proposals (D21), `admin-propose` connections only; a schema admin approves. Sharing, sensitivity and AI
+  // settings stay with people.
+  "object.create": proposeSchema("Propose a new custom object (like a new list or table); a schema admin approves it in Terr."),
+  "object.update": proposeSchema("Propose renaming a custom object (pass its current `version`); a schema admin approves it in Terr."),
+  "field.create": proposeSchema("Propose a new field (column) on an object, picklist values included; a schema admin approves it in Terr."),
+  "field.update": proposeSchema("Propose changes to a custom field, e.g. new picklist values (pass its current `version`); a schema admin approves them."),
+  "record_type.create": proposeSchema("Propose a record type (a variant of an object with its own picklist values and required fields); a schema admin approves it."),
+  "record_type.update": proposeSchema("Propose changes to a record type (pass its current `version`); a schema admin approves them in Terr."),
 };
 
 /** Attaches the MCP exposure to the registry's definitions; a name that is not a command is a bug. */

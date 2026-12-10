@@ -20,6 +20,7 @@ import {
   type RbacScope,
 } from "@terr/core";
 import { loadActor, pgCommandPorts, withActor } from "@terr/db";
+import { scopeFor } from "@terr/auth";
 import { buildCatalogue, handleMcpMessage, SUPPORTED_PROTOCOL_VERSIONS, TokenBucketLimiter } from "@terr/mcp";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Pool } from "pg";
@@ -29,7 +30,7 @@ const log = createLogger("api.mcp");
 const BODY_LIMIT = 1024 * 1024;
 
 
-type Profile = "read" | "write-propose";
+type Profile = "read" | "write-propose" | "admin-propose";
 interface ResolvedToken {
   tenantId: string;
   userId: string;
@@ -42,6 +43,9 @@ interface ResolvedToken {
   /** Rate-limit key: per token, or per OAuth connection (so refreshing does not reset it). */
   key: string;
 }
+
+/** Wider profiles to name in a step-up challenge, narrowest first. */
+const STEP_UP: Record<Profile, readonly Profile[]> = { read: ["write-propose", "admin-propose"], "write-propose": ["admin-propose"], "admin-propose": [] };
 
 interface ResolvedRow {
   tenant_id: string;
@@ -132,19 +136,19 @@ export async function mcpRoutes(app: FastifyInstance, { config, pool, registry, 
     const actor = { ...person, aiPolicy: narrowAiPolicy(person.aiPolicy, token.connection) };
     const betaTools = await withActor(pool, actor, async (db) => (await db.query<{ b: boolean }>("select mcp_beta_tools as b from tenants where id = app.tenant_id()")).rows[0]?.b ?? false);
     const catalogue = buildCatalogue(registry, token.profile, { enabled: true, betaTools }, actor.aiPolicy);
-    // Step-up (MCP authorization): a read connection calling a proposal tool is told which scope it lacks.
+    // Step-up (MCP authorization): a tool beyond this connection's profile tells the client which scope it lacks.
     const called = calledTool(req.body);
-    if (token.profile === "read" && called && !catalogue.some((t) => t.name === called)) {
-      const wider = narrowAiPolicy(person.aiPolicy, { ...token.connection, profile: "write-propose" });
-      const all = buildCatalogue(registry, "write-propose", { enabled: true, betaTools }, wider);
-      if (all.some((t) => t.name === called)) {
+    if (called && !catalogue.some((t) => t.name === called)) {
+      for (const profile of STEP_UP[token.profile]) {
+        const wider = narrowAiPolicy(person.aiPolicy, { ...token.connection, profile });
+        if (!buildCatalogue(registry, profile, { enabled: true, betaTools }, wider).some((t) => t.name === called)) continue;
         return reply
           .code(403)
           .header(
             "www-authenticate",
-            `Bearer error="insufficient_scope", scope="mcp:read mcp:write-propose", resource_metadata="${resourceMetadataUrl}", error_description="this tool needs a connection that may propose changes"`,
+            `Bearer error="insufficient_scope", scope="${scopeFor(profile)}", resource_metadata="${resourceMetadataUrl}", error_description="this tool needs a connection with ${profile}"`,
           )
-          .send({ jsonrpc: "2.0", id: rpcId(req.body), error: { code: -32001, message: "insufficient scope: mcp:write-propose" } });
+          .send({ jsonrpc: "2.0", id: rpcId(req.body), error: { code: -32001, message: `insufficient scope: mcp:${profile}` } });
       }
     }
 

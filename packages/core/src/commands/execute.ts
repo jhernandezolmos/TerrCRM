@@ -1,4 +1,4 @@
-import { can, unwritableFields, type ActorContext, type Sensitivity } from "../context.js";
+import { can, maySchemaPropose, unwritableFields, type ActorContext, type Sensitivity } from "../context.js";
 import { TerrError } from "../errors.js";
 import { HUMAN_ONLY_ACTIONS, type CommandDefinition, type CommandRegistry, type CommandServices, type NestedActor, type Queryable, type WritePolicy } from "./registry.js";
 
@@ -55,10 +55,17 @@ export async function executeCommand(
   const input = parsed.data;
   const objectType = def.objectTypeOf?.(input) ?? def.objectType;
 
+  // Schema proposals by agents (D21): an admin command that agents may propose, from one allowed to propose schema.
+  let schemaProposal = false;
   if ((HUMAN_ONLY_ACTIONS.includes(def.rbacAction) || def.humanOnly) && (actor.actorType !== "user" || actor.limit !== undefined)) {
-    throw new TerrError("forbidden", `only a signed-in user may ${def.humanOnly ? `run ${def.name}` : def.rbacAction} (not ${actor.actorType})`);
+    if (!def.agentProposable || def.humanOnly || !maySchemaPropose(actor)) {
+      throw new TerrError("forbidden", `only a signed-in user may ${def.humanOnly ? `run ${def.name}` : def.rbacAction} (not ${actor.actorType})`);
+    }
+    const withheld = def.agentProposable.withheld.filter((k) => (input as Record<string, unknown>)[k] !== undefined);
+    if (withheld.length > 0) throw new TerrError("forbidden", "only a person may set these", withheld);
+    schemaProposal = true;
   }
-  if (!def.authorizedInHandler && !can(actor, objectType, def.rbacAction)) {
+  if (!schemaProposal && !def.authorizedInHandler && !can(actor, objectType, def.rbacAction)) {
     throw new TerrError("forbidden", `${actor.actorType} may not ${def.rbacAction} ${objectType}`);
   }
 
@@ -70,7 +77,7 @@ export async function executeCommand(
       const denied = unwritableFields(actor, objectType, touched, sensitivities);
       if (denied.length > 0) throw new TerrError("forbidden", `may not change ${objectType} fields`, denied);
     }
-    const policy = await ports.resolvePolicy(def, actor);
+    const policy = schemaProposal ? "propose" : await ports.resolvePolicy(def, actor);
     if (policy === "propose") {
       const summary = opts.summary?.trim();
       if (!summary || summary.includes("\n")) {

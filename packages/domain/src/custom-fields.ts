@@ -191,6 +191,7 @@ export function fieldCommands(): CommandDefinition[] {
     ...admin,
     name: "field.create",
     kind: "create",
+    agentProposable: { withheld: ["sensitivity", "mcp_exposed", "ai_guidance"] },
     input: z.object({ object: z.string().regex(/^[a-z][a-z0-9_]*$/), api_name: z.string().regex(/^[a-z][a-z0-9_]*$/).max(63), type: z.enum(FIELD_TYPES), ...fieldInput }).strict(),
     handler: async ({ actor, db }, i) => {
       try {
@@ -240,6 +241,7 @@ export function fieldCommands(): CommandDefinition[] {
     ...admin,
     name: "field.update",
     kind: "update",
+    agentProposable: { withheld: ["sensitivity", "mcp_exposed", "ai_guidance"] },
     input: z.object({ id: z.uuid(), version: z.int().positive(), type: z.enum(FIELD_TYPES).optional(), ...fieldInput, label: label.optional() }).strict(),
     handler: async ({ db }, raw) => {
       const i = raw as Record<string, unknown> & { id: string; version: number; type?: FieldType; options?: FieldOptions };

@@ -53,6 +53,8 @@ async function sharesTeam(db: Queryable, actor: ActorContext, userId: string): P
 /** May this person decide the proposal? The record must also be visible to them (RLS through readFields). */
 async function canDecide(ctx: CommandContext, p: ProposalRow): Promise<boolean> {
   const { actor, db } = ctx;
+  // Schema proposals (D21): schema administrators only, whatever the approve permissions say.
+  if (p.target_object === "schema") return can(actor, "schema", "admin") === "all";
   const scope = can(actor, p.target_object, "approve");
   if (!scope) return false;
   if (scope === "all") return true;

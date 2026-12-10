@@ -8,8 +8,10 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { hashBearerToken, newBearerToken, uuidv7 } from "@terr/core";
 import type { Pool, PoolClient } from "pg";
 
-export type OAuthProfile = "read" | "write-propose";
-export const OAUTH_SCOPES = ["mcp:read", "mcp:write-propose"] as const;
+export type OAuthProfile = "read" | "write-propose" | "admin-propose";
+/** `mcp:admin-propose` (D21): also propose objects, fields and record types; a schema admin approves them. */
+export const OAUTH_SCOPES = ["mcp:read", "mcp:write-propose", "mcp:admin-propose"] as const;
+const PROFILE_RANK: Record<OAuthProfile, number> = { read: 0, "write-propose": 1, "admin-propose": 2 };
 /** Initial defaults, not measured. */
 export const OAUTH_LIMITS = { codeSeconds: 60, accessSeconds: 3600, refreshDays: 30, maxDcrClients: 10_000 } as const;
 
@@ -82,6 +84,7 @@ export function redirectMatches(registered: readonly string[], given: string): b
 }
 
 export function scopeFor(profile: OAuthProfile): string {
+  if (profile === "admin-propose") return "mcp:read mcp:write-propose mcp:admin-propose";
   return profile === "write-propose" ? "mcp:read mcp:write-propose" : "mcp:read";
 }
 
@@ -194,7 +197,7 @@ export class OAuthServer {
     if (scopes.some((s) => !(OAUTH_SCOPES as readonly string[]).includes(s))) return back("invalid_scope", `scopes: ${OAUTH_SCOPES.join(" ")}`);
     return {
       ok: true,
-      request: { client, redirectUri, codeChallenge: challenge, ...(state !== undefined ? { state } : {}), requested: scopes.includes("mcp:write-propose") ? "write-propose" : "read" },
+      request: { client, redirectUri, codeChallenge: challenge, ...(state !== undefined ? { state } : {}), requested: scopes.includes("mcp:admin-propose") ? "admin-propose" : scopes.includes("mcp:write-propose") ? "write-propose" : "read" },
     };
   }
 
@@ -215,7 +218,8 @@ export class OAuthServer {
     const days = narrowing.expiresInDays ?? null;
     if (!["own", "team", "all"].includes(recordScope)) throw new OAuthError("invalid_request", "record scope: own, team or all");
     if (days !== null && (!Number.isInteger(days) || days < 1 || days > 365)) throw new OAuthError("invalid_request", "the connection ends after 1 to 365 days, or never");
-    if (profile === "write-propose" && req.requested !== "write-propose") throw new OAuthError("invalid_scope", "the client did not ask to propose changes");
+    if (!(profile in PROFILE_RANK)) throw new OAuthError("invalid_request", "profile: read, write-propose or admin-propose");
+    if (PROFILE_RANK[profile] > PROFILE_RANK[req.requested]) throw new OAuthError("invalid_scope", "the client did not ask for that much");
     return this.#tx(async (c) => {
       const allowed = await c.query("select 1 from app.oauth_tenants($1) where tenant_id = $2", [userId, tenantId]);
       if (allowed.rows.length === 0) throw new OAuthError("access_denied", "not a member of that tenant, or MCP is off there", 403);

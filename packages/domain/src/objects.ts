@@ -55,6 +55,7 @@ export function objectCommands(): CommandDefinition[] {
     ...admin,
     name: "object.create",
     kind: "create",
+    agentProposable: { withheld: ["sharing_default", "ai_guidance"] },
     input: z.object({ api_name: objectName, label, ...settings }).strict(),
     handler: async ({ actor, db }, i) => {
       try {
@@ -77,6 +78,7 @@ export function objectCommands(): CommandDefinition[] {
     ...admin,
     name: "object.update",
     kind: "update",
+    agentProposable: { withheld: ["sharing_default", "ai_guidance"] },
     input: z.object({ id: z.uuid(), version: z.int().positive(), label: label.optional(), ...settings }).strict(),
     handler: async ({ db }, i) => {
       await assertTenantLanguage(db, { label: i.label });

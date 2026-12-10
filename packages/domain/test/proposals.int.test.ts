@@ -169,3 +169,48 @@ describe("approvals (C1)", () => {
     expect(out.result).toMatchObject({ subject: "Met at the fair", owner_id: REP_A });
   });
 });
+
+describe("schema proposals by agents (C6, D21)", () => {
+  async function designerFor(userId: string): Promise<ActorContext> {
+    const a = await loadActor(app, { tenantId: tenant, userId, actorType: "agent", agentId: "omy-schema", agentRole: "agent_schema_designer", clientId: "omy" });
+    if (!a) throw new Error("no agent actor");
+    return a;
+  }
+  const field = { object: "deal", api_name: "lead_source", type: "picklist", label: { en: "Lead source" }, options: { values: [{ value: "web", label: { en: "Web" } }, { value: "fair", label: { en: "Fair" } }] } };
+
+  it("an agent's schema change is always a proposal; only a schema admin approves it", async () => {
+    const out = await run(await designerFor(MANAGER_A), "field.create", field, { summary: "Track where deals come from" });
+    expect(out.status).toBe("pending_approval");
+    const pid = (out as { proposalId: string }).proposalId;
+    expect((await su.query("select target_object, command, agent_id from agent_proposals where id = $1", [pid])).rows[0]).toEqual({
+      target_object: "schema",
+      command: "field.create",
+      agent_id: "omy-schema",
+    });
+    expect((await su.query("select 1 from field_definitions where api_name = 'lead_source'")).rowCount).toBe(0);
+
+    // The manager it was made for approves deal proposals for the team, not schema changes.
+    await fails(run(await actor(MANAGER_A), "proposal.approve", { id: pid }), "forbidden");
+    const listed = await result<{ items: Rec[] }>(await actor(OWNER), "proposal.list", {});
+    expect(listed.items.find((p) => p.id === pid)).toMatchObject({ can_decide: true });
+    const done = await result<{ status: string; result: Rec }>(await actor(OWNER), "proposal.approve", { id: pid });
+    expect(done).toMatchObject({ status: "executed", result: { api_name: "lead_source" } });
+    const audit = await su.query("select user_id, agent_id, proposal_id from audit_log where command = 'field.create' order by seq desc limit 1");
+    expect(audit.rows[0]).toEqual({ user_id: OWNER, agent_id: "omy-schema", proposal_id: pid });
+  });
+
+  it("needs schema:propose on both the person and the agent; sharing, sensitivity and AI settings stay human", async () => {
+    // A rep may not propose schema (no schema:propose or schema:admin), even through the schema agent.
+    await fails(run(await designerFor(REP_A), "field.create", { ...field, api_name: "x1" }, { summary: "x" }), "forbidden");
+    // The drafter agent role lacks schema:propose.
+    await fails(run(await omyFor(MANAGER_A), "field.create", { ...field, api_name: "x2" }, { summary: "x" }), "forbidden");
+    const designer = await designerFor(OWNER);
+    await fails(run(designer, "field.create", { ...field, api_name: "x3", sensitivity: "normal" }, { summary: "x" }), "forbidden");
+    await fails(run(designer, "object.create", { api_name: "venue", label: { en: "Venue" }, sharing_default: "tenant_read" }, { summary: "x" }), "forbidden");
+    // Pipelines, assignments and AI settings are not proposable at all.
+    await fails(run(designer, "record_type.assign", { record_type_id: id(0xff), permission_set: "sales_rep" }, { summary: "x" }), "forbidden");
+    expect((await run(designer, "object.create", { api_name: "venue", label: { en: "Venue" } }, { summary: "Clubs we visit" })).status).toBe("pending_approval");
+    // No summary, no proposal.
+    await fails(run(designer, "object.create", { api_name: "venue2", label: { en: "Venue 2" } }), "validation_failed");
+  });
+});

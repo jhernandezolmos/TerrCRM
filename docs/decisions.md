@@ -238,7 +238,7 @@ Open questions sit in the table at the end, with the milestone they block. Style
   approve tool anywhere; restricted fields never exposed.
 - Supersedes domain-model §5 "proposing custom fields over MCP is post-MVP" and the §11 row "not available to MCP or
   Omy" for objects, fields and record types (pipelines and stages stay admin-only for now).
-- To build (Claude, for review): in milestone C with the MCP transport, as an `admin-propose` MCP profile and an
+- Built in C6 (D36). Original plan: in milestone C with the MCP transport, as an `admin-propose` MCP profile and an
   agent-role permission; the command layer then lets schema commands through for agents only as proposals (today
   `admin` is human-only, so the executor refuses them). A CLI `deploy` of config bundles (humans, CI) comes with B10.
 
@@ -557,6 +557,27 @@ Open questions sit in the table at the end, with the milestone they block. Style
   would otherwise reach past a permission limit: an `own` connection never sees a record shared with its person.
   `schema.describe` and pipelines stay readable by every connection (configuration, not records).
 - **Not yet:** a page to narrow connections (milestone D; commands today); objects chosen on the consent page.
+
+## D36 — 2026-12-10 — Schema proposals by agents: how D21 is built (C6) [new]
+- Builds Juan's D21. The mechanics are Claude's design, **[new] for Juan's review**.
+- **New permission action `propose`**, used only as `schema:propose:all` (never granted through `*`). An agent may
+  propose a schema change only when all three hold: its person may administer or propose schema (`schema:admin` or
+  `schema:propose`), its agent role or connection holds `schema:propose:all`, and the AI policy lets `schema` be
+  proposed. Then `object.create/update`, `field.create/update` and `record_type.create/update` always become
+  proposals (never run directly), with the usual one-line summary.
+- **Who gets it by default:** owners and admins (through `*:admin:all`); `sales_manager` gains `schema:propose:all`
+  (proposal for review: managers' assistants can suggest fields); a new agent role `agent_schema_designer`
+  (`*:read:all`, `schema:propose:all`) for Omy; and a third MCP profile `admin-propose` (`mcp:admin-propose` in
+  OAuth; write-propose plus the six schema tools). Reps cannot propose schema, even with an `admin-propose` token.
+- **Approval:** only people with `schema:admin` (all scope) decide schema proposals, whatever their approve
+  permissions; approving runs the command as them, with every check, the audit naming agent, client and proposal.
+- **Stays with people:** in a proposal, `sharing_default`, `sensitivity`, `mcp_exposed` and `ai_guidance` are
+  refused (sharing, field protection, AI exposure, and text later fed to AI). Pipelines, stages, record type
+  assignments, roles, deletes and AI settings are not proposable at all.
+- **Step-up:** a connection calling a tool beyond its profile gets 403 `insufficient_scope` naming the narrowest
+  profile that has it (`mcp:write-propose`, or `mcp:admin-propose` for schema tools).
+- **Not yet:** a schema-proposal view in the UI (milestone D; `proposal.list` shows them today); proposals that
+  bundle several fields (one record per proposal, rule 6).
 
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |

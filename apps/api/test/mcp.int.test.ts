@@ -254,6 +254,36 @@ describe("connection profiles (C5)", () => {
   });
 });
 
+describe("schema proposals over MCP (C6, D21)", () => {
+  it("an admin-propose connection proposes objects and fields; nothing changes until a schema admin approves", async () => {
+    const t = (await result<{ token: string }>(OWNER, "mcp_token.create", { label: "schema", profile: "admin-propose" })).token;
+    const names = await toolNames(t);
+    expect(names).toEqual(expect.arrayContaining(["object_create", "field_create", "field_update", "record_type_create", "account_update"]));
+    expect(names).not.toContain("record_type_assign");
+    const out = await tool(t, "field_create", { object: "account", api_name: "tier", type: "text", label: { en: "Tier" }, summary: "Accounts need a tier" });
+    const pid = (out.result as { structuredContent: { proposal_id: string } }).structuredContent.proposal_id;
+    expect((await su.query("select target_object, command from agent_proposals where id = $1", [pid])).rows[0]).toEqual({ target_object: "schema", command: "field.create" });
+    expect((await su.query("select 1 from field_definitions where api_name = 'tier'")).rowCount).toBe(0);
+    // Human-only settings are refused in a proposal.
+    const withheld = await tool(t, "object_create", { api_name: "venue", label: { en: "Venue" }, sharing_default: "tenant_read", summary: "x" });
+    expect(withheld).toMatchObject({ result: { isError: true, structuredContent: { error: "forbidden" } } });
+    expect(await result(OWNER, "proposal.approve", { id: pid })).toMatchObject({ status: "executed" });
+  });
+
+  it("a narrower connection is told the scope it lacks; a person without schema rights cannot propose", async () => {
+    const write = (await result<{ token: string }>(OWNER, "mcp_token.create", { label: "w", profile: "write-propose" })).token;
+    expect(await toolNames(write)).not.toContain("object_create");
+    const res = await rpc(write, "tools/call", { name: "object_create", arguments: { api_name: "venue", label: { en: "Venue" }, summary: "x" } });
+    expect(res.statusCode).toBe(403);
+    expect(res.headers["www-authenticate"]).toContain('scope="mcp:read mcp:write-propose mcp:admin-propose"');
+
+    // The rep's token may carry the profile, but the rep holds neither schema:propose nor schema:admin.
+    const rep = (await result<{ token: string }>(REP, "mcp_token.create", { label: "rep schema", profile: "admin-propose" })).token;
+    const refused = await tool(rep, "object_create", { api_name: "venue", label: { en: "Venue" }, summary: "x" });
+    expect(refused).toMatchObject({ result: { isError: true, structuredContent: { error: "forbidden" } } });
+  });
+});
+
 function fails(p: Promise<unknown>, code: string) {
   return expect(p).rejects.toMatchObject({ code });
 }

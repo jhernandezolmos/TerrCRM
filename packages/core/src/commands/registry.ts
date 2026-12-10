@@ -69,6 +69,12 @@ export interface CommandDefinition<I extends z.ZodType = z.ZodType, O = unknown>
   mcp?: McpExposure;
   /** Web UI / signed-in people only, whatever the action: never MCP, Omy or a limited actor (e.g. CSV import). */
   humanOnly?: boolean;
+  /**
+   * A schema admin command agents may PROPOSE (D21): from an agent or MCP connection holding `schema:propose`, the
+   * call always becomes a proposal for a `schema:admin` person; `withheld` inputs (sharing, sensitivity, AI
+   * exposure and guidance) stay human-only and are refused in a proposal.
+   */
+  agentProposable?: { withheld: readonly string[] };
   /** What the audit log keeps of the input (e.g. a file's hash instead of its contents). Default: the input. */
   auditInput?(input: z.infer<I>): unknown;
   /** What the audit log keeps of the result (e.g. counts instead of an export). Default: the result. */
@@ -108,7 +114,10 @@ export class CommandRegistry {
     if (this.#commands.has(def.name)) throw new Error(`duplicate command: ${def.name}`);
     if (
       def.mcp &&
-      (MCP_FORBIDDEN_KINDS.includes(def.kind) || HUMAN_ONLY_ACTIONS.includes(def.rbacAction) || def.humanOnly || MCP_FORBIDDEN_NAME_PATTERN.test(def.name))
+      (MCP_FORBIDDEN_KINDS.includes(def.kind) ||
+        (HUMAN_ONLY_ACTIONS.includes(def.rbacAction) && !(def.agentProposable && def.mcp.profile === "admin-propose")) ||
+        def.humanOnly ||
+        MCP_FORBIDDEN_NAME_PATTERN.test(def.name))
     ) {
       throw new Error(`command ${def.name} may not be exposed over MCP`);
     }

@@ -141,6 +141,7 @@ export function recordTypeCommands(): CommandDefinition[] {
     ...admin,
     name: "record_type.create",
     kind: "create",
+    agentProposable: { withheld: [] },
     input: z.object({ object: objectName, api_name: z.string().regex(/^[a-z][a-z0-9_]*$/).max(63), label, ...rules }).strict(),
     handler: async ({ actor, db }, i) => {
       try {
@@ -175,6 +176,7 @@ export function recordTypeCommands(): CommandDefinition[] {
     ...admin,
     name: "record_type.update",
     kind: "update",
+    agentProposable: { withheld: [] },
     input: z.object({ id: z.uuid(), version: z.int().positive(), label: label.optional(), ...rules }).strict(),
     handler: async ({ db }, raw) => {
       const i = raw as Record<string, unknown> & { id: string; version: number; picklist_values?: Record<string, string[]>; required_fields?: string[] };

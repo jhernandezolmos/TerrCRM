@@ -5,9 +5,10 @@
  */
 export type ActorType = "user" | "agent" | "api_token" | "oauth_client" | "system";
 
-export type RbacAction = "read" | "create" | "update" | "delete" | "share" | "approve" | "export" | "admin";
+/** `propose` (D21): agents may propose schema changes (`schema:propose:all`); only `schema:admin` applies them. */
+export type RbacAction = "read" | "create" | "update" | "delete" | "share" | "approve" | "export" | "admin" | "propose";
 export type RbacScope = "own" | "team" | "all";
-export const RBAC_ACTIONS: readonly RbacAction[] = ["read", "create", "update", "delete", "share", "approve", "export", "admin"];
+export const RBAC_ACTIONS: readonly RbacAction[] = ["read", "create", "update", "delete", "share", "approve", "export", "admin", "propose"];
 export const RBAC_SCOPES: readonly RbacScope[] = ["own", "team", "all"];
 
 /** e.g. "deal:update:team"; object "*" = every object in the tenant. */
@@ -36,7 +37,8 @@ export interface AiPolicy {
 
 /** How one MCP connection or token is narrowed (D35). Never wider than its person or the tenant's AI policy. */
 export interface ConnectionProfile {
-  profile: "read" | "write-propose";
+  /** `admin-propose` = write-propose plus schema proposals (D21). */
+  profile: "read" | "write-propose" | "admin-propose";
   /** null = every object the AI policy allows; else object -> read / propose. */
   objects: Readonly<Record<string, "read" | "propose">> | null;
   recordScope: RbacScope;
@@ -48,8 +50,8 @@ const CONNECTION_META_OBJECTS = ["schema", "pipeline"] as const;
 /** The permission limit a connection puts on its person (an actor's `limit`). */
 export function connectionLimit(c: ConnectionProfile): Permission[] {
   const scope = c.recordScope;
-  const write = c.profile === "write-propose";
-  const meta = CONNECTION_META_OBJECTS.map((o) => `${o}:read:all` as Permission);
+  const write = c.profile !== "read";
+  const meta: Permission[] = [...CONNECTION_META_OBJECTS.map((o) => `${o}:read:all` as Permission), ...(c.profile === "admin-propose" ? ["schema:propose:all" as const] : [])];
   if (!c.objects) return [`*:read:${scope}`, ...(write ? [`*:create:${scope}` as const, `*:update:${scope}` as const] : []), ...meta];
   const perms: Permission[] = [...meta];
   for (const [obj, access] of Object.entries(c.objects)) {
@@ -65,12 +67,13 @@ const minAccess = (a: AiObjectAccess, b: AiObjectAccess): AiObjectAccess => (AI_
 /** The tenant's AI policy narrowed by a connection: per object the lowest of the two, capped by the profile. */
 export function narrowAiPolicy(base: AiPolicy | undefined, c: ConnectionProfile): AiPolicy {
   const policy: AiPolicy = base ?? { objects: new Map(), blockedFields: new Set(), personalData: false };
-  const cap: AiObjectAccess = c.profile === "write-propose" ? "propose" : "read";
+  const cap: AiObjectAccess = c.profile === "read" ? "read" : "propose";
   const baseAccess = (o: string) => policy.objects.get(o) ?? policy.defaultAccess ?? "propose";
   const objects = new Map<string, AiObjectAccess>();
   if (c.objects) {
     for (const [o, a] of Object.entries(c.objects)) objects.set(o, minAccess(minAccess(baseAccess(o), a), cap));
     for (const o of CONNECTION_META_OBJECTS) objects.set(o, "read");
+    if (c.profile === "admin-propose") objects.set("schema", minAccess(baseAccess("schema"), "propose"));
   } else {
     for (const [o, a] of policy.objects) objects.set(o, minAccess(a, cap));
   }
@@ -141,6 +144,19 @@ export function can(ctx: ActorContext, objectType: string, action: RbacAction): 
   const cap = bestScope(ctx.limit, objectType, action);
   if (!cap) return null;
   return SCOPE_RANK[own] <= SCOPE_RANK[cap] ? own : cap;
+}
+
+/**
+ * May this agent or connection PROPOSE schema changes (D21)? Never applies them: the command layer turns the call
+ * into a proposal that only a `schema:admin` person can approve. Needs all three: the person may administer or
+ * propose schema, the agent role or connection holds `schema:propose:all` (never via `*`), and the AI policy lets
+ * `schema` be proposed.
+ */
+export function maySchemaPropose(ctx: ActorContext): boolean {
+  if (!ctx.limit) return false; // people run schema commands themselves; an agent always has a limit
+  if (aiObjectAccess(ctx, "schema") !== "propose") return false;
+  const person = bestScope(ctx.permissions, "schema", "propose") === "all" || bestScope(ctx.permissions, "schema", "admin") === "all";
+  return person && ctx.limit.has("schema:propose:all");
 }
 
 /** Tenant administrator: `*:admin:all`. */

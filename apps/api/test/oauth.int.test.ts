@@ -214,6 +214,13 @@ describe("OAuth for MCP clients (C4)", () => {
     expect(page.body).toContain('value="write-propose"');
     const readOnly = await get(`/oauth/authorize?${authorizeQuery(challenge)}`, cookie);
     expect(readOnly.body).not.toContain('value="write-propose"');
+    expect(page.body).not.toContain('value="admin-propose"');
+    const schema = await get(`/oauth/authorize?${authorizeQuery(challenge, { scope: "mcp:read mcp:admin-propose" })}`, cookie);
+    expect(schema.body).toContain('value="admin-propose"');
+    // A client that asked only to read cannot be given more by a tampered form.
+    const tampered = await form("/oauth/authorize", { query: authorizeQuery(challenge), decision: "allow", profile: "admin-propose", tenant_id: T1 }, { origin: ORIGIN, cookie: `${COOKIE}=${cookie}` });
+    expect(tampered.statusCode).toBe(400);
+    expect(tampered.headers.location).toBeUndefined();
 
     // Consent posts come from Terr only; deny goes back to the client.
     expect((await form("/oauth/authorize", { query, decision: "allow", profile: "read", tenant_id: T1 }, { cookie: `${COOKIE}=${cookie}` })).statusCode).toBe(403);

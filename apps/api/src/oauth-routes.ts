@@ -102,7 +102,8 @@ export async function oauthRoutes(app: FastifyInstance, { config, auth, oauth }:
         clientName: check.request.client.name,
         redirectHost: new URL(check.request.redirectUri).host,
         tenants,
-        canPropose: check.request.requested === "write-propose",
+        canPropose: check.request.requested !== "read",
+        canProposeSchema: check.request.requested === "admin-propose",
       }),
     );
   }
@@ -142,7 +143,7 @@ export async function oauthRoutes(app: FastifyInstance, { config, auth, oauth }:
     const session = await requireSession(auth, config, req);
     if (!session) return html(reply, 401, loginPage(query, r.client.name, "Your sign-in expired. Sign in again."));
     if (f.decision !== "allow") return redirect(reply, r.redirectUri, { error: "access_denied", ...state });
-    const profile: OAuthProfile = f.profile === "write-propose" ? "write-propose" : "read";
+    const profile: OAuthProfile = f.profile === "admin-propose" || f.profile === "write-propose" ? f.profile : "read";
     try {
       const recordScope = f.record_scope === "own" || f.record_scope === "team" ? f.record_scope : "all";
       const expiresInDays = f.expires === "never" ? null : Number(f.expires ?? "90");
