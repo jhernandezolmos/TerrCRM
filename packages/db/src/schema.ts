@@ -874,3 +874,50 @@ export const mcpTokens = pgTable(
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
 );
+
+// OAuth authorization server (0022, D34). Tokens and codes are stored as SHA-256 only.
+export const oauthClients = pgTable("oauth_clients", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  redirectUris: text("redirect_uris").array().notNull(),
+  registeredVia: text("registered_via", { enum: ["dcr", "operator"] }).notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  lastUsedAt: ts("last_used_at"),
+});
+
+export const oauthGrants = pgTable(
+  "oauth_grants",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    id: uuid("id").notNull(),
+    clientId: text("client_id").notNull(),
+    clientName: text("client_name").notNull(),
+    userId: uuid("user_id").notNull(),
+    profile: text("profile", { enum: ["read", "write-propose"] }).notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    lastUsedAt: ts("last_used_at"),
+    revokedAt: ts("revoked_at"),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
+);
+
+export const oauthCodes = pgTable("oauth_codes", {
+  codeHash: bytea("code_hash").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  grantId: uuid("grant_id").notNull(),
+  redirectUri: text("redirect_uri").notNull(),
+  codeChallenge: text("code_challenge").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  expiresAt: ts("expires_at").notNull(),
+  usedAt: ts("used_at"),
+});
+
+export const oauthTokens = pgTable("oauth_tokens", {
+  tokenHash: bytea("token_hash").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  grantId: uuid("grant_id").notNull(),
+  kind: text("kind", { enum: ["access", "refresh"] }).notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  expiresAt: ts("expires_at").notNull(),
+  usedAt: ts("used_at"),
+});

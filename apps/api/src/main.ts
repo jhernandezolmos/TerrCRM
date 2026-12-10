@@ -1,4 +1,4 @@
-import { AuthService, parseAuthKey } from "@terr/auth";
+import { AuthService, OAuthServer, parseAuthKey } from "@terr/auth";
 import { createLogger } from "@terr/core";
 import { rlsSelfCheck } from "@terr/db";
 import { domainRegistry } from "@terr/domain";
@@ -31,7 +31,9 @@ const services = {
   // Admins add people (member.invite, D12).
   ...(auth ? { inviteUser: (email: string, name: string, by: string) => auth.inviteToTenant(email, name, by) } : {}),
 };
-const app = await buildServer({ config, registry: domainRegistry(), services, ...(pool ? { pool } : {}), ...(auth ? { auth } : {}) });
+// OAuth for MCP clients (D34): issuer = the public origin, the one resource = /mcp.
+const oauth = systemPool ? new OAuthServer({ pool: systemPool, issuer: config.TERR_PUBLIC_URL, resource: `${config.TERR_PUBLIC_URL}/mcp` }) : undefined;
+const app = await buildServer({ config, registry: domainRegistry(), services, ...(pool ? { pool } : {}), ...(auth ? { auth } : {}), ...(oauth ? { oauth } : {}) });
 await app.listen({ port: config.TERR_PORT, host: config.TERR_HOST });
 log.info("api listening", { port: config.TERR_PORT, db: Boolean(pool), auth: Boolean(auth) });
 

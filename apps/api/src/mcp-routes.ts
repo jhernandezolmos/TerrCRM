@@ -2,8 +2,8 @@
  * MCP over Streamable HTTP at `/mcp` (C3, D33), stateless: each POST carries one JSON-RPC message and gets one JSON
  * answer; GET (server-sent events) and DELETE (sessions) are not offered (405).
  *
- * Who calls: a bearer token. Today that is a personal access token (`terr_pat_…`, made by a person in Terr); OAuth
- * clients follow with the authorization server (D30). The token acts as its person, capped by its profile
+ * Who calls: a bearer token: a personal access token (`terr_pat_…`, made by a person in Terr, D33) or an OAuth access
+ * token (`terr_at_…`, D34). The token acts as its person, capped by its profile
  * (`read` / `write-propose`), the tenant's switch (MCP is off by default) and the tenant's AI policy (D31). Every write
  * becomes a proposal. Limits: per IP before auth, then per token (60/min, burst 10) with 429 + Retry-After.
  * Nothing from a body is logged.
@@ -23,6 +23,27 @@ const PROFILE_LIMITS: Record<"read" | "write-propose", readonly Permission[]> = 
   read: ["*:read:all"],
   "write-propose": ["*:read:all", "*:create:all", "*:update:all"],
 };
+
+type Profile = "read" | "write-propose";
+interface ResolvedToken {
+  tenantId: string;
+  userId: string;
+  profile: Profile;
+  actorType: "api_token" | "oauth_client";
+  /** In audit entries and proposals: `pat:<token id>` or the OAuth client id. */
+  clientId: string;
+  /** Rate-limit key: per token, or per OAuth connection (so refreshing does not reset it). */
+  key: string;
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+function calledTool(body: unknown): string | undefined {
+  if (!isObject(body) || body.method !== "tools/call" || !isObject(body.params)) return undefined;
+  return typeof body.params.name === "string" ? body.params.name : undefined;
+}
+function rpcId(body: unknown): string | number | null {
+  return isObject(body) && (typeof body.id === "string" || typeof body.id === "number") ? body.id : null;
+}
 
 export interface McpRoutesOptions {
   config: Config;
@@ -67,14 +88,10 @@ export async function mcpRoutes(app: FastifyInstance, { config, pool, registry, 
     const auth = req.headers.authorization ?? "";
     const bearer = /^Bearer ([A-Za-z0-9_\-.~+/]+=*)$/.exec(auth)?.[1];
     if (!bearer) return unauthorized(reply);
-    const { rows } = await pool.query<{ tenant_id: string; token_id: string; user_id: string; profile: "read" | "write-propose" }>(
-      "select * from app.resolve_mcp_token($1)",
-      [hashBearerToken(bearer)],
-    );
-    const token = rows[0];
+    const token = await resolve(bearer);
     if (!token) return unauthorized(reply, "invalid_token");
 
-    const limit = tokenLimiter.take(`token:${token.token_id}`);
+    const limit = tokenLimiter.take(`token:${token.key}`);
     if (!limit.allowed) {
       return reply
         .code(429)
@@ -82,11 +99,30 @@ export async function mcpRoutes(app: FastifyInstance, { config, pool, registry, 
         .send({ jsonrpc: "2.0", id: null, error: { code: -32000, message: `rate limited: retry after ${limit.retryAfterSeconds} s` } });
     }
 
-    const person = await loadActor(pool, { tenantId: token.tenant_id, userId: token.user_id, actorType: "api_token", clientId: `pat:${token.token_id}` });
-    if (!person) return unauthorized(reply, "invalid_token"); // no longer a member
-    const actor = { ...person, limit: new Set(PROFILE_LIMITS[token.profile]) };
+    const actor = await loadActor(pool, {
+      tenantId: token.tenantId,
+      userId: token.userId,
+      actorType: token.actorType,
+      clientId: token.clientId,
+      limit: new Set(PROFILE_LIMITS[token.profile]),
+    });
+    if (!actor) return unauthorized(reply, "invalid_token"); // no longer a member
     const betaTools = await withActor(pool, actor, async (db) => (await db.query<{ b: boolean }>("select mcp_beta_tools as b from tenants where id = app.tenant_id()")).rows[0]?.b ?? false);
     const catalogue = buildCatalogue(registry, token.profile, { enabled: true, betaTools }, actor.aiPolicy);
+    // Step-up (MCP authorization): a read connection calling a proposal tool is told which scope it lacks.
+    const called = calledTool(req.body);
+    if (token.profile === "read" && called && !catalogue.some((t) => t.name === called)) {
+      const all = buildCatalogue(registry, "write-propose", { enabled: true, betaTools }, actor.aiPolicy);
+      if (all.some((t) => t.name === called)) {
+        return reply
+          .code(403)
+          .header(
+            "www-authenticate",
+            `Bearer error="insufficient_scope", scope="mcp:read mcp:write-propose", resource_metadata="${resourceMetadataUrl}", error_description="this tool needs a connection that may propose changes"`,
+          )
+          .send({ jsonrpc: "2.0", id: rpcId(req.body), error: { code: -32001, message: "insufficient scope: mcp:write-propose" } });
+      }
+    }
 
     const answer = await handleMcpMessage(req.body, {
       catalogue,
@@ -96,6 +132,25 @@ export async function mcpRoutes(app: FastifyInstance, { config, pool, registry, 
     if (!answer) return reply.code(202).send();
     return reply.code(200).header("content-type", "application/json").send(answer);
   });
+
+  /** A bearer token: a personal access token (D33) or an OAuth access token (D34). */
+  async function resolve(bearer: string): Promise<ResolvedToken | null> {
+    const hash = hashBearerToken(bearer);
+    if (bearer.startsWith("terr_pat_")) {
+      const { rows } = await pool.query<{ tenant_id: string; token_id: string; user_id: string; profile: Profile }>("select * from app.resolve_mcp_token($1)", [hash]);
+      const t = rows[0];
+      return t ? { tenantId: t.tenant_id, userId: t.user_id, profile: t.profile, actorType: "api_token", clientId: `pat:${t.token_id}`, key: `pat:${t.token_id}` } : null;
+    }
+    if (bearer.startsWith("terr_at_")) {
+      const { rows } = await pool.query<{ tenant_id: string; grant_id: string; user_id: string; client_id: string; profile: Profile }>(
+        "select * from app.resolve_oauth_token($1)",
+        [hash],
+      );
+      const t = rows[0];
+      return t ? { tenantId: t.tenant_id, userId: t.user_id, profile: t.profile, actorType: "oauth_client", clientId: t.client_id, key: `grant:${t.grant_id}` } : null;
+    }
+    return null;
+  }
 
   // No server-sent event stream and no sessions in this stateless server.
   const notAllowed = async (_req: unknown, reply: FastifyReply) => reply.code(405).header("allow", "POST").send({ error: "method_not_allowed" });

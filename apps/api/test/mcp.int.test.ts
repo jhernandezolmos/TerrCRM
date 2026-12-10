@@ -159,7 +159,11 @@ describe("MCP over HTTP (C3)", () => {
     expect(await tool(readToken, "account_get", { id: "00000000-0000-7000-8000-00000000dead" })).toMatchObject({
       result: { isError: true, structuredContent: { error: "not_found" } },
     });
-    expect((await rpc(readToken, "tools/call", { name: "account_create", arguments: { name: "X", summary: "x" } })).json().error.code).toBe(-32602);
+    // A read token calling a proposal tool is told the scope it lacks (step-up, D34).
+    const stepUp = await rpc(readToken, "tools/call", { name: "account_create", arguments: { name: "X", summary: "x" } });
+    expect(stepUp.statusCode).toBe(403);
+    expect(stepUp.headers["www-authenticate"]).toContain('error="insufficient_scope"');
+    expect((await rpc(readToken, "tools/call", { name: "account_delete", arguments: {} })).json().error.code).toBe(-32602);
 
     const proposed = await tool(writeToken, "account_update", { id: acc.id, version: 1, name: "Acme GmbH", summary: "Legal name from the website" });
     const proposalId = (proposed.result as { structuredContent: { proposal_id: string } }).structuredContent.proposal_id;

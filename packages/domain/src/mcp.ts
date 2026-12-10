@@ -85,7 +85,34 @@ export function mcpTokenCommands(): CommandDefinition[] {
     },
   });
 
-  return [create, list, revoke];
+  // Apps connected with OAuth (D34): each grant is one person's consent for one client in this tenant.
+  const grants = defineCommand({
+    ...people,
+    name: "oauth_grant.list",
+    kind: "read",
+    input: z.object({}).strict(),
+    handler: async ({ db }) => ({
+      items: (
+        await db.query(
+          "select id, client_id, client_name, profile, created_at, last_used_at, revoked_at, (revoked_at is null) as live from oauth_grants order by created_at desc",
+        )
+      ).rows,
+    }),
+  });
+
+  const disconnect = defineCommand({
+    ...people,
+    name: "oauth_grant.revoke",
+    kind: "update",
+    input: z.object({ id: z.uuid() }).strict(),
+    handler: async ({ db }, i) => {
+      const { rows } = await db.query("update oauth_grants set revoked_at = coalesce(revoked_at, now()) where id = $1 returning id, revoked_at", [i.id]);
+      if (!rows[0]) throw new TerrError("not_found", "connection not found");
+      return rows[0];
+    },
+  });
+
+  return [create, list, revoke, grants, disconnect];
 }
 
 /** Columns that are not fields an AI client needs (internal, generated or expanded elsewhere). */

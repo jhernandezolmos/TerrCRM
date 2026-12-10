@@ -170,8 +170,9 @@ app cannot return rows the user may not see.
 Over HTTP (D24) the web UI calls `POST /api/commands/<name>` with its session cookie: the actor is the signed-in
 person in their active tenant, with their membership re-read on every call; calls must come from Terr's own origin
 (CSRF); there is no other write path. MCP and Omy reach the same commands with their own limits (C, E).
-MCP (D33) calls `/mcp` with a bearer token: the person behind it, capped by the token's profile and the AI policy;
-every write is a proposal.
+MCP (D33) calls `/mcp` with a bearer token (a personal access token, or an OAuth access token from Terr's own
+authorization server, D34): the person behind it, capped by the token's profile and the AI policy; every write is a
+proposal. People see and end their tokens and connections; switching MCP off stops them all.
 
 Search (D25) follows the same rules: full text returns only readable rows and never searches a field the caller may
 not see (weight groups); semantic vectors are visible only with their activity, restricted fields are never embedded,

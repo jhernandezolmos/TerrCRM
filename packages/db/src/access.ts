@@ -48,6 +48,8 @@ export interface ActorRequest {
   clientId?: string;
   /** Agents: the agent role whose permissions cap the user's (e.g. agent_researcher). */
   agentRole?: string;
+  /** MCP clients and tokens (D33, D34): the profile's permissions that cap the user's. Not with agentRole. */
+  limit?: ReadonlySet<Permission>;
 }
 
 async function permissionsOf(o: Orm, which: SQL | undefined): Promise<Set<Permission>> {
@@ -117,6 +119,10 @@ export async function loadActor(pool: Pool, req: ActorRequest): Promise<ActorCon
       ...(req.clientId ? { clientId: req.clientId } : {}),
     };
     if (isExternalChannel(actor)) actor.aiPolicy = await loadAiPolicy(db);
+    if (req.limit) {
+      if (req.agentRole) throw new Error("an actor has one limit: agentRole or limit");
+      return { ...actor, limit: req.limit };
+    }
     if (req.agentRole) {
       const limit = await permissionsOf(o, and(eq(permissionSets.apiName, req.agentRole), eq(permissionSets.kind, "role")));
       if (limit.size === 0) return null; // unknown agent role: no access rather than the user's full rights

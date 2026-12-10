@@ -30,7 +30,7 @@ export function readCookie(req: FastifyRequest, name: string): string | undefine
   return undefined;
 }
 
-function setSessionCookie(reply: FastifyReply, config: Config, token: string | null): void {
+export function setSessionCookie(reply: FastifyReply, config: Config, token: string | null): void {
   const secure = config.TERR_PUBLIC_URL.startsWith("https://");
   const parts = [`${cookieName(config)}=${token ?? ""}`, "Path=/", "HttpOnly", "SameSite=Lax"];
   if (secure) parts.push("Secure");

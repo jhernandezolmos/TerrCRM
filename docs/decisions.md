@@ -515,6 +515,32 @@ Open questions sit in the table at the end, with the milestone they block. Style
   has been tried (spike 3 needs public HTTPS). The protocol versions follow the 2026-07-28 spec read for D31 and are
   NOT VERIFIED against real clients.
 
+## D34 — 2026-12-10 — Own OAuth 2.1 server for MCP clients, with minimal sign-in and consent pages (C4) [new]
+- Juan (2026-12-10): our own authorization server, not a library; minimal server-rendered pages until the web UI (D)
+  replaces them. The rest is Claude's design, **[new] for Juan's review**.
+- **Flow:** authorization code + PKCE (S256 only) for public clients (no client secrets); `resource` must be
+  `<public URL>/mcp` (RFC 8707); the redirect carries `iss` (RFC 9207); metadata at
+  `/.well-known/oauth-authorization-server` (RFC 8414) next to the protected-resource metadata (RFC 9728).
+- **Clients:** dynamic registration (RFC 7591) at `/oauth/register`: https redirects, or http on loopback (any port,
+  RFC 8252); at most 5 redirects; 10,000 registered clients at most and a per-IP limit (initial defaults, not
+  measured). Client ID metadata documents (CIMD) are not built yet (they need outbound fetches with the SSRF guard).
+- **Pages** (`/oauth/authorize`, `/oauth/login`): sign-in with password and authenticator code on one form (people who
+  have not set up an authenticator are sent to Terr first), then consent: the client's name and redirect host shown
+  as unverified, the workspace (only tenants with MCP on), and the profile: **read**, or **read and propose** if the
+  client asked for `mcp:write-propose`. No script; frames refused; posts only from Terr's origin; errors about an
+  unknown client or redirect are shown, never redirected. Design tokens and the canonical light logo.
+- **Grants and tokens:** a consent is a grant (one person, one client, one tenant, one profile), the "connection"
+  people see and end (`oauth_grant.list`, `oauth_grant.revoke`, people only). Opaque tokens stored as SHA-256 only
+  (D30): access `terr_at_` 1 hour; refresh `terr_rt_` 30 days, one use each (every refresh returns a new pair);
+  a reused refresh token or code revokes the grant. `/oauth/revoke` (RFC 7009): a refresh token ends the grant.
+- **At `/mcp`:** an access token is the person as an `oauth_client` actor with the client id in audit entries and
+  proposals, capped by the profile and the AI policy (D31); rate limit per grant. A read connection calling a
+  proposal tool gets 403 with `WWW-Authenticate: Bearer error="insufficient_scope", scope="mcp:read mcp:write-propose"`.
+  Switching MCP off for the tenant stops every token at once.
+- **Not yet:** CIMD; pre-registering clients by the operator (the table allows it, no CLI); per-connection object
+  limits and expiry (connection profiles, D31); a real client tried end to end (spike 3, needs public HTTPS);
+  cleaning up unused registrations. Token lifetimes are initial defaults, not measured.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

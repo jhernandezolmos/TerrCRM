@@ -1,12 +1,13 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import type { Pool } from "pg";
-import type { AuthService } from "@terr/auth";
+import type { AuthService, OAuthServer } from "@terr/auth";
 import type { CommandRegistry, CommandServices } from "@terr/core";
 import { rlsSelfCheck } from "@terr/db";
 import { TokenBucketLimiter } from "@terr/mcp";
 import { registerAuthRoutes } from "./auth-routes.js";
 import { commandRoutes } from "./command-routes.js";
 import { mcpRoutes } from "./mcp-routes.js";
+import { oauthRoutes } from "./oauth-routes.js";
 import type { Config } from "./config.js";
 
 export interface ServerDeps {
@@ -18,9 +19,11 @@ export interface ServerDeps {
   registry?: CommandRegistry;
   /** Handed to command handlers (e.g. the semantic search query embedder). */
   services?: CommandServices;
+  /** The OAuth authorization server for MCP clients (D34; terr_system). Needs auth for its sign-in page. */
+  oauth?: OAuthServer;
 }
 
-export async function buildServer({ config, pool, auth, registry, services }: ServerDeps): Promise<FastifyInstance> {
+export async function buildServer({ config, pool, auth, registry, services, oauth }: ServerDeps): Promise<FastifyInstance> {
   // Fastify's own logger is off: request bodies may hold PII. Use @terr/core createLogger with ids only.
   // Only Caddy (loopback / Docker's private network) may set X-Forwarded-For; otherwise a client could fake
   // its IP and dodge the per-IP rate limits.
@@ -31,6 +34,7 @@ export async function buildServer({ config, pool, auth, registry, services }: Se
   app.get("/healthz", async () => ({ status: "ok" }));
 
   if (auth) registerAuthRoutes(app, { config, auth, ...(pool ? { pool } : {}) });
+  if (auth && oauth) await app.register(oauthRoutes, { config, auth, oauth });
   if (auth && pool && registry) await app.register(commandRoutes, { prefix: "/api", config, auth, pool, registry, ...(services ? { services } : {}) });
 
   app.get("/readyz", async (_req, reply) => {
