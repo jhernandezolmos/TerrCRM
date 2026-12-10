@@ -6,6 +6,7 @@ import { rlsSelfCheck } from "@terr/db";
 import { TokenBucketLimiter } from "@terr/mcp";
 import { registerAuthRoutes } from "./auth-routes.js";
 import { commandRoutes } from "./command-routes.js";
+import { mcpRoutes } from "./mcp-routes.js";
 import type { Config } from "./config.js";
 
 export interface ServerDeps {
@@ -38,7 +39,7 @@ export async function buildServer({ config, pool, auth, registry, services }: Se
     return reply.code(check.ok ? 200 : 503).send({ status: check.ok ? "ok" : "rls_self_check_failed" });
   });
 
-  // RFC 9728 Protected Resource Metadata for the MCP endpoint (OAuth AS arrives in milestone C).
+  // RFC 9728 Protected Resource Metadata for the MCP endpoint (the OAuth AS follows in C; D30).
   app.get("/.well-known/oauth-protected-resource/mcp", async () => ({
     resource: `${config.TERR_PUBLIC_URL}/mcp`,
     authorization_servers: [config.TERR_PUBLIC_URL],
@@ -46,17 +47,21 @@ export async function buildServer({ config, pool, auth, registry, services }: Se
     bearer_methods_supported: ["header"],
   }));
 
-  // MCP endpoint placeholder: always 401 with resource_metadata until OAuth + transport land (milestone C).
-  app.all("/mcp", async (req, reply) => {
-    const decision = limiter.take(`ip:${req.ip}`);
-    if (!decision.allowed) {
-      return reply.code(429).header("retry-after", String(decision.retryAfterSeconds)).send({ error: "rate_limited" });
-    }
-    return reply
-      .code(401)
-      .header("www-authenticate", `Bearer resource_metadata="${resourceMetadataUrl}", scope="mcp:read"`)
-      .send({ error: "unauthorized" });
-  });
+  // MCP over Streamable HTTP (D33). Without a database: always 401 with the resource metadata.
+  if (pool && registry) {
+    await app.register(mcpRoutes, { config, pool, registry, ipLimiter: limiter, ...(services ? { services } : {}) });
+  } else {
+    app.all("/mcp", async (req, reply) => {
+      const decision = limiter.take(`ip:${req.ip}`);
+      if (!decision.allowed) {
+        return reply.code(429).header("retry-after", String(decision.retryAfterSeconds)).send({ error: "rate_limited" });
+      }
+      return reply
+        .code(401)
+        .header("www-authenticate", `Bearer resource_metadata="${resourceMetadataUrl}", scope="mcp:read"`)
+        .send({ error: "unauthorized" });
+    });
+  }
 
   return app;
 }

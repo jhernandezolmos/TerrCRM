@@ -1,0 +1,213 @@
+/**
+ * MCP over Streamable HTTP (C3, D33) on a REAL Postgres: a personal access token acts as its person, capped by its
+ * profile, the tenant switch and the AI policy; writes become proposals; tokens are revocable; 401/403/405/429 paths.
+ * Needs TERR_TEST_DATABASE_URL.
+ */
+import type { ActorContext } from "@terr/core";
+import { loadActor, migrate, runCommand, seedDefaultRoles } from "@terr/db";
+import { domainRegistry } from "@terr/domain";
+import type { FastifyInstance } from "fastify";
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { loadConfig } from "../src/config.js";
+import { buildServer } from "../src/server.js";
+
+const adminUrl = process.env.TERR_TEST_DATABASE_URL;
+if (!adminUrl) throw new Error("TERR_TEST_DATABASE_URL is required for real-Postgres tests");
+
+const ORIGIN = "https://crm.example.test";
+const dbName = `terr_mcp_${Date.now()}`;
+const T1 = "00000000-0000-7000-8000-000000000001";
+const OWNER = "00000000-0000-7000-8000-0000000000a1";
+const REP = "00000000-0000-7000-8000-0000000000a2";
+const registry = domainRegistry();
+
+let admin: pg.Client;
+let su: pg.Pool;
+let appRole: pg.Pool;
+let server: FastifyInstance;
+let ip = 0;
+let rpcId = 0;
+type Rec = Record<string, unknown>;
+
+const ignoreTeardownKill = (err: Error & { code?: string }) => {
+  if (err.code !== "57P01") throw err;
+};
+async function actor(userId: string): Promise<ActorContext> {
+  const a = await loadActor(appRole, { tenantId: T1, userId });
+  if (!a) throw new Error("no actor");
+  return a;
+}
+async function result<T = Rec>(userId: string, command: string, input: unknown): Promise<T> {
+  const out = await runCommand(appRole, registry, await actor(userId), command, input);
+  if (out.status !== "executed") throw new Error(out.status);
+  return out.result as T;
+}
+async function post(token: string | null, body: unknown, headers: Record<string, string> = {}, sameIp = false) {
+  if (!sameIp) ip++;
+  return server.inject({
+    method: "POST",
+    url: "/mcp",
+    payload: body as object,
+    remoteAddress: `198.51.100.${ip % 250}`,
+    headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers },
+  });
+}
+const rpc = (token: string, method: string, params: Rec = {}) => post(token, { jsonrpc: "2.0", id: ++rpcId, method, params });
+async function tool(token: string, name: string, args: Rec): Promise<Rec> {
+  const res = await rpc(token, "tools/call", { name, arguments: args });
+  expect(res.statusCode).toBe(200);
+  return res.json() as Rec;
+}
+async function toolNames(token: string): Promise<string[]> {
+  return ((await rpc(token, "tools/list")).json().result.tools as { name: string }[]).map((t) => t.name);
+}
+
+let writeToken = "";
+let readToken = "";
+let writeTokenId = "";
+
+beforeAll(async () => {
+  admin = new pg.Client({ connectionString: adminUrl });
+  await admin.connect();
+  for (const role of ["terr_owner", "terr_app", "terr_system"]) {
+    await admin.query(`do $$ begin create role ${role} nologin; exception when duplicate_object then null; end $$`);
+  }
+  await admin.query(`create database ${dbName}`);
+  const url = new URL(adminUrl);
+  url.pathname = `/${dbName}`;
+  su = new pg.Pool({ connectionString: url.toString() });
+  su.on("error", ignoreTeardownKill);
+  await migrate(su);
+  appRole = new pg.Pool({ connectionString: url.toString(), options: "-c role=terr_app" });
+  appRole.on("error", ignoreTeardownKill);
+  await su.query("insert into tenants (id, name) values ($1, 'one')", [T1]);
+  await seedDefaultRoles(su, T1);
+  for (const [u, role] of [
+    [OWNER, "owner"],
+    [REP, "sales_rep"],
+  ]) {
+    await su.query("insert into users (id, email, display_name) values ($1, $2, $2)", [u, `${role}@example.test`]);
+    await su.query("insert into memberships (tenant_id, user_id, role) values ($1, $2, $3)", [T1, u, role]);
+  }
+  server = await buildServer({ config: loadConfig({ TERR_PUBLIC_URL: ORIGIN }), pool: appRole, registry });
+  const w = await result<{ id: string; token: string }>(REP, "mcp_token.create", { label: "VS Code", profile: "write-propose" });
+  writeToken = w.token;
+  writeTokenId = w.id;
+  readToken = (await result<{ token: string }>(REP, "mcp_token.create", { label: "Claude" })).token;
+});
+
+afterAll(async () => {
+  await server?.close();
+  await appRole?.end();
+  await su?.end();
+  await admin?.query(`drop database if exists ${dbName} with (force)`);
+  await admin?.end();
+});
+
+describe("MCP over HTTP (C3)", () => {
+  it("tokens are shown once and stored only as a hash", async () => {
+    expect(writeToken).toMatch(/^terr_pat_[A-Za-z0-9_-]{43}$/);
+    const { rows } = await su.query("select token_hash, profile from mcp_tokens where id = $1", [writeTokenId]);
+    expect(rows[0].profile).toBe("write-propose");
+    expect(Buffer.from(rows[0].token_hash).toString("utf8")).not.toContain("terr_pat_");
+    expect(await result<{ items: Rec[] }>(REP, "mcp_token.list", {})).toMatchObject({ items: [{ label: "Claude", live: true }, { label: "VS Code", live: true }] });
+    expect((await result<{ items: Rec[] }>(OWNER, "mcp_token.list", {})).items).toEqual([]); // only your own
+    const audit = await su.query("select row_to_json(a) as entry from audit_log a where command = 'mcp_token.create'");
+    expect(audit.rows).toHaveLength(2);
+    expect(JSON.stringify(audit.rows)).not.toContain("terr_pat_");
+    const events = await su.query("select payload from outbox where type = 'mcp_token.create'");
+    expect(events.rows).toHaveLength(2);
+    expect(JSON.stringify(events.rows)).not.toContain("terr_pat_");
+  });
+
+  it("refuses until the tenant switches MCP on; then answers 401/403/405/400 as the spec asks", async () => {
+    const off = await rpc(writeToken, "initialize", { protocolVersion: "2025-06-18" });
+    expect(off.statusCode).toBe(401);
+    expect(off.headers["www-authenticate"]).toContain(`resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/mcp"`);
+    await fails(result(REP, "tenant.update_settings", { mcp_enabled: true }), "forbidden");
+    expect(await result(OWNER, "tenant.update_settings", { mcp_enabled: true })).toMatchObject({ mcp_enabled: true });
+
+    expect((await post(null, { jsonrpc: "2.0", id: 1, method: "ping" })).statusCode).toBe(401);
+    expect((await post("terr_pat_wrong", { jsonrpc: "2.0", id: 1, method: "ping" })).headers["www-authenticate"]).toContain('error="invalid_token"');
+    expect((await post(writeToken, { jsonrpc: "2.0", id: 1, method: "ping" }, { origin: "https://evil.example" })).statusCode).toBe(403);
+    expect((await post(writeToken, { jsonrpc: "2.0", id: 1, method: "ping" }, { "mcp-protocol-version": "1999-01-01" })).statusCode).toBe(400);
+    expect((await server.inject({ method: "GET", url: "/mcp" })).statusCode).toBe(405);
+
+    const init = await rpc(writeToken, "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
+    expect(init.json().result).toMatchObject({ protocolVersion: "2025-06-18", capabilities: { tools: { listChanged: false } }, serverInfo: { name: "terr" } });
+    expect((await post(writeToken, { jsonrpc: "2.0", method: "notifications/initialized" })).statusCode).toBe(202);
+    expect((await rpc(writeToken, "resources/list")).json().error.code).toBe(-32601);
+    expect((await post(writeToken, [{ jsonrpc: "2.0", id: 1, method: "ping" }])).json().error.code).toBe(-32600);
+  });
+
+  it("lists tools by profile: reads for `read`, proposals for `write-propose`, never deletes, shares, approvals or tokens", async () => {
+    const reads = await toolNames(readToken);
+    const writes = await toolNames(writeToken);
+    expect(reads).toContain("schema_describe");
+    expect(reads).toContain("account_get");
+    expect(reads).not.toContain("account_create");
+    expect(writes).toEqual(expect.arrayContaining(["account_create", "account_update", "deal_change_stage", "activity_create"]));
+    for (const name of [...reads, ...writes]) expect(name).not.toMatch(/delete|share|approve|export|import|mcp_token|ai_policy|proposal|member|config|dsr/);
+    const create = ((await rpc(writeToken, "tools/list")).json().result.tools as Rec[]).find((t) => t.name === "account_create")!;
+    expect(create).toMatchObject({ annotations: { readOnlyHint: false, destructiveHint: false }, inputSchema: { required: expect.arrayContaining(["summary"]) } });
+  });
+
+  it("reads run as the person; writes become proposals with the client in the audit trail", async () => {
+    const acc = await result<{ id: string }>(REP, "account.create", { name: "Acme" });
+    expect(await tool(readToken, "account_get", { id: acc.id })).toMatchObject({ result: { structuredContent: { name: "Acme" } } });
+    expect(await tool(readToken, "account_get", { id: "00000000-0000-7000-8000-00000000dead" })).toMatchObject({
+      result: { isError: true, structuredContent: { error: "not_found" } },
+    });
+    expect((await rpc(readToken, "tools/call", { name: "account_create", arguments: { name: "X", summary: "x" } })).json().error.code).toBe(-32602);
+
+    const proposed = await tool(writeToken, "account_update", { id: acc.id, version: 1, name: "Acme GmbH", summary: "Legal name from the website" });
+    const proposalId = (proposed.result as { structuredContent: { proposal_id: string } }).structuredContent.proposal_id;
+    expect(proposed).toMatchObject({ result: { structuredContent: { status: "pending_approval" } } });
+    expect(await result(REP, "account.get", { id: acc.id })).toMatchObject({ name: "Acme" });
+    const { rows } = await su.query("select client_id, principal_id, snapshot, summary from agent_proposals where id = $1", [proposalId]);
+    expect(rows[0]).toEqual({ client_id: `pat:${writeTokenId}`, principal_id: REP, snapshot: { name: "Acme" }, summary: "Legal name from the website" });
+    // A person approves it in Terr.
+    expect(await result(REP, "proposal.approve", { id: proposalId })).toMatchObject({ status: "executed" });
+    const audit = await su.query("select client_id, proposal_id from audit_log where command = 'account.update'");
+    expect(audit.rows).toEqual([{ client_id: `pat:${writeTokenId}`, proposal_id: proposalId }]);
+
+    // A write without a summary is refused as a tool error the model can fix.
+    expect(await tool(writeToken, "account_create", { name: "No summary" })).toMatchObject({ result: { isError: true, structuredContent: { error: "validation_failed" } } });
+  });
+
+  it("describes the schema and follows the AI policy", async () => {
+    const all = await tool(readToken, "schema_describe", {});
+    expect((all.result as { structuredContent: { objects: Rec[] } }).structuredContent.objects.map((o) => o.api_name)).toEqual(
+      expect.arrayContaining(["account", "contact", "deal"]),
+    );
+    const account = (await tool(readToken, "schema_describe", { object: "account" })).result as { structuredContent: { fields: Rec[] } };
+    const fields = account.structuredContent.fields.map((f) => f.api_name);
+    expect(fields).toEqual(expect.arrayContaining(["id", "name", "website", "version"]));
+    expect(fields).not.toContain("tenant_id");
+
+    await result(OWNER, "ai_policy.set_field", { object: "account", field: "website", access: "none" });
+    const blocked = (await tool(readToken, "schema_describe", { object: "account" })).result as { structuredContent: { fields: Rec[] } };
+    expect(blocked.structuredContent.fields.map((f) => f.api_name)).not.toContain("website");
+    await result(OWNER, "ai_policy.set_object", { object: "account", access: "none" });
+    expect((await toolNames(readToken)).filter((n) => n.startsWith("account_"))).toEqual([]);
+    await result(OWNER, "ai_policy.set_object", { object: "account", access: "propose" });
+  });
+
+  it("limits each token to a burst of 10, then 429 with Retry-After; revoked tokens stop at once", async () => {
+    const t = (await result<{ token: string }>(REP, "mcp_token.create", { label: "burst" })).token;
+    const codes: number[] = [];
+    for (let n = 0; n < 11; n++) codes.push((await rpc(t, "ping")).statusCode);
+    expect(codes.slice(0, 10).every((c) => c === 200)).toBe(true);
+    const limited = await rpc(t, "ping");
+    expect(limited.statusCode).toBe(429);
+    expect(Number(limited.headers["retry-after"])).toBeGreaterThan(0);
+
+    await result(REP, "mcp_token.revoke", { id: writeTokenId });
+    expect((await rpc(writeToken, "ping")).statusCode).toBe(401);
+  });
+});
+
+function fails(p: Promise<unknown>, code: string) {
+  return expect(p).rejects.toMatchObject({ code });
+}

@@ -9,6 +9,7 @@ import { bigint, boolean, customType, date, integer, jsonb, numeric, pgTable, pr
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 /** Generated full-text column (0016); read-only, never selected into command results. */
 const tsvector = customType<{ data: string }>({ dataType: () => "tsvector" });
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 /** pgvector column without a fixed size (one table for every embedding model, 0016). */
 const vector = customType<{ data: number[]; driverData: string }>({
   dataType: () => "vector",
@@ -854,4 +855,22 @@ export const aiExclusions = pgTable(
     createdBy: uuid("created_by"),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.objectType, t.recordId] })],
+);
+
+// MCP personal access tokens (0021, D33). Only the SHA-256 of a token is stored.
+export const mcpTokens = pgTable(
+  "mcp_tokens",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    id: uuid("id").notNull(),
+    userId: uuid("user_id").notNull(),
+    label: text("label").notNull(),
+    profile: text("profile", { enum: ["read", "write-propose"] }).notNull(),
+    tokenHash: bytea("token_hash").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    expiresAt: ts("expires_at").notNull(),
+    revokedAt: ts("revoked_at"),
+    lastUsedAt: ts("last_used_at"),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
 );

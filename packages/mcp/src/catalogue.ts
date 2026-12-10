@@ -39,6 +39,16 @@ export function annotationsFor(kind: CommandKind): ToolAnnotations {
 /** MCP tool names use underscores: "deal.update_stage" -> "deal_update_stage". */
 export const toolName = (command: string): string => command.replace(/\./g, "_");
 
+/** The command's input as JSON Schema; writes also take the one-line `summary` their proposal carries. */
+function inputSchemaFor(def: CommandDefinition): Record<string, unknown> {
+  const schema = z.toJSONSchema(def.input, { io: "input", unrepresentable: "any" }) as Record<string, unknown>;
+  if (def.kind === "read") return schema;
+  const properties = { ...((schema.properties as Record<string, unknown>) ?? {}), summary: SUMMARY_SCHEMA };
+  const required = [...new Set([...((schema.required as string[]) ?? []), "summary"])];
+  return { ...schema, type: "object", properties, required };
+}
+const SUMMARY_SCHEMA = { type: "string", minLength: 1, maxLength: 200, description: "One line for the person who approves this proposal." };
+
 /** Does the tenant's AI policy (D31) allow this tool at all? `none` hides an object's tools, `read` its writes. */
 function policyAllows(def: CommandDefinition, policy: AiPolicy | undefined): boolean {
   const access = policy?.objects.get(def.objectType) ?? "propose";
@@ -62,7 +72,7 @@ export function buildCatalogue(registry: CommandRegistry, profile: McpProfile, t
     .map((def) => ({
       name: toolName(def.name),
       description: def.mcp.description,
-      inputSchema: z.toJSONSchema(def.input) as Record<string, unknown>,
+      inputSchema: inputSchemaFor(def),
       annotations: annotationsFor(def.kind),
       command: def.name,
     }));

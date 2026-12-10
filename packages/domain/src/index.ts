@@ -1,4 +1,4 @@
-import { CommandRegistry } from "@terr/core";
+import { CommandRegistry, type CommandDefinition } from "@terr/core";
 import { accountSpec } from "./accounts.js";
 import { activityCommands } from "./activities.js";
 import { contactLinkCommands, contactSpec } from "./contacts.js";
@@ -13,6 +13,7 @@ import { dsrCommands } from "./dsr.js";
 import { memberCommands } from "./members.js";
 import { proposalCommands } from "./proposals.js";
 import { aiPolicyCommands } from "./ai-policy.js";
+import { mcpTokenCommands, schemaDescribeCommand, withMcpExposure } from "./mcp.js";
 import { semanticSearchCommands } from "./semantic.js";
 import { objectCommands } from "./objects.js";
 import { pipelineCommands } from "./pipelines.js";
@@ -39,6 +40,7 @@ export * from "./links.js";
 export * from "./members.js";
 export * from "./proposals.js";
 export * from "./ai-policy.js";
+export * from "./mcp.js";
 export * from "./objects.js";
 export * from "./pipelines.js";
 export * from "./record-links.js";
@@ -51,9 +53,12 @@ export * from "./tasks.js";
 /** Every domain command (milestone B). The API, MCP catalogue and Omy all build from this one registry. */
 export function domainRegistry(): CommandRegistry {
   const registry = new CommandRegistry();
-  for (const spec of [accountSpec, contactSpec, dealSpec, customRecordSpec]) for (const def of recordCommands(spec)) registry.register(def);
-  for (const def of [...contactLinkCommands(), ...dealCommands(), ...pipelineCommands(), ...activityCommands(), ...taskCommands(), ...fieldCommands(), ...recordTypeCommands(), ...objectCommands(), ...recordLinkCommands(), ...languageCommands(), ...duplicateCommands(), ...importCommands(), ...semanticSearchCommands(), ...dsrCommands(), ...configCommands(), ...memberCommands(), ...proposalCommands(), ...aiPolicyCommands()]) registry.register(def);
-  for (const obj of SHAREABLE_OBJECTS) for (const def of sharingCommands(obj)) registry.register(def);
-  for (const def of sharingCommands("record", true)) registry.register(def);
+  const defs: CommandDefinition[] = [];
+  for (const spec of [accountSpec, contactSpec, dealSpec, customRecordSpec]) defs.push(...recordCommands(spec));
+  defs.push(...contactLinkCommands(), ...dealCommands(), ...pipelineCommands(), ...activityCommands(), ...taskCommands(), ...fieldCommands(), ...recordTypeCommands(), ...objectCommands(), ...recordLinkCommands(), ...languageCommands(), ...duplicateCommands(), ...importCommands(), ...semanticSearchCommands(), ...dsrCommands(), ...configCommands(), ...memberCommands(), ...proposalCommands(), ...aiPolicyCommands(), ...mcpTokenCommands(), schemaDescribeCommand());
+  for (const obj of SHAREABLE_OBJECTS) defs.push(...sharingCommands(obj));
+  defs.push(...sharingCommands("record", true));
+  // MCP tools (D33) are marked here, in one list; the registry refuses any that may not be exposed.
+  for (const def of withMcpExposure(defs)) registry.register(def);
   return registry;
 }

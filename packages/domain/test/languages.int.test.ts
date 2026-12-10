@@ -92,11 +92,11 @@ const omy = async () => (await loadActor(app, { tenantId: T1, userId: REP_A, act
 
 describe("languages (B6)", () => {
   it("lets only tenant admins change the tenant's language and currency", async () => {
-    expect(await result(REP_A, "tenant.settings", {})).toEqual({ default_locale: "en", default_currency: null, semantic_search: false });
+    expect(await result(REP_A, "tenant.settings", {})).toEqual({ default_locale: "en", default_currency: null, semantic_search: false, mcp_enabled: false, mcp_beta_tools: false });
     await fails(run(REP_A, "tenant.update_settings", { default_locale: "es" }), "forbidden");
     await fails(run(SCHEMA_ADMIN, "tenant.update_settings", { default_locale: "es" }), "forbidden");
     await fails(run(OWNER, "tenant.update_settings", { default_locale: "fr" }), "validation_failed");
-    expect(await result(OWNER, "tenant.update_settings", { default_locale: "es", default_currency: "EUR" })).toEqual({ default_locale: "es", default_currency: "EUR", semantic_search: false });
+    expect(await result(OWNER, "tenant.update_settings", { default_locale: "es", default_currency: "EUR" })).toEqual({ default_locale: "es", default_currency: "EUR", semantic_search: false, mcp_enabled: false, mcp_beta_tools: false });
     // RLS backstop: a member's own transaction cannot change the tenant.
     const rep = await actor(REP_A);
     const n = await withActor(app, rep, async (db) => (await db.query("update tenants set default_locale = 'de' returning id")).rows.length);

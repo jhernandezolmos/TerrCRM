@@ -103,7 +103,8 @@ export function languageCommands(): CommandDefinition[] {
     rbacAction: "read",
     defaultPolicy: "auto",
     input: z.object({}).strict(),
-    handler: async ({ db }) => (await db.query("select default_locale, default_currency, semantic_search from tenants where id = app.tenant_id()")).rows[0],
+    handler: async ({ db }) =>
+      (await db.query("select default_locale, default_currency, semantic_search, mcp_enabled, mcp_beta_tools from tenants where id = app.tenant_id()")).rows[0],
   });
 
   /** Tenant admins only (human-only `admin`). Existing labels without the new language keep working (fallback). */
@@ -119,16 +120,25 @@ export function languageCommands(): CommandDefinition[] {
         default_currency: z.string().regex(/^[A-Z]{3}$/).nullable().optional(),
         /** Semantic search on activities (D25): the worker embeds their subjects and bodies with the local model. */
         semantic_search: z.boolean().optional(),
+        /** MCP for this tenant (off by default, D33); beta tools only when also opted in. */
+        mcp_enabled: z.boolean().optional(),
+        mcp_beta_tools: z.boolean().optional(),
       })
       .strict()
       .refine((v) => Object.values(v).some((x) => x !== undefined), "nothing to change"),
     handler: async ({ db }, i) => {
-      const changes = Object.entries({ default_locale: i.default_locale, default_currency: i.default_currency, semantic_search: i.semantic_search }).filter(
+      const changes = Object.entries({
+        default_locale: i.default_locale,
+        default_currency: i.default_currency,
+        semantic_search: i.semantic_search,
+        mcp_enabled: i.mcp_enabled,
+        mcp_beta_tools: i.mcp_beta_tools,
+      }).filter(
         ([, v]) => v !== undefined,
       );
       try {
         const { rows } = await db.query(
-          `update tenants set ${changes.map(([k], n) => `${k} = $${n + 1}`).join(", ")} where id = app.tenant_id() returning default_locale, default_currency, semantic_search`,
+          `update tenants set ${changes.map(([k], n) => `${k} = $${n + 1}`).join(", ")} where id = app.tenant_id() returning default_locale, default_currency, semantic_search, mcp_enabled, mcp_beta_tools`,
           changes.map(([, v]) => v),
         );
         if (!rows[0]) throw new TerrError("forbidden", "not allowed to change tenant settings");

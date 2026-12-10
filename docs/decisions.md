@@ -485,6 +485,36 @@ Open questions sit in the table at the end, with the milestone they block. Style
 - `proposal.get` hides fields the approver may not see (field rules and sensitivity) and lists them in `hidden_fields`.
 - Event `proposal.decided` carries only `{id, status}`.
 
+## D33 — 2026-12-10 — MCP over Streamable HTTP with personal access tokens (C3) [new]
+- `/mcp` serves the MCP tools over Streamable HTTP, **stateless**: one JSON-RPC message per POST, one JSON answer
+  (the transport allows `application/json`); no server-sent events, no sessions (GET and DELETE answer 405), no
+  batches. Methods: `initialize` (versions 2026-07-28, 2025-11-25, 2025-06-18, 2025-03-26; unknown -> newest),
+  `ping`, `tools/list`, `tools/call`; tools only (no resources, prompts or sampling). A hand-written handler in
+  `@terr/mcp` (`handleMcpMessage`, about 120 lines, unit-tested) instead of the SDK: the surface is this small and
+  stays under our control. Claude's design, **[new] for Juan's review**.
+- **Who calls:** a bearer token. Until the OAuth server lands: **personal access tokens** (`terr_pat_` + 256 random
+  bits), made, listed and revoked by a person in Terr (`mcp_token.create/list/revoke`, people only, never over MCP),
+  shown once, stored as SHA-256 only, at most 90 days and 20 live per person, profile `read` (default) or
+  `write-propose`. For scripts and local clients (e.g. VS Code); hosted connectors wait for OAuth (D30).
+- **Effective rights:** the person's rights ∩ the profile (`read` = `*:read:all`; `write-propose` adds create and
+  update) ∩ the tenant's AI policy (D31). The profile is set as the actor's `limit`, so human-only commands are
+  refused too. **Every write from an MCP client or API token is a proposal** (the write policy no longer allows
+  `auto` for them); write tools take a required one-line `summary` for the approver.
+- **Tenant switch:** MCP stays off by default; tenant admins switch it on (`tenant.update_settings` `mcp_enabled`,
+  `mcp_beta_tools`; before, only the platform operator could). Suspension still turns it off.
+- **Tools** (39): reads (get, list, search for accounts, contacts, deals, custom records, activities, tasks; timelines;
+  duplicate checks; pipelines; buying committee; stage history; `schema_describe`) and proposals (create and update of
+  those, `deal_change_stage`, `activity_create`, `task_complete`), listed once in `packages/domain/src/mcp.ts`.
+  `schema_describe` lists readable objects, or one object's fields with hidden fields left out (field rules,
+  sensitivity, AI policy).
+- **Checks per request:** per-IP limit, Origin (DNS rebinding: a browser may call only from Terr's origin),
+  `MCP-Protocol-Version`, token (live, tenant active with MCP on, person still a member), per-token limit 60/min
+  burst 10 with 429 + `Retry-After`. Tool errors are results with `isError`; internal errors say nothing more.
+- **Not yet:** OAuth clients (next C item; tokens and the protected-resource metadata are ready for it); auditing
+  every external read (D31); the tenant's `mcp_calls_per_minute` limit (D27) is not applied yet; no real MCP client
+  has been tried (spike 3 needs public HTTPS). The protocol versions follow the 2026-07-28 spec read for D31 and are
+  NOT VERIFIED against real clients.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|
