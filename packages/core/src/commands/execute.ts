@@ -1,4 +1,4 @@
-import { can, maySchemaPropose, unwritableFields, type ActorContext, type Sensitivity } from "../context.js";
+import { can, isExternalChannel, maySchemaPropose, unwritableFields, type ActorContext, type Sensitivity } from "../context.js";
 import { TerrError } from "../errors.js";
 import { HUMAN_ONLY_ACTIONS, type CommandDefinition, type CommandRegistry, type CommandServices, type NestedActor, type Queryable, type WritePolicy } from "./registry.js";
 
@@ -115,9 +115,30 @@ export async function executeCommand(
       input: def.auditInput ? def.auditInput(input) : input,
       result: def.auditResult ? def.auditResult(result) : result,
     });
+  } else if (isExternalChannel(actor)) {
+    // External reads (D31): which records an agent or MCP client read, never what they contain (no field values,
+    // no search text). The actor in the entry names the person, client and agent.
+    await ports.appendAudit(actor, { command: def.name, objectType, input: readAuditInput(input), result: readAuditResult(result) });
   }
   if (def.kind !== "read") {
     await ports.emitEvent(actor, { type: typeof def.event === "function" ? def.event(objectType) : (def.event ?? `${objectType}.${def.kind}`), payload: def.eventPayload ? def.eventPayload(result) : result });
   }
   return { status: "executed", result };
+}
+
+/** At most this many record ids per audited read (a list page is at most 200). */
+const READ_AUDIT_MAX_IDS = 500;
+
+/** A read's input for the audit: which parameters were given and the record id, never their values. */
+function readAuditInput(input: unknown): Record<string, unknown> {
+  const i = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  return { params: Object.keys(i).sort(), ...(typeof i.id === "string" ? { id: i.id } : {}) };
+}
+
+/** A read's result for the audit: the ids of the records returned and how many. */
+function readAuditResult(result: unknown): Record<string, unknown> {
+  const r = (result && typeof result === "object" ? result : {}) as Record<string, unknown>;
+  const rows: unknown[] = Array.isArray(r.items) ? r.items : Array.isArray(result) ? result : typeof r.id === "string" ? [r] : [];
+  const ids = rows.flatMap((x) => (x && typeof x === "object" && typeof (x as { id?: unknown }).id === "string" ? [(x as { id: string }).id] : []));
+  return { count: rows.length, ids: ids.slice(0, READ_AUDIT_MAX_IDS) };
 }

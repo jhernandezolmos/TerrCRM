@@ -579,6 +579,31 @@ Open questions sit in the table at the end, with the milestone they block. Style
 - **Not yet:** a schema-proposal view in the UI (milestone D; `proposal.list` shows them today); proposals that
   bundle several fields (one record per proposal, rule 6).
 
+## D37 — 2026-12-10 — Client ID Metadata Documents, and every external read audited (C7) [new]
+- Claude's design, **[new] for Juan's review**. Rules checked against draft-ietf-oauth-client-id-metadata-document-03
+  (2 November 2026) and the MCP authorization spec 2025-11-25 (which cites the draft's -00).
+- **CIMD:** an MCP client may use an https URL as its `client_id`; Terr fetches the JSON document there and needs no
+  registration (`client_id_metadata_document_supported: true` in the metadata). The MCP spec has clients prefer
+  this over dynamic registration.
+  - The URL: https, a path other than "/", no credentials, query or fragment, already in normal form (ids compare
+    as plain strings, so `:443` or `..` are refused); not Terr's own origin.
+  - The document: `client_id` equal to the URL; `client_name` and 1 to 5 `redirect_uris` (https or loopback);
+    public clients only (no secrets, auth method `none`); `authorization_code` and `code` if grant or response
+    types are listed. Redirects in requests must match the document (loopback ports excepted).
+  - Fetching: through the SSRF guard (now in `@terr/core`, shared with webhooks): public addresses only, address
+    literals included; no redirects; no cookies; at most 5 KB (the draft's recommendation); 5 s timeout. Only at
+    authorization, never at the token endpoint.
+  - Stored as a `cimd` client and trusted for its Cache-Control max-age, kept between 5 minutes and 24 hours. A
+    failed fetch is never stored; network trouble or a 5xx keeps the stored copy; a document whose `client_id` no
+    longer matches ends every connection of that client. At most 10,000 such clients.
+  - The consent page names the host that publishes the document next to where the app returns.
+  - Timeout, cache bounds and the client cap are initial defaults, not measured. Logos are not shown.
+- **External reads audited (D31):** every read by an agent or MCP client appends an audit entry with the person,
+  client, agent, the parameter names, and the ids and count of the records returned: never field values or search
+  text. At most 500 ids per entry. Cost per read at volume is NOT VERIFIED (one hash-chained insert each).
+- **Not yet:** a real client tried end to end (spike 3); private_key_jwt clients; refreshing documents in the
+  background; rate limits on first fetches beyond the client cap.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

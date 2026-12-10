@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPublicAddress } from "../src/ssrf.js";
+import { isPublicAddress } from "@terr/core";
 import { backoffMs, postWebhook } from "../src/webhooks.js";
 
 describe("SSRF guard", () => {

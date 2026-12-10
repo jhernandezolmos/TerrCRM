@@ -101,6 +101,8 @@ export async function oauthRoutes(app: FastifyInstance, { config, auth, oauth }:
         query,
         clientName: check.request.client.name,
         redirectHost: new URL(check.request.redirectUri).host,
+        // A client identified by its metadata document (D37): show whose site vouches for it.
+        ...(check.request.client.id.startsWith("https://") ? { clientHost: new URL(check.request.client.id).host } : {}),
         tenants,
         canPropose: check.request.requested !== "read",
         canProposeSchema: check.request.requested === "admin-propose",

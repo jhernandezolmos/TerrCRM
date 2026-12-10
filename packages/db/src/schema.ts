@@ -882,9 +882,11 @@ export const oauthClients = pgTable("oauth_clients", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   redirectUris: text("redirect_uris").array().notNull(),
-  registeredVia: text("registered_via", { enum: ["dcr", "operator"] }).notNull(),
+  registeredVia: text("registered_via", { enum: ["dcr", "operator", "cimd"] }).notNull(),
   createdAt: ts("created_at").notNull().defaultNow(),
   lastUsedAt: ts("last_used_at"),
+  fetchedAt: ts("fetched_at"),
+  freshUntil: ts("fresh_until"),
 });
 
 export const oauthGrants = pgTable(

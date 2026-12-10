@@ -178,7 +178,8 @@ MCP (D33) calls `/mcp` with a bearer token (a personal access token, or an OAuth
 authorization server, D34): the person behind it, capped by the token's profile and the AI policy; every write is a
 proposal. Each token or connection can be narrower than its person (D35): some objects only, read instead of
 propose, own or team records only (enforced in RLS too), an end date; people narrow or end them, never widen.
-Switching MCP off stops them all.
+Switching MCP off stops them all. Every read by an agent or MCP client is audited with the client and the
+record ids returned, never contents (D37).
 
 Search (D25) follows the same rules: full text returns only readable rows and never searches a field the caller may
 not see (weight groups); semantic vectors are visible only with their activity, restricted fields are never embedded,

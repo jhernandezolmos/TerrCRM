@@ -3,7 +3,7 @@
  * PKCE, tokens at /mcp, refresh rotation with reuse detection, revocation, step-up for a read connection, and the
  * errors that must never redirect. Needs TERR_TEST_DATABASE_URL.
  */
-import { AuthService, base32Decode, hotp, OAuthServer, totpStep } from "@terr/auth";
+import { AuthService, base32Decode, hotp, OAuthServer, totpStep, type MetadataFetch } from "@terr/auth";
 import { loadActor, migrate, runCommand, seedDefaultRoles } from "@terr/db";
 import { domainRegistry } from "@terr/domain";
 import type { FastifyInstance } from "fastify";
@@ -81,6 +81,11 @@ function authorizeQuery(challenge: string, extra: Record<string, string> = {}): 
 }
 
 let cookie = "";
+/** Client metadata documents (D37) served by a stand-in fetcher; counts fetches. */
+const CIMD = "https://app.example/oauth/client.json";
+const CIMD_REDIRECT = "https://app.example/cb";
+let metadataAnswer: MetadataFetch = { status: "ok", metadata: { name: "Example App", redirectUris: [CIMD_REDIRECT] }, cacheSeconds: 300 };
+let metadataFetches = 0;
 /** Consent (allow) with a signed-in cookie; returns the code from the redirect. */
 async function consent(challenge: string, profile: "read" | "write-propose", scope = "mcp:read mcp:write-propose"): Promise<string> {
   const query = authorizeQuery(challenge, { scope });
@@ -121,7 +126,15 @@ beforeAll(async () => {
   await su.query("insert into tenants (id, name, mcp_enabled) values ($1, 'Club', true)", [T1]);
   await seedDefaultRoles(su, T1);
   auth = new AuthService({ pool: system, authKey: randomBytes(32), now: () => clock });
-  const oauth = new OAuthServer({ pool: system, issuer: ORIGIN, resource: `${ORIGIN}/mcp` });
+  const oauth = new OAuthServer({
+    pool: system,
+    issuer: ORIGIN,
+    resource: `${ORIGIN}/mcp`,
+    fetchMetadata: async () => {
+      metadataFetches++;
+      return metadataAnswer;
+    },
+  });
   server = await buildServer({ config: loadConfig({ TERR_PUBLIC_URL: ORIGIN }), auth, oauth, pool: appRole, registry });
 
   // A member with password + authenticator (D12), via the normal routes.
@@ -321,6 +334,58 @@ describe("OAuth for MCP clients (C4)", () => {
     expect(names).not.toContain("contact_get");
     await su.query("update oauth_grants set expires_at = now() - interval '1 second' where id = $1", [rows[0].id]);
     expect((await mcp(t.access_token, { jsonrpc: "2.0", id: 11, method: "ping" })).statusCode).toBe(401);
+  });
+
+  it("accepts clients identified by a metadata document URL (CIMD, D37)", async () => {
+    expect((await get("/.well-known/oauth-authorization-server")).json()).toMatchObject({ client_id_metadata_document_supported: true });
+    const p = pkce();
+    const q = (extra: Record<string, string> = {}) =>
+      new URLSearchParams({
+        response_type: "code",
+        client_id: CIMD,
+        redirect_uri: CIMD_REDIRECT,
+        code_challenge: p.challenge,
+        code_challenge_method: "S256",
+        state: "s1",
+        resource: `${ORIGIN}/mcp`,
+        ...extra,
+      }).toString();
+    const page = await get(`/oauth/authorize?${q()}`, cookie);
+    expect(page.statusCode).toBe(200);
+    expect(page.body).toContain("Example App");
+    expect(page.body).toContain("Published by app.example");
+    expect(metadataFetches).toBe(1);
+    expect((await get(`/oauth/authorize?${q()}`, cookie)).statusCode).toBe(200);
+    expect(metadataFetches).toBe(1); // stored copy still fresh
+
+    // A redirect the document does not list is shown, never followed.
+    const other = await get(`/oauth/authorize?${q({ redirect_uri: "https://app.example/other" })}`, cookie);
+    expect(other.statusCode).toBe(400);
+    expect(other.headers.location).toBeUndefined();
+
+    const res = await form("/oauth/authorize", { query: q(), decision: "allow", profile: "read", tenant_id: T1 }, { origin: ORIGIN, cookie: `${COOKIE}=${cookie}` });
+    const authCode = new URL(res.headers.location as string).searchParams.get("code")!;
+    const tokens = await form("/oauth/token", { grant_type: "authorization_code", code: authCode, client_id: CIMD, redirect_uri: CIMD_REDIRECT, code_verifier: p.verifier });
+    expect(tokens.statusCode).toBe(200);
+    const access = tokens.json().access_token as string;
+    expect((await mcp(access, { jsonrpc: "2.0", id: 20, method: "ping" })).statusCode).toBe(200);
+
+    // Stale + network trouble: the stored copy is kept.
+    await su.query("update oauth_clients set fresh_until = now() - interval '1 second' where id = $1", [CIMD]);
+    metadataAnswer = { status: "transient", reason: "network error" };
+    expect((await get(`/oauth/authorize?${q()}`, cookie)).statusCode).toBe(200);
+    // Stale + the document now names another client id: every connection of the client ends.
+    metadataAnswer = { status: "invalid", reason: "client_id does not match the URL", mismatch: true };
+    expect((await get(`/oauth/authorize?${q()}`, cookie)).statusCode).toBe(400);
+    expect((await mcp(access, { jsonrpc: "2.0", id: 21, method: "ping" })).statusCode).toBe(401);
+
+    // Unknown or refused documents are never stored; Terr's own origin is not a client.
+    const before = metadataFetches;
+    metadataAnswer = { status: "invalid", reason: "HTTP 404" };
+    expect((await get(`/oauth/authorize?${q({ client_id: "https://nobody.example/c.json" })}`)).statusCode).toBe(400);
+    expect((await su.query("select 1 from oauth_clients where id = 'https://nobody.example/c.json'")).rowCount).toBe(0);
+    expect((await get(`/oauth/authorize?${q({ client_id: `${ORIGIN}/client.json` })}`)).statusCode).toBe(400);
+    expect(metadataFetches).toBe(before + 1);
   });
 
   it("stops at once when the tenant switches MCP off", async () => {

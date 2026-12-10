@@ -165,6 +165,13 @@ describe("MCP over HTTP (C3)", () => {
     expect(stepUp.headers["www-authenticate"]).toContain('error="insufficient_scope"');
     expect((await rpc(readToken, "tools/call", { name: "account_delete", arguments: {} })).json().error.code).toBe(-32602);
 
+    // Every external read is audited: the client and the record ids, never contents or search text (D31).
+    await tool(readToken, "account_search", { q: "Acme" });
+    const reads = await su.query("select command, client_id, data from audit_log where client_id like 'pat:%' and command in ('account.get', 'account.search') order by seq");
+    expect(reads.rows.map((r) => r.command)).toEqual(["account.get", "account.search"]);
+    expect(JSON.stringify(reads.rows[0].data)).toContain(acc.id);
+    expect(JSON.stringify(reads.rows)).not.toContain("Acme");
+
     const proposed = await tool(writeToken, "account_update", { id: acc.id, version: 1, name: "Acme GmbH", summary: "Legal name from the website" });
     const proposalId = (proposed.result as { structuredContent: { proposal_id: string } }).structuredContent.proposal_id;
     expect(proposed).toMatchObject({ result: { structuredContent: { status: "pending_approval" } } });

@@ -1,9 +1,8 @@
-import { decryptSecret, signWebhook } from "@terr/core";
+import { BlockedAddressError, decryptSecret, guardedLookup, isPublicAddress, signWebhook } from "@terr/core";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
 import type { Pool, PoolClient } from "pg";
-import { BlockedAddressError, guardedLookup, isPublicAddress } from "./ssrf.js";
 
 /** Initial defaults (D13), not measured. */
 export const WEBHOOK_DEFAULTS = {

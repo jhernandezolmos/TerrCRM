@@ -7,13 +7,14 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { hashBearerToken, newBearerToken, uuidv7 } from "@terr/core";
 import type { Pool, PoolClient } from "pg";
+import { httpsMetadataFetcher, validClientIdUrl, type MetadataFetcher } from "./cimd.js";
 
 export type OAuthProfile = "read" | "write-propose" | "admin-propose";
 /** `mcp:admin-propose` (D21): also propose objects, fields and record types; a schema admin approves them. */
 export const OAUTH_SCOPES = ["mcp:read", "mcp:write-propose", "mcp:admin-propose"] as const;
 const PROFILE_RANK: Record<OAuthProfile, number> = { read: 0, "write-propose": 1, "admin-propose": 2 };
 /** Initial defaults, not measured. */
-export const OAUTH_LIMITS = { codeSeconds: 60, accessSeconds: 3600, refreshDays: 30, maxDcrClients: 10_000 } as const;
+export const OAUTH_LIMITS = { codeSeconds: 60, accessSeconds: 3600, refreshDays: 30, maxDcrClients: 10_000, maxMetadataClients: 10_000 } as const;
 
 export class OAuthError extends Error {
   readonly error: string;
@@ -102,17 +103,21 @@ export interface OAuthServerOptions {
   issuer: string;
   /** The one protected resource: `<issuer>/mcp`. */
   resource: string;
+  /** Fetches client metadata documents (D37); default: https through the SSRF guard. Tests inject one. */
+  fetchMetadata?: MetadataFetcher;
 }
 
 export class OAuthServer {
   readonly #pool: Pool;
   readonly issuer: string;
   readonly resource: string;
+  readonly #fetchMetadata: MetadataFetcher;
 
   constructor(opts: OAuthServerOptions) {
     this.#pool = opts.pool;
     this.issuer = opts.issuer;
     this.resource = opts.resource;
+    this.#fetchMetadata = opts.fetchMetadata ?? httpsMetadataFetcher();
   }
 
   /** RFC 8414 metadata. */
@@ -130,6 +135,7 @@ export class OAuthServer {
       revocation_endpoint_auth_methods_supported: ["none"],
       scopes_supported: [...OAUTH_SCOPES],
       authorization_response_iss_parameter_supported: true,
+      client_id_metadata_document_supported: true,
     };
   }
 
@@ -170,9 +176,45 @@ export class OAuthServer {
   }
 
   async client(id: string): Promise<OAuthClient | null> {
+    if (id.startsWith("https://")) return this.#metadataClient(id);
     if (!/^[A-Za-z0-9_-]{16,64}$/.test(id)) return null;
     const { rows } = await this.#pool.query<{ id: string; name: string; redirect_uris: string[] }>("select id, name, redirect_uris from oauth_clients where id = $1", [id]);
     return rows[0] ? { id: rows[0].id, name: rows[0].name, redirectUris: rows[0].redirect_uris } : null;
+  }
+
+  /**
+   * A client identified by its metadata document URL (D37). A stored copy is used while fresh; otherwise the document
+   * is fetched again. Network trouble keeps the stored copy; a document whose client_id no longer matches its URL
+   * ends every connection of that client. Nothing that failed is stored.
+   */
+  async #metadataClient(id: string): Promise<OAuthClient | null> {
+    if (!validClientIdUrl(id) || new URL(id).origin === new URL(this.issuer).origin) return null;
+    const { rows } = await this.#pool.query<{ name: string; redirect_uris: string[]; fresh: boolean }>(
+      "select name, redirect_uris, fresh_until > now() as fresh from oauth_clients where id = $1 and registered_via = 'cimd'",
+      [id],
+    );
+    const stored = rows[0];
+    if (stored?.fresh) return { id, name: stored.name, redirectUris: stored.redirect_uris };
+    const got = await this.#fetchMetadata(id);
+    if (got.status === "ok") {
+      if (!stored) {
+        const n = await this.#pool.query<{ n: number }>("select count(*)::int as n from oauth_clients where registered_via = 'cimd'");
+        if ((n.rows[0]?.n ?? 0) >= OAUTH_LIMITS.maxMetadataClients) return null;
+      }
+      await this.#pool.query(
+        `insert into oauth_clients (id, name, redirect_uris, registered_via, fetched_at, fresh_until)
+         values ($1, $2, $3, 'cimd', now(), now() + make_interval(secs => $4))
+         on conflict (id) do update set name = excluded.name, redirect_uris = excluded.redirect_uris, fetched_at = now(), fresh_until = excluded.fresh_until
+         where oauth_clients.registered_via = 'cimd'`,
+        [id, got.metadata.name, got.metadata.redirectUris, got.cacheSeconds],
+      );
+      return { id, name: got.metadata.name, redirectUris: got.metadata.redirectUris };
+    }
+    if (got.status === "transient" && stored) return { id, name: stored.name, redirectUris: stored.redirect_uris };
+    if (got.status === "invalid" && got.mismatch && stored) {
+      await this.#pool.query("update oauth_grants set revoked_at = coalesce(revoked_at, now()) where client_id = $1", [id]);
+    }
+    return null;
   }
 
   /**

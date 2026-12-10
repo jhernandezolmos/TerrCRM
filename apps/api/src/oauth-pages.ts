@@ -69,6 +69,8 @@ export interface ConsentView {
   redirectHost: string;
   tenants: { tenant_id: string; name: string }[];
   canPropose: boolean;
+  /** Host of a metadata-document client id (D37). */
+  clientHost?: string;
   /** The client asked for `mcp:admin-propose` (D21). */
   canProposeSchema?: boolean;
 }
@@ -87,7 +89,7 @@ export function consentPage(v: ConsentView): string {
   return page(
     "Connect an app",
     `<h1>Connect an app to Terr</h1>
-<div class="app"><strong>${esc(v.clientName)}</strong><br><span class="muted">Returns to ${esc(v.redirectHost)}. Terr has not verified this app; connect it only if you started this from it.</span></div>
+<div class="app"><strong>${esc(v.clientName)}</strong><br><span class="muted">${v.clientHost ? `Published by ${esc(v.clientHost)}. ` : ""}Returns to ${esc(v.redirectHost)}. Terr has not verified this app; connect it only if you started this from it.</span></div>
 <form method="post" action="/oauth/authorize">${hidden("query", v.query)}${tenants}
 <fieldset><legend>It may</legend>
 <div class="choice"><input type="radio" id="p-read" name="profile" value="read" checked><label for="p-read"><strong>Read</strong> what you can see in Terr, minus anything your admins keep from AI.</label></div>${propose}${proposeSchema}

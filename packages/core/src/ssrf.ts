@@ -2,7 +2,8 @@ import { lookup as dnsLookup, type LookupAddress, type LookupOptions } from "nod
 import { BlockList, isIP } from "node:net";
 
 /**
- * SSRF guard for webhooks. A tenant chooses the URL, so without this a webhook could reach the EC2
+ * SSRF guard for outbound fetches whose URL someone else chooses: webhooks (a tenant's URL) and OAuth client
+ * metadata documents (a client's URL, D37). Without it such a fetch could reach the EC2
  * metadata service (169.254.169.254), Postgres, or anything else on the host's networks. The check runs
  * inside the socket's DNS lookup, so the address that is checked is the address that is connected to
  * (no DNS-rebinding window). Redirects are never followed.
@@ -47,7 +48,7 @@ export function isPublicAddress(address: string): boolean {
 
 export class BlockedAddressError extends Error {
   constructor() {
-    super("webhook destination is not a public address");
+    super("destination is not a public address");
     this.name = "BlockedAddressError";
   }
 }
