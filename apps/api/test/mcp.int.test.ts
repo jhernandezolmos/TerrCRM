@@ -125,6 +125,8 @@ describe("MCP over HTTP (C3)", () => {
     const off = await rpc(writeToken, "initialize", { protocolVersion: "2025-06-18" });
     expect(off.statusCode).toBe(401);
     expect(off.headers["www-authenticate"]).toContain(`resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/mcp"`);
+    // Clients ask for what the challenge names; writes are named so the person can choose them at consent (D39).
+    expect(off.headers["www-authenticate"]).toContain('scope="mcp:read mcp:write-propose"');
     await fails(result(REP, "tenant.update_settings", { mcp_enabled: true }), "forbidden");
     expect(await result(OWNER, "tenant.update_settings", { mcp_enabled: true })).toMatchObject({ mcp_enabled: true });
 

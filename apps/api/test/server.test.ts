@@ -22,6 +22,8 @@ describe("api", () => {
     const res = await app.inject({ method: "POST", url: "/mcp", payload: {} });
     expect(res.statusCode).toBe(401);
     expect(res.headers["www-authenticate"]).toContain('resource_metadata="https://crm.example.test/.well-known/oauth-protected-resource/mcp"');
+    // Clients ask for what the challenge names; writes are named so the person can choose them at consent (D39).
+    expect(res.headers["www-authenticate"]).toContain('scope="mcp:read mcp:write-propose"');
     const meta = await app.inject({ method: "GET", url: "/.well-known/oauth-protected-resource/mcp" });
     expect(meta.json()).toMatchObject({ resource: "https://crm.example.test/mcp" });
   });

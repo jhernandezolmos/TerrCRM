@@ -21,7 +21,7 @@ import {
 } from "@terr/core";
 import { loadActor, pgCommandPorts, withActor } from "@terr/db";
 import { scopeFor } from "@terr/auth";
-import { buildCatalogue, handleMcpMessage, SUPPORTED_PROTOCOL_VERSIONS, TokenBucketLimiter } from "@terr/mcp";
+import { buildCatalogue, CHALLENGE_SCOPE, handleMcpMessage, SUPPORTED_PROTOCOL_VERSIONS, TokenBucketLimiter } from "@terr/mcp";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Pool } from "pg";
 import type { Config } from "./config.js";
@@ -90,7 +90,7 @@ export async function mcpRoutes(app: FastifyInstance, { config, pool, registry, 
   const unauthorized = (reply: FastifyReply, error?: "invalid_token") =>
     reply
       .code(401)
-      .header("www-authenticate", `Bearer resource_metadata="${resourceMetadataUrl}", scope="mcp:read"${error ? `, error="${error}"` : ""}`)
+      .header("www-authenticate", `Bearer resource_metadata="${resourceMetadataUrl}", scope="${CHALLENGE_SCOPE}"${error ? `, error="${error}"` : ""}`)
       .send({ error: error ?? "unauthorized" });
 
   app.setErrorHandler((err, _req, reply) => {

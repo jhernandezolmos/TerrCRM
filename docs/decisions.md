@@ -643,6 +643,9 @@ Open questions sit in the table at the end, with the milestone they block. Style
 - **Told to the client:** the MCP `initialize` instructions say whether writes take effect at once; write tools say
   the result shows whether it ran or became a proposal. Tools still take the one-line `summary`.
 - **Fixed alongside:** the protected-resource metadata now lists `mcp:admin-propose` in `scopes_supported`.
+- **Challenge scope:** the `/mcp` 401 now names `mcp:read mcp:write-propose` (was `mcp:read`). Spike 3 showed Claude
+  asks for exactly the challenge's scope, and the consent page offers only what was asked, so writes were never on
+  offer. The person still chooses; Read stays the default.
 - **Not yet:** direct writes for custom-object `record.*` are covered by the same rule but not tested separately;
   no per-object choice of direct vs proposal beyond `command_policies`; no UI (milestone D).
 

@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import type { AuthService, OAuthServer } from "@terr/auth";
 import type { CommandRegistry, CommandServices } from "@terr/core";
 import { rlsSelfCheck } from "@terr/db";
-import { TokenBucketLimiter } from "@terr/mcp";
+import { CHALLENGE_SCOPE, TokenBucketLimiter } from "@terr/mcp";
 import { registerAuthRoutes } from "./auth-routes.js";
 import { commandRoutes } from "./command-routes.js";
 import { mcpRoutes } from "./mcp-routes.js";
@@ -62,7 +62,7 @@ export async function buildServer({ config, pool, auth, registry, services, oaut
       }
       return reply
         .code(401)
-        .header("www-authenticate", `Bearer resource_metadata="${resourceMetadataUrl}", scope="mcp:read"`)
+        .header("www-authenticate", `Bearer resource_metadata="${resourceMetadataUrl}", scope="${CHALLENGE_SCOPE}"`)
         .send({ error: "unauthorized" });
     });
   }
