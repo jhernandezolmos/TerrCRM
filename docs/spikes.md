@@ -6,11 +6,45 @@ Record measured numbers only (never estimates as facts). Each entry: date, envir
 |---|---|---|
 | 1. RSS/CPU of the Compose bundle on arm64 (QEMU, or 1 h t4g.small with Juan's OK), including a load test with 20+ concurrent users (D10); TLS negotiates X25519MLKEM768, and whether Caddy 2.11 / Node 26 offer SecP384r1MLKEM1024 (D30) | ⬜ | |
 | 2. OAuth AS (`oidc-provider` 9.x): PKCE, RFC 8707/8414/9207/9728, CIMD, DCR, pre-registered clients | ⬜ | |
-| 3. MCP Streamable HTTP (`@modelcontextprotocol/server` 2.x) against Claude / VS Code Copilot / Copilot Studio (matrix rows 1-6) | ⬜ | Route: Tailscale Funnel on the mini PC, test data only; runbook in [spike-3-mini-pc.md](spike-3-mini-pc.md) |
+| 3. MCP Streamable HTTP (`@modelcontextprotocol/server` 2.x) against Claude / VS Code Copilot / Copilot Studio (matrix rows 1-6) | 🟡 Claude read path ✅ | 2026-12-11, see [Spike 3](#spike-3--claude-over-tailscale-funnel-on-the-mini-pc-2026-12-11-claude-and-juan) below |
 | 4. Bedrock Nova Lite + Qwen3 32B via `bedrock-mantle` (after the support case) | ⬜ blocked | |
 | 5. MCP layer overhead in Node: p50/p95 per tool call and RSS, excluding Postgres and model time (input to D7) | ⬜ | |
 | 6. Pages isolation (D6): sandbox + CSP block every exfiltration path in Chrome, Safari, Firefox (`docs/pages.md` §7) | ⬜ milestone P | |
 | 7. Embedding model via Ollama (D10): pick an open multilingual model, record vector size, RSS, and embeddings/s on the target host class | ⬜ | |
+
+## Spike 3 — Claude over Tailscale Funnel on the mini PC (2026-12-11, Claude and Juan)
+Environment: mini PC (Intel NUC, Ubuntu 24.04, Docker 29.2.1, USB Wi-Fi on a mobile line), api image built there from
+commit 482f855 plus the fixes below, Postgres 18 + pgvector, Tailscale Funnel to `https://terr-spike.<tailnet>.ts.net`,
+fictional tenant "Spike 3" (template `b2b-sales`, no records). Runbook: [spike-3-mini-pc.md](spike-3-mini-pc.md).
+
+Measured:
+- **Reachability:** from outside the tailnet, `/healthz`, both well-known metadata documents and the `/mcp` 401
+  challenge (`WWW-Authenticate` with `resource_metadata`) all answer with the public address.
+- **TLS (D30):** Let's Encrypt certificate; TLS 1.3. OpenSSL 3.6.2 negotiates **X25519MLKEM768** by default and
+  **SecP384r1MLKEM1024** when asked; plain X25519 also accepted.
+- **Client registration:** Claude used a **client metadata document** (CIMD, D37), client id
+  `https://claude.ai/oauth/mcp-oauth-client-metadata`, redirect `https://claude.ai/api/mcp/auth_callback`. No dynamic
+  registration.
+- **Sign-in, consent, connection:** worked after two fixes (below). Connection: profile `read`, all objects, all records.
+- **Tools:** the connector listed 26 read tools. `schema_describe`, `pipeline_list` and `account_list` answered
+  correctly through Claude's connector (called from a Claude Code session using the same connector).
+- **Audit (D37):** each of the three reads appended an entry with the client id, the command, the parameter names
+  and the returned ids and count; no field values.
+- **Memory at rest after the reads:** api container 43 MiB, Postgres 39 MiB (`docker stats`). Not a load measurement.
+- **argon2id** (Terr's `hashPassword` + `verifyPassword`) ran in 91 ms on the Ivy Bridge CPU.
+
+Found and fixed (each with a test):
+- OAuth pages sent `Referrer-Policy: no-referrer`, so browsers posted Terr's own forms with `Origin: null` and the
+  same-origin check refused them (94ae8f2; Caddy had the same header).
+- FORCE RLS hid every row from the 15 SECURITY DEFINER functions once `terr_owner`, not a superuser, owned them: no
+  token could resolve and the consent page said "MCP is off". Fixed by D38 (f4c7776).
+- The `user:activate` helper echoed passwords on a real terminal and mistook a split Enter for an empty answer
+  (0747f82, f838721).
+
+Not done or not verified: proposing a change and approving it as a human (write-propose); VS Code Copilot and
+Copilot Studio; the MCP protocol version Claude negotiated (Terr does not log it); whether Funnel passes
+`X-Forwarded-For` (per-IP limits); load. The connection was stored with no end date although the consent page
+defaults to 90 days: check whether that was the choice made or a bug.
 
 ## B11 — volumes at the design targets (2026-12-08, Claude)
 
