@@ -41,7 +41,14 @@ Found and fixed (each with a test):
 - The `user:activate` helper echoed passwords on a real terminal and mistook a split Enter for an empty answer
   (0747f82, f838721).
 
-Not done or not verified: proposing a change and approving it as a human (write-propose); VS Code Copilot and
+- **Direct writes (D39), same evening:** after the tenant allowed them, Claude reconnected (it asked for
+  `mcp:read mcp:write-propose`, the scope Terr's 401 now names) and Juan chose "change records directly". Two
+  fictional accounts were created through Claude's connector, one from Juan's chat and one from this session: each
+  ran at once, owned by Juan, with an audit entry as `oauth_client` for him and no proposal.
+- Found and fixed on the way: the 401 named only `mcp:read`, so Claude only ever asked to read and the consent page
+  offered only Read (3752a88); a request without scope now also offers writes (39f2e6b).
+
+Not done or not verified: approving a proposal as a human through `user:proposals` on the mini PC (tested locally only); VS Code Copilot and
 Copilot Studio; the MCP protocol version Claude negotiated (Terr does not log it); whether Funnel passes
 `X-Forwarded-For` (per-IP limits); load. The connection was stored with no end date although the consent page
 defaults to 90 days: check whether that was the choice made or a bug.
