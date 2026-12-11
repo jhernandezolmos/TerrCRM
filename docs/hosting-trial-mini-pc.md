@@ -32,6 +32,7 @@ Gaps to close before a real deployment:
 1. **Public HTTPS for remote MCP.** Claude / Copilot connectors need a stable public HTTPS endpoint with OAuth
    (spike 3). A home line has a changing IP and may not allow inbound ports. Candidate: Cloudflare Tunnel or
    Tailscale Funnel in front of the api, no inbound ports; Caddy then serves only the LAN or is dropped.
+   Juan chose (2026-12-11) to open the mini PC instead for spike 3: [spike-3-mini-pc.md](spike-3-mini-pc.md).
 2. **Bedrock credentials.** On EC2 the instance role grants access. At home: a narrow IAM user or IAM Roles Anywhere,
    kept per skill `secrets-and-privacy`. Mistral and Qwen providers are unaffected.
 3. **Backups offsite.** `scripts/backup.sh` must still ship to S3 (or another offsite target); the SSD is about

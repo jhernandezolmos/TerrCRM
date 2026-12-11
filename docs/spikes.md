@@ -6,7 +6,7 @@ Record measured numbers only (never estimates as facts). Each entry: date, envir
 |---|---|---|
 | 1. RSS/CPU of the Compose bundle on arm64 (QEMU, or 1 h t4g.small with Juan's OK), including a load test with 20+ concurrent users (D10); TLS negotiates X25519MLKEM768, and whether Caddy 2.11 / Node 26 offer SecP384r1MLKEM1024 (D30) | ⬜ | |
 | 2. OAuth AS (`oidc-provider` 9.x): PKCE, RFC 8707/8414/9207/9728, CIMD, DCR, pre-registered clients | ⬜ | |
-| 3. MCP Streamable HTTP (`@modelcontextprotocol/server` 2.x) against Claude / VS Code Copilot / Copilot Studio (matrix rows 1-6) | ⬜ | |
+| 3. MCP Streamable HTTP (`@modelcontextprotocol/server` 2.x) against Claude / VS Code Copilot / Copilot Studio (matrix rows 1-6) | ⬜ | Route: the mini PC opened to the internet, test data only; runbook in [spike-3-mini-pc.md](spike-3-mini-pc.md) |
 | 4. Bedrock Nova Lite + Qwen3 32B via `bedrock-mantle` (after the support case) | ⬜ blocked | |
 | 5. MCP layer overhead in Node: p50/p95 per tool call and RSS, excluding Postgres and model time (input to D7) | ⬜ | |
 | 6. Pages isolation (D6): sandbox + CSP block every exfiltration path in Chrome, Safari, Firefox (`docs/pages.md` §7) | ⬜ milestone P | |

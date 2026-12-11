@@ -29,7 +29,7 @@ its pointer `HANDOVER.md` §14 C is not in the repo), HANDOVER-aws §15 deltas 1
 | 12 | Connection profiles narrower than the person: objects, read or propose, own / team / all records (in RLS too), end date; only ever narrowed (D35) | ✅ | `mcp.int.test.ts` "connection profiles (C5)" (3 tests); `oauth.int.test.ts` "consent sets the record scope…"; `access.test.ts` "connection profiles (D35)" |
 | 13 | OAuth 2.1 acting as the user: code + PKCE S256, RFC 8707 resource, RFC 8414 metadata, RFC 9207 `iss`, DCR, CIMD; consent shows the profile; opaque hashed tokens, rotating refresh with reuse detection, revocation (§15.10, D30) | ✅ | `apps/api/test/oauth.int.test.ts` (10 tests), `packages/auth/test/oauth.test.ts`, `packages/auth/test/cimd.test.ts` (D34, D37) |
 | 14 | Agents may only propose schema (objects, fields, record types); a human schema admin approves (D21, rule 7) | ✅ | `proposals.int.test.ts` "schema proposals by agents (C6, D21)" (2 tests); `mcp.int.test.ts` "schema proposals over MCP (C6, D21)" (2 tests) (D36) |
-| 15 | Web connectors (Claude, Copilot) tested against the host over public HTTPS 443 | ❌ open | Spike 3. Needs a public HTTPS route (mini PC opened up, or a tunnel); Juan's choice. |
+| 15 | Web connectors (Claude, Copilot) tested against the host over public HTTPS 443 | ❌ open | Spike 3. Route: the mini PC opened to the internet (Juan, 2026-12-11); runbook in [../spike-3-mini-pc.md](../spike-3-mini-pc.md). |
 
 ## Deviations
 - **Own OAuth server instead of `oidc-provider`** (Juan, D34): HANDOVER-aws §11 recommended the embedded library.
@@ -54,7 +54,7 @@ its pointer `HANDOVER.md` §14 C is not in the repo), HANDOVER-aws §15 deltas 1
 - **Approvers seeing hidden fields:** `proposal.get` hides fields the approver may not see; there is no test for it yet.
 
 ## Follow-ups
-- Juan chooses the HTTPS route for spike 3; then spike 3 closes row 15 and this milestone.
+- Spike 3 on the mini PC ([runbook](../spike-3-mini-pc.md)) closes row 15 and this milestone.
 - Juan reviews the [new] decisions D22-D37 (C: D31-D37), the three starter templates and `docs/milestones/B.md`.
   Points from C that change code: `sales_manager` with `schema:propose` (D36); the 90-day connection default (D35);
   auditing every external read (D37).
