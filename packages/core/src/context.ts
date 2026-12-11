@@ -42,6 +42,11 @@ export interface ConnectionProfile {
   /** null = every object the AI policy allows; else object -> read / propose. */
   objects: Readonly<Record<string, "read" | "propose">> | null;
   recordScope: RbacScope;
+  /**
+   * D39: creates and updates run at once instead of becoming proposals. Only for a non-read profile, and only while
+   * the tenant allows direct writes (the token resolvers return the AND of both).
+   */
+  directWrites?: boolean;
 }
 
 /** Objects every connection may read: the schema description and pipelines (configuration, no records). */
@@ -113,6 +118,8 @@ export interface ActorContext {
   tenantLocale?: UiLocale;
   /** External channel only (D31): the tenant's AI egress policy. Absent = defaults (personal data off). */
   aiPolicy?: AiPolicy;
+  /** MCP connections and tokens only (D39): this connection may write without a proposal. Never set for Omy. */
+  directWrites?: boolean;
 }
 
 const SCOPE_RANK: Record<RbacScope, number> = { own: 1, team: 2, all: 3 };

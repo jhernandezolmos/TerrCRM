@@ -104,7 +104,7 @@ export function languageCommands(): CommandDefinition[] {
     defaultPolicy: "auto",
     input: z.object({}).strict(),
     handler: async ({ db }) =>
-      (await db.query("select default_locale, default_currency, semantic_search, mcp_enabled, mcp_beta_tools from tenants where id = app.tenant_id()")).rows[0],
+      (await db.query("select default_locale, default_currency, semantic_search, mcp_enabled, mcp_beta_tools, mcp_direct_writes from tenants where id = app.tenant_id()")).rows[0],
   });
 
   /** Tenant admins only (human-only `admin`). Existing labels without the new language keep working (fallback). */
@@ -123,6 +123,8 @@ export function languageCommands(): CommandDefinition[] {
         /** MCP for this tenant (off by default, D33); beta tools only when also opted in. */
         mcp_enabled: z.boolean().optional(),
         mcp_beta_tools: z.boolean().optional(),
+        /** D39: people may give their MCP connections direct writes (no proposals). Off by default. */
+        mcp_direct_writes: z.boolean().optional(),
       })
       .strict()
       .refine((v) => Object.values(v).some((x) => x !== undefined), "nothing to change"),
@@ -133,12 +135,13 @@ export function languageCommands(): CommandDefinition[] {
         semantic_search: i.semantic_search,
         mcp_enabled: i.mcp_enabled,
         mcp_beta_tools: i.mcp_beta_tools,
+        mcp_direct_writes: i.mcp_direct_writes,
       }).filter(
         ([, v]) => v !== undefined,
       );
       try {
         const { rows } = await db.query(
-          `update tenants set ${changes.map(([k], n) => `${k} = $${n + 1}`).join(", ")} where id = app.tenant_id() returning default_locale, default_currency, semantic_search, mcp_enabled, mcp_beta_tools`,
+          `update tenants set ${changes.map(([k], n) => `${k} = $${n + 1}`).join(", ")} where id = app.tenant_id() returning default_locale, default_currency, semantic_search, mcp_enabled, mcp_beta_tools, mcp_direct_writes`,
           changes.map(([, v]) => v),
         );
         if (!rows[0]) throw new TerrError("forbidden", "not allowed to change tenant settings");

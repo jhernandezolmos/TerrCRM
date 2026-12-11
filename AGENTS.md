@@ -27,7 +27,9 @@ Items marked **[new]** there are proposals awaiting Juan's review; ask before bu
    layer and MCP filter. No sharing or permission changes over MCP or by Omy.
 6. **Approvals are human-only.** No approve tool in MCP or Omy. Proposals carry a field `snapshot`, a one-line
    `summary`, one record each; approvers edit only proposed fields; changed values -> `conflict`.
-7. **MCP:** disabled per tenant by default; profiles `read` (default) / `write-propose`; no delete, merge, send,
+7. **MCP:** disabled per tenant by default; profiles `read` (default) / `write-propose`; writes are proposals unless
+   a tenant admin allows direct writes and the person picks them for that connection (D39: creates and updates
+   only; never for Omy); no delete, merge, send,
    export, URL-fetch, code or file tools (enforced in `CommandRegistry.register`); `restricted` fields never exposed;
    Pages (D6, D8): draft tools only, never publish/place/share/delete/storage over MCP or by Omy;
    schema (D21): agents may only *propose* objects, fields, record types; a human schema admin approves;

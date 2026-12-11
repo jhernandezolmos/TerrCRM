@@ -625,6 +625,27 @@ Open questions sit in the table at the end, with the milestone they block. Style
   for spike 3, 2026-12-11).
 - **Not yet:** the other suites still migrate as superuser; only the new suite tests the production ownership.
 
+## D39 — 2026-12-11 — Direct writes over MCP, allowed per tenant and chosen per connection (C8)
+- Decision (Juan, 2026-12-11): MCP clients may write without approval. Claude proposed the shape; Juan picked "a new
+  write profile" over auto-approve rules and over keeping approvals. Changes AGENTS.md rule 7 and D33's "every write
+  from an MCP client or API token is a proposal".
+- **Tenant switch** `mcp_direct_writes` (`tenant.update_settings`, tenant admins, human-only): off by default.
+- **Per connection:** on the consent page the person may pick "Read and change records directly" (offered only when
+  the client asked for writes and a workspace allows it; the server checks the chosen workspace again); personal
+  tokens take `direct_writes: true`. Stored as `direct_writes` on `oauth_grants` / `mcp_tokens`, profile
+  `write-propose`; never with `read`. People can switch it off later (`*.restrict`), never back on.
+- **Effect:** the token resolvers return `direct_writes AND tenant switch`, so switching the tenant off turns every
+  such connection back to proposals at once. A direct connection skips the commands' default "agents propose", but a
+  command the tenant lists in `command_policies` is still proposed. Everything else is unchanged: deletes, merges,
+  sends, exports, sharing, settings, approvals stay forbidden over MCP; schema stays proposal-only (D21); the
+  person's permissions, field rules, the AI policy and RLS apply; each write is audited with the person and client.
+- **Not for Omy:** Omy's writes still follow the command policies (proposals), unchanged.
+- **Told to the client:** the MCP `initialize` instructions say whether writes take effect at once; write tools say
+  the result shows whether it ran or became a proposal. Tools still take the one-line `summary`.
+- **Fixed alongside:** the protected-resource metadata now lists `mcp:admin-propose` in `scopes_supported`.
+- **Not yet:** direct writes for custom-object `record.*` are covered by the same rule but not tested separately;
+  no per-object choice of direct vs proposal beyond `command_policies`; no UI (milestone D).
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

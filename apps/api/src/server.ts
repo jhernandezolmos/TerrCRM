@@ -47,7 +47,7 @@ export async function buildServer({ config, pool, auth, registry, services, oaut
   app.get("/.well-known/oauth-protected-resource/mcp", async () => ({
     resource: `${config.TERR_PUBLIC_URL}/mcp`,
     authorization_servers: [config.TERR_PUBLIC_URL],
-    scopes_supported: ["mcp:read", "mcp:write-propose"],
+    scopes_supported: ["mcp:read", "mcp:write-propose", "mcp:admin-propose"],
     bearer_methods_supported: ["header"],
   }));
 

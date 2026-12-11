@@ -35,6 +35,7 @@ export const tenants = pgTable("tenants", {
   name: text("name").notNull(),
   mcpEnabled: boolean("mcp_enabled").notNull().default(false),
   mcpBetaTools: boolean("mcp_beta_tools").notNull().default(false),
+  mcpDirectWrites: boolean("mcp_direct_writes").notNull().default(false),
   createdAt: ts("created_at").notNull().defaultNow(),
   // 0013
   defaultLocale: text("default_locale", { enum: ["en", "es", "de"] }).notNull().default("en"),
@@ -873,6 +874,7 @@ export const mcpTokens = pgTable(
     lastUsedAt: ts("last_used_at"),
     objects: jsonb("objects").$type<Record<string, "read" | "propose">>(),
     recordScope: text("record_scope", { enum: ["own", "team", "all"] }).notNull().default("all"),
+    directWrites: boolean("direct_writes").notNull().default(false),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
 );
@@ -904,6 +906,7 @@ export const oauthGrants = pgTable(
     objects: jsonb("objects").$type<Record<string, "read" | "propose">>(),
     recordScope: text("record_scope", { enum: ["own", "team", "all"] }).notNull().default("all"),
     expiresAt: ts("expires_at"),
+    directWrites: boolean("direct_writes").notNull().default(false),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.id] })],
 );

@@ -67,8 +67,10 @@ export interface ConsentView {
   query: string;
   clientName: string;
   redirectHost: string;
-  tenants: { tenant_id: string; name: string }[];
+  tenants: { tenant_id: string; name: string; direct_writes?: boolean }[];
   canPropose: boolean;
+  /** A workspace allows direct writes and the client asked for writes (D39). */
+  canWriteDirectly?: boolean;
   /** Host of a metadata-document client id (D37). */
   clientHost?: string;
   /** The client asked for `mcp:admin-propose` (D21). */
@@ -83,6 +85,10 @@ export function consentPage(v: ConsentView): string {
   const propose = v.canPropose
     ? `<div class="choice"><input type="radio" id="p-write" name="profile" value="write-propose"><label for="p-write">Read and <strong>propose</strong> changes. Nothing changes until a person approves each proposal in Terr.</label></div>`
     : "";
+  const several = v.tenants.length > 1 ? " Only in workspaces whose admins allow it." : "";
+  const direct = v.canWriteDirectly
+    ? `<div class="choice"><input type="radio" id="p-direct" name="profile" value="write"><label for="p-direct">Read and <strong>change records directly</strong>: create and edit records at once, as you, without approval. Every change is in the audit log.${several}</label></div>`
+    : "";
   const proposeSchema = v.canProposeSchema
     ? `<div class="choice"><input type="radio" id="p-schema" name="profile" value="admin-propose"><label for="p-schema">Read, propose changes, and propose <strong>new objects and fields</strong>. Only a schema admin can approve those.</label></div>`
     : "";
@@ -92,7 +98,7 @@ export function consentPage(v: ConsentView): string {
 <div class="app"><strong>${esc(v.clientName)}</strong><br><span class="muted">${v.clientHost ? `Published by ${esc(v.clientHost)}. ` : ""}Returns to ${esc(v.redirectHost)}. Terr has not verified this app; connect it only if you started this from it.</span></div>
 <form method="post" action="/oauth/authorize">${hidden("query", v.query)}${tenants}
 <fieldset><legend>It may</legend>
-<div class="choice"><input type="radio" id="p-read" name="profile" value="read" checked><label for="p-read"><strong>Read</strong> what you can see in Terr, minus anything your admins keep from AI.</label></div>${propose}${proposeSchema}
+<div class="choice"><input type="radio" id="p-read" name="profile" value="read" checked><label for="p-read"><strong>Read</strong> what you can see in Terr, minus anything your admins keep from AI.</label></div>${propose}${direct}${proposeSchema}
 </fieldset>
 <fieldset><legend>Which records</legend>
 <div class="choice"><input type="radio" id="s-all" name="record_scope" value="all" checked><label for="s-all">Everything you can see</label></div>

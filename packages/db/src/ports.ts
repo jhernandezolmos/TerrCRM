@@ -59,9 +59,12 @@ export function pgCommandPorts(db: Queryable, opts: PgPortsOptions = {}): Comman
     async resolvePolicy(def: CommandDefinition, actor: ActorContext): Promise<WritePolicy> {
       // Humans and the system act directly; their access is checked by RBAC and RLS.
       if (actor.actorType === "user" || actor.actorType === "system") return "auto";
-      // MCP clients and API tokens never write directly: every write is a proposal (AGENTS.md rule 7, D33).
-      if (actor.actorType === "oauth_client" || actor.actorType === "api_token") return "propose";
-      if (def.defaultPolicy === "propose") return "propose";
+      // MCP clients and API tokens propose every write (AGENTS.md rule 7, D33), unless the person gave this
+      // connection direct writes and the tenant allows them (D39). Such a connection skips the commands' default
+      // ("agents propose") but not the tenant's own rules: a command listed in command_policies is still proposed.
+      const external = actor.actorType === "oauth_client" || actor.actorType === "api_token";
+      if (external && actor.directWrites !== true) return "propose";
+      if (!external && def.defaultPolicy === "propose") return "propose";
       const { rows } = await db.query(
         "select 1 from command_policies where command = $1 or command = '*' limit 1",
         [def.name],

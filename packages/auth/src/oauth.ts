@@ -243,9 +243,9 @@ export class OAuthServer {
     };
   }
 
-  /** The tenants this person may connect a client to (member, active, MCP on). */
-  async tenantsFor(userId: string): Promise<{ tenant_id: string; name: string }[]> {
-    return (await this.#pool.query<{ tenant_id: string; name: string }>("select * from app.oauth_tenants($1)", [userId])).rows;
+  /** The tenants this person may connect a client to (member, active, MCP on), and whether each allows direct writes. */
+  async tenantsFor(userId: string): Promise<{ tenant_id: string; name: string; direct_writes: boolean }[]> {
+    return (await this.#pool.query<{ tenant_id: string; name: string; direct_writes: boolean }>("select * from app.oauth_tenants($1)", [userId])).rows;
   }
 
   /** The person said yes: a grant (the connection) and a one-use code for the client. */
@@ -254,7 +254,7 @@ export class OAuthServer {
     userId: string,
     tenantId: string,
     profile: OAuthProfile,
-    narrowing: { recordScope?: "own" | "team" | "all"; expiresInDays?: number | null } = {},
+    narrowing: { recordScope?: "own" | "team" | "all"; expiresInDays?: number | null; directWrites?: boolean } = {},
   ): Promise<string> {
     const recordScope = narrowing.recordScope ?? "all";
     const days = narrowing.expiresInDays ?? null;
@@ -262,14 +262,17 @@ export class OAuthServer {
     if (days !== null && (!Number.isInteger(days) || days < 1 || days > 365)) throw new OAuthError("invalid_request", "the connection ends after 1 to 365 days, or never");
     if (!(profile in PROFILE_RANK)) throw new OAuthError("invalid_request", "profile: read, write-propose or admin-propose");
     if (PROFILE_RANK[profile] > PROFILE_RANK[req.requested]) throw new OAuthError("invalid_scope", "the client did not ask for that much");
+    const direct = narrowing.directWrites === true;
+    if (direct && profile === "read") throw new OAuthError("invalid_request", "direct writes need a write profile");
     return this.#tx(async (c) => {
-      const allowed = await c.query("select 1 from app.oauth_tenants($1) where tenant_id = $2", [userId, tenantId]);
+      const allowed = await c.query<{ direct_writes: boolean }>("select direct_writes from app.oauth_tenants($1) where tenant_id = $2", [userId, tenantId]);
       if (allowed.rows.length === 0) throw new OAuthError("access_denied", "not a member of that tenant, or MCP is off there", 403);
+      if (direct && !allowed.rows[0]!.direct_writes) throw new OAuthError("access_denied", "this workspace does not allow direct writes", 403);
       const grantId = uuidv7();
       await c.query(
-        `insert into oauth_grants (tenant_id, id, client_id, client_name, user_id, profile, record_scope, expires_at)
-         values ($1, $2, $3, $4, $5, $6, $7, case when $8::int is null then null else now() + make_interval(days => $8::int) end)`,
-        [tenantId, grantId, req.client.id, req.client.name, userId, profile, recordScope, days],
+        `insert into oauth_grants (tenant_id, id, client_id, client_name, user_id, profile, record_scope, expires_at, direct_writes)
+         values ($1, $2, $3, $4, $5, $6, $7, case when $8::int is null then null else now() + make_interval(days => $8::int) end, $9)`,
+        [tenantId, grantId, req.client.id, req.client.name, userId, profile, recordScope, days, direct],
       );
       const code = newBearerToken("terr_ac_");
       await c.query(

@@ -20,7 +20,7 @@ its pointer `HANDOVER.md` §14 C is not in the repo), HANDOVER-aws §15 deltas 1
 | 3 | Approver scope: own / team / all; proposed creates decided by the person they were made for | ✅ | `proposals.int.test.ts` "proposed creates are decided by the person they were made for", "a refused approver leaves it pending" |
 | 4 | Audit actor = user + client_id + agent_id + proposal_id for every MCP or agent change (§15.9) | ✅ | `proposals.int.test.ts` (agent and proposal in the entry); `apps/api/test/mcp.int.test.ts` "reads run as the person; writes become proposals with the client in the audit trail"; `oauth.int.test.ts` "acts as the person through /mcp: proposals carry the client…" |
 | 5 | MCP disabled per tenant by default; switching it off stops every token and connection at once | ✅ | `mcp.int.test.ts` "refuses until the tenant switches MCP on…"; `oauth.int.test.ts` "stops at once when the tenant switches MCP off"; `packages/mcp/test/mcp.test.ts` "is empty unless the tenant opted in" |
-| 6 | Profiles `read` (default) / `write-propose` / `admin-propose`; every write over MCP is a proposal (§15.2) | ✅ | `mcp.int.test.ts` "lists tools by profile…", "reads run as the person…"; `mcp.test.ts` "read profile sees only GA read tools…" (D33, D36) |
+| 6 | Profiles `read` (default) / `write-propose` / `admin-propose`; every write over MCP is a proposal (§15.2), unless the tenant allows direct writes and the person picks them (D39, C8) | ✅ | `mcp.int.test.ts` "lists tools by profile…", "reads run as the person…"; `mcp.test.ts` "read profile sees only GA read tools…" (D33, D36) |
 | 7 | No delete, merge, send, export, URL-fetch, code or file tools; no sharing or permission changes over MCP or by Omy (§15.3, rules 5 and 7) | ✅ | `packages/core/test/commands.test.ts` (registration refused), `packages/domain/test/sharing.test.ts` "cannot be exposed over MCP…", `mcp.int.test.ts` "lists tools by profile…" (no deletes, shares, approvals or tokens) |
 | 8 | `describe_schema` with index and detail modes, the caller's access per object, `ai_guidance`, sensitivity; `restricted` never exposed (§15.4) | ✅ | `mcp.int.test.ts` "describes the schema and follows the AI policy"; restricted fields for AI: `packages/core/test/access.test.ts` |
 | 9 | Annotations generated from the registry; `destructiveHint` only for overwrite/delete-class; per-tool `release_state` with beta opt-in (§15.5, §15.6) | ✅ | `mcp.test.ts` "generates annotations and JSON schema from the registry", "read profile sees only GA read tools…" |
@@ -32,6 +32,10 @@ its pointer `HANDOVER.md` §14 C is not in the repo), HANDOVER-aws §15 deltas 1
 | 15 | Web connectors (Claude, Copilot) tested against the host over public HTTPS 443 | 🟡 partly | Spike 3, 2026-12-11 ([../spikes.md](../spikes.md)): Claude connected over Tailscale Funnel (CIMD, sign-in, consent, read connection) and three reads answered and were audited. Still open: a write-propose proposal approved by a human, and Copilot. |
 
 ## Deviations
+- **Direct writes over MCP** (Juan, D39, C8): §15.2 had every MCP write as a proposal. A tenant admin may now allow
+  connections to create and update records at once; each person picks it per connection. Off by default; deletes,
+  merges, sharing, settings, approvals and schema unchanged; Omy always proposes. Proof: `mcp.int.test.ts` "direct
+  writes (C8, D39)", `oauth.int.test.ts` "offers direct writes only where the workspace allows them…".
 - **Own OAuth server instead of `oidc-provider`** (Juan, D34): HANDOVER-aws §11 recommended the embedded library.
   Ours covers exactly what MCP needs (public clients, code + PKCE, DCR, CIMD) and keeps tokens opaque and hashed (D30).
 - **Sign-in and consent are minimal server-rendered pages** in the API until the web UI (milestone D) replaces them.

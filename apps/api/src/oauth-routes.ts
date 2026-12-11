@@ -110,6 +110,8 @@ export async function oauthRoutes(app: FastifyInstance, { config, auth, oauth }:
         ...(check.request.client.id.startsWith("https://") ? { clientHost: new URL(check.request.client.id).host } : {}),
         tenants,
         canPropose: check.request.requested !== "read",
+        // D39: offered only where the workspace allows it; the server checks the chosen workspace again.
+        canWriteDirectly: check.request.requested !== "read" && tenants.some((t) => t.direct_writes),
         canProposeSchema: check.request.requested === "admin-propose",
       }),
     );
@@ -150,12 +152,14 @@ export async function oauthRoutes(app: FastifyInstance, { config, auth, oauth }:
     const session = await requireSession(auth, config, req);
     if (!session) return html(reply, 401, loginPage(query, r.client.name, "Your sign-in expired. Sign in again."));
     if (f.decision !== "allow") return redirect(reply, r.redirectUri, { error: "access_denied", ...state });
-    const profile: OAuthProfile = f.profile === "admin-propose" || f.profile === "write-propose" ? f.profile : "read";
+    // "write" (D39) is write-propose whose creates and updates run at once.
+    const directWrites = f.profile === "write";
+    const profile: OAuthProfile = f.profile === "admin-propose" || f.profile === "write-propose" ? f.profile : directWrites ? "write-propose" : "read";
     try {
       const recordScope = f.record_scope === "own" || f.record_scope === "team" ? f.record_scope : "all";
       const expiresInDays = f.expires === "never" ? null : Number(f.expires ?? "90");
-      const code = await oauth.approve(r, session.userId, f.tenant_id ?? "", profile, { recordScope, expiresInDays });
-      log.info("oauth grant", { client: r.client.id, profile });
+      const code = await oauth.approve(r, session.userId, f.tenant_id ?? "", profile, { recordScope, expiresInDays, directWrites });
+      log.info("oauth grant", { client: r.client.id, profile, directWrites });
       return redirect(reply, r.redirectUri, { code, ...state });
     } catch (err) {
       if (err instanceof OAuthError) return html(reply, err.status, errorPage(err.message));

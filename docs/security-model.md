@@ -150,7 +150,8 @@ Effective rights of an MCP call or Omy step:
 **(user's role ∪ sets) ∩ OAuth client scope / agent role ∩ MCP tool profile ∩ field sensitivity**.
 - No tool for sharing, permission changes, deletes, merges, sends or exports (AGENTS.md rule 7).
 - Agent writes follow the command's policy and usually become proposals (human-only approval). Who may approve,
-  edits, conflicts and auditing: D32.
+  edits, conflicts and auditing: D32. MCP connections with direct writes (D39) skip the commands' default but not
+  the tenant's `command_policies`; Omy always proposes.
 - **AI egress policy (D31, [new]):** tenant admins allow objects, fields (`ai_access`) and records
   (`ai_excluded`, excluded record types) for the `external` channel (MCP, API tokens, Omy's LLM payloads); people in
   the UI are unaffected. Enforced in the MCP catalogue, the command layer and RLS (`app.channel`). Built in C2
@@ -176,8 +177,11 @@ person in their active tenant, with their membership re-read on every call; call
 (CSRF); there is no other write path. MCP and Omy reach the same commands with their own limits (C, E).
 MCP (D33) calls `/mcp` with a bearer token (a personal access token, or an OAuth access token from Terr's own
 authorization server, D34): the person behind it, capped by the token's profile and the AI policy; every write is a
-proposal. Each token or connection can be narrower than its person (D35): some objects only, read instead of
-propose, own or team records only (enforced in RLS too), an end date; people narrow or end them, never widen.
+proposal, unless the tenant allows direct writes and the person chose them for that connection (D39): then creates
+and updates run at once as the person, audited with the client, except commands the tenant lists in
+`command_policies`. Each token or connection can be narrower than its person (D35): some objects only, read instead of
+propose, own or team records only (enforced in RLS too), an end date, proposals instead of direct writes; people
+narrow or end them, never widen.
 Switching MCP off stops them all. Every read by an agent or MCP client is audited with the client and the
 record ids returned, never contents (D37).
 

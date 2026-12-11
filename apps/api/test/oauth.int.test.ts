@@ -394,6 +394,36 @@ describe("OAuth for MCP clients (C4)", () => {
     expect(metadataFetches).toBe(before + 1);
   });
 
+  it("offers direct writes only where the workspace allows them, and they work only while it does (D39)", async () => {
+    const authorizePage = async () => (await get(`/oauth/authorize?${authorizeQuery(pkce().challenge, { scope: "mcp:read mcp:write-propose" })}`, cookie)).body;
+    const allowDirect = async (query: string) =>
+      form("/oauth/authorize", { query, decision: "allow", profile: "write", tenant_id: T1 }, { origin: ORIGIN, cookie: `${COOKIE}=${cookie}` });
+    // Off by default: no option on the page, and a forged form is refused.
+    expect(await authorizePage()).not.toContain('value="write"');
+    const refused = await allowDirect(authorizeQuery(pkce().challenge, { scope: "mcp:read mcp:write-propose" }));
+    expect(refused.statusCode).toBe(403);
+    expect(refused.body).toContain("does not allow direct writes");
+
+    await su.query("update tenants set mcp_direct_writes = true where id = $1", [T1]);
+    expect(await authorizePage()).toContain('value="write"');
+    // A client that asked only to read is never offered it.
+    expect((await get(`/oauth/authorize?${authorizeQuery(pkce().challenge, { scope: "mcp:read" })}`, cookie)).body).not.toContain('value="write"');
+    const p = pkce();
+    const res = await allowDirect(authorizeQuery(p.challenge, { scope: "mcp:read mcp:write-propose" }));
+    expect(res.statusCode).toBe(303);
+    const t = (await exchange(new URL(res.headers.location as string).searchParams.get("code")!, p.verifier)).json();
+    const { rows } = await su.query("select g.profile, g.direct_writes from oauth_grants g join oauth_tokens k on k.grant_id = g.id where k.token_hash = $1", [
+      createHash("sha256").update(t.access_token).digest(),
+    ]);
+    expect(rows[0]).toEqual({ profile: "write-propose", direct_writes: true });
+    const call = (id: number, name: string) =>
+      mcp(t.access_token, { jsonrpc: "2.0", id, method: "tools/call", params: { name: "account_create", arguments: { name, summary: "From the call" } } });
+    expect((await call(20, "Direct over OAuth")).json().result.structuredContent).toMatchObject({ name: "Direct over OAuth" });
+    // The workspace switches it off: the same connection proposes instead.
+    await su.query("update tenants set mcp_direct_writes = false where id = $1", [T1]);
+    expect((await call(21, "Proposed over OAuth")).json().result.structuredContent).toMatchObject({ status: "pending_approval" });
+  });
+
   it("stops at once when the tenant switches MCP off", async () => {
     const t = await connect("read", "mcp:read");
     await su.query("update tenants set mcp_enabled = false where id = $1", [T1]);

@@ -53,12 +53,14 @@ interface ResolvedRow {
   profile: Profile;
   objects: Record<string, "read" | "propose"> | null;
   record_scope: RbacScope;
+  /** The connection's choice AND the tenant's switch (D39). */
+  direct_writes: boolean;
 }
 const resolved = (t: ResolvedRow) => ({
   tenantId: t.tenant_id,
   userId: t.user_id,
   profile: t.profile,
-  connection: { profile: t.profile, objects: t.objects, recordScope: t.record_scope },
+  connection: { profile: t.profile, objects: t.objects, recordScope: t.record_scope, directWrites: t.direct_writes === true && t.profile !== "read" },
 });
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -133,7 +135,7 @@ export async function mcpRoutes(app: FastifyInstance, { config, pool, registry, 
     });
     if (!person) return unauthorized(reply, "invalid_token"); // no longer a member
     // The tenant's AI policy, narrowed by this connection (objects, access, record scope).
-    const actor = { ...person, aiPolicy: narrowAiPolicy(person.aiPolicy, token.connection) };
+    const actor = { ...person, aiPolicy: narrowAiPolicy(person.aiPolicy, token.connection), ...(token.connection.directWrites ? { directWrites: true } : {}) };
     const betaTools = await withActor(pool, actor, async (db) => (await db.query<{ b: boolean }>("select mcp_beta_tools as b from tenants where id = app.tenant_id()")).rows[0]?.b ?? false);
     const catalogue = buildCatalogue(registry, token.profile, { enabled: true, betaTools }, actor.aiPolicy);
     // Step-up (MCP authorization): a tool beyond this connection's profile tells the client which scope it lacks.
@@ -154,6 +156,7 @@ export async function mcpRoutes(app: FastifyInstance, { config, pool, registry, 
 
     const answer = await handleMcpMessage(req.body, {
       catalogue,
+      directWrites: token.connection.directWrites,
       call: (command, input, opts) => withActor(pool, actor, (db) => executeCommand(registry, pgCommandPorts(db, services ? { services } : {}), actor, command, input, opts)),
     });
     reply.header("cache-control", "no-store");

@@ -69,9 +69,16 @@ function narrowOnly(current: Narrowing, next: { objects?: ObjectAccess | null | 
 }
 
 const restrictInput = z
-  .object({ id: z.uuid(), objects: connectionObjects.optional(), record_scope: recordScope.optional(), expires_at: z.iso.datetime({ offset: true }).optional() })
+  .object({
+    id: z.uuid(),
+    objects: connectionObjects.optional(),
+    record_scope: recordScope.optional(),
+    expires_at: z.iso.datetime({ offset: true }).optional(),
+    /** Back to proposals (D39). Only ever switched off here: switching on means a new connection. */
+    direct_writes: z.literal(false).optional(),
+  })
   .strict()
-  .refine((v) => v.objects !== undefined || v.record_scope !== undefined || v.expires_at !== undefined, "nothing to change");
+  .refine((v) => v.objects !== undefined || v.record_scope !== undefined || v.expires_at !== undefined || v.direct_writes !== undefined, "nothing to change");
 
 export function mcpTokenCommands(): CommandDefinition[] {
   // Every member may hold tokens; RLS keeps each person to their own. A token never carries more than its person.
@@ -89,8 +96,11 @@ export function mcpTokenCommands(): CommandDefinition[] {
         /** Narrower than the person (D35): objects (null = all the AI policy allows) and record scope. */
         objects: connectionObjects.default(null),
         record_scope: recordScope.default("all"),
+        /** D39: creates and updates run at once instead of becoming proposals. Needs the tenant's switch. */
+        direct_writes: z.boolean().default(false),
       })
-      .strict(),
+      .strict()
+      .refine((v) => !(v.direct_writes && v.profile === "read"), { message: "direct writes need a write profile", path: ["direct_writes"] }),
     // The token is in the result once; never in the audit log or events.
     auditResult: (r: { id?: unknown }) => ({ id: r.id }),
     eventPayload: (r: { id?: unknown }) => ({ id: r.id }),
@@ -99,13 +109,17 @@ export function mcpTokenCommands(): CommandDefinition[] {
       const { rows: live } = await db.query<{ n: number }>("select count(*)::int as n from mcp_tokens where revoked_at is null and expires_at > now()");
       if ((live[0]?.n ?? 0) >= MCP_TOKENS_PER_USER) throw new TerrError("validation_failed", `at most ${MCP_TOKENS_PER_USER} live tokens per person`);
       await checkObjects(db, i.objects);
+      if (i.direct_writes) {
+        const { rows: t } = await db.query<{ ok: boolean }>("select mcp_direct_writes as ok from tenants where id = app.tenant_id()");
+        if (!t[0]?.ok) throw new TerrError("forbidden", "this workspace does not allow direct writes over MCP; a tenant admin can switch them on");
+      }
       const token = newBearerToken(MCP_TOKEN_PREFIX);
       const id = uuidv7();
       const { rows } = await db.query(
-        `insert into mcp_tokens (tenant_id, id, user_id, label, profile, token_hash, expires_at, objects, record_scope)
-         values ($1, $2, $3, $4, $5, $6, now() + make_interval(days => $7), $8, $9)
-         returning id, label, profile, objects, record_scope, created_at, expires_at`,
-        [actor.tenantId, id, actor.userId, i.label, i.profile, hashBearerToken(token), i.expires_in_days, i.objects === null ? null : JSON.stringify(i.objects), i.record_scope],
+        `insert into mcp_tokens (tenant_id, id, user_id, label, profile, token_hash, expires_at, objects, record_scope, direct_writes)
+         values ($1, $2, $3, $4, $5, $6, now() + make_interval(days => $7), $8, $9, $10)
+         returning id, label, profile, objects, record_scope, direct_writes, created_at, expires_at`,
+        [actor.tenantId, id, actor.userId, i.label, i.profile, hashBearerToken(token), i.expires_in_days, i.objects === null ? null : JSON.stringify(i.objects), i.record_scope, i.direct_writes],
       );
       return { ...(rows[0] as Record<string, unknown>), id, token };
     },
@@ -119,7 +133,7 @@ export function mcpTokenCommands(): CommandDefinition[] {
     handler: async ({ db }) => ({
       items: (
         await db.query(
-          "select id, label, profile, objects, record_scope, created_at, expires_at, revoked_at, last_used_at, (revoked_at is null and expires_at > now()) as live from mcp_tokens order by created_at desc",
+          "select id, label, profile, objects, record_scope, direct_writes, created_at, expires_at, revoked_at, last_used_at, (revoked_at is null and expires_at > now()) as live from mcp_tokens order by created_at desc",
         )
       ).rows,
     }),
@@ -146,7 +160,7 @@ export function mcpTokenCommands(): CommandDefinition[] {
     handler: async ({ db }) => ({
       items: (
         await db.query(
-          "select id, client_id, client_name, profile, objects, record_scope, expires_at, created_at, last_used_at, revoked_at, (revoked_at is null and (expires_at is null or expires_at > now())) as live from oauth_grants order by created_at desc",
+          "select id, client_id, client_name, profile, objects, record_scope, direct_writes, expires_at, created_at, last_used_at, revoked_at, (revoked_at is null and (expires_at is null or expires_at > now())) as live from oauth_grants order by created_at desc",
         )
       ).rows,
     }),
@@ -164,7 +178,10 @@ export function mcpTokenCommands(): CommandDefinition[] {
     },
   });
 
-  /** Narrow a token or connection (D35): fewer objects, read instead of propose, a smaller scope, an earlier end. */
+  /**
+   * Narrow a token or connection (D35): fewer objects, read instead of propose, a smaller scope, an earlier end, or
+   * proposals instead of direct writes (D39).
+   */
   const restrict = (name: string, table: "mcp_tokens" | "oauth_grants") =>
     defineCommand({
       ...people,
@@ -177,8 +194,9 @@ export function mcpTokenCommands(): CommandDefinition[] {
         await checkObjects(db, i.objects);
         const next = narrowOnly(rows[0], i);
         const { rows: out } = await db.query(
-          `update ${table} set objects = $2, record_scope = $3, expires_at = $4 where id = $1 returning id, objects, record_scope, expires_at`,
-          [i.id, next.objects === null ? null : JSON.stringify(next.objects), next.record_scope, next.expires_at],
+          `update ${table} set objects = $2, record_scope = $3, expires_at = $4, direct_writes = direct_writes and not $5
+            where id = $1 returning id, objects, record_scope, expires_at, direct_writes`,
+          [i.id, next.objects === null ? null : JSON.stringify(next.objects), next.record_scope, next.expires_at, i.direct_writes === false],
         );
         return out[0];
       },
@@ -277,11 +295,14 @@ export function schemaDescribeCommand(): CommandDefinition {
 }
 
 const read = (description: string): McpExposure => ({ profile: "read", releaseState: "ga", description });
+/** Write tools run at once or become a proposal, depending on the connection (D39); the result says which. */
+const AFTER = " Unless this connection may write directly, it becomes a proposal a person approves in Terr; the result says which.";
 const propose = (description: string): McpExposure => ({ profile: "write-propose", releaseState: "ga", description });
 const proposeSchema = (description: string): McpExposure => ({ profile: "admin-propose", releaseState: "ga", description });
 
 /**
- * The MCP tools (D33): reads for the `read` profile, creates and updates (always proposals) for `write-propose`.
+ * The MCP tools (D33): reads for the `read` profile, creates and updates for `write-propose` (proposals, or direct
+ * writes where the tenant and the person allow them, D39).
  * Never deletes, shares, exports, imports, settings or approvals (the registry refuses those anyway).
  */
 export const MCP_TOOLS: Readonly<Record<string, McpExposure>> = {
@@ -292,32 +313,32 @@ export const MCP_TOOLS: Readonly<Record<string, McpExposure>> = {
       [`${o}.get`, read(`Get one ${o} by id.`)],
       [`${o}.list`, read(`List ${o}s, newest first, with cursor paging (\`after\`).`)],
       [`${o}.search`, read(`Full-text search over ${o}s.`)],
-      [`${o}.create`, propose(`Propose a new ${o}; a person approves it in Terr.`)],
-      [`${o}.update`, propose(`Propose changes to a ${o} (pass its current \`version\`); a person approves them in Terr.`)],
+      [`${o}.create`, propose(`Create a ${o}.${AFTER}`)],
+      [`${o}.update`, propose(`Change a ${o} (pass its current \`version\`).${AFTER}`)],
     ]),
   ),
   "record.get": read("Get one record of a custom object (`object` = its api_name)."),
   "record.list": read("List records of a custom object."),
   "record.search": read("Full-text search over records of a custom object."),
-  "record.create": propose("Propose a new record of a custom object; a person approves it in Terr."),
-  "record.update": propose("Propose changes to a custom object record; a person approves them in Terr."),
+  "record.create": propose(`Create a record of a custom object.${AFTER}`),
+  "record.update": propose(`Change a custom object record.${AFTER}`),
   "record.links": read("Records linked to a custom object record."),
   "contact.duplicates": read("Check whether a contact already exists (by email)."),
   "account.duplicates": read("Check whether an account already exists (by domain or name)."),
   "deal.contacts": read("The buying committee of a deal."),
   "deal.stage_history": read("Stage changes of a deal."),
-  "deal.change_stage": propose("Propose moving a deal to another stage; a person approves it in Terr."),
+  "deal.change_stage": propose(`Move a deal to another stage.${AFTER}`),
   "activity.get": read("Get one activity (note, call or meeting)."),
   "activity.list": read("List activities."),
   "activity.search": read("Full-text search over activities."),
   "activity.for_record": read("The timeline of a record: its activities, newest first."),
-  "activity.create": propose("Propose logging a note, call or meeting on records; a person approves it in Terr."),
+  "activity.create": propose(`Log a note, call or meeting on records.${AFTER}`),
   "task.get": read("Get one task."),
   "task.list": read("List tasks."),
   "task.for_record": read("Open and done tasks of a record."),
-  "task.create": propose("Propose a task; a person approves it in Terr."),
-  "task.update": propose("Propose changes to a task; a person approves them in Terr."),
-  "task.complete": propose("Propose marking a task done; a person approves it in Terr."),
+  "task.create": propose(`Create a task.${AFTER}`),
+  "task.update": propose(`Change a task.${AFTER}`),
+  "task.complete": propose(`Mark a task done.${AFTER}`),
   // Schema proposals (D21), `admin-propose` connections only; a schema admin approves. Sharing, sensitivity and AI
   // settings stay with people.
   "object.create": proposeSchema("Propose a new custom object (like a new list or table); a schema admin approves it in Terr."),

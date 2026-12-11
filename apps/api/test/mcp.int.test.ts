@@ -261,6 +261,46 @@ describe("connection profiles (C5)", () => {
   });
 });
 
+describe("direct writes (C8, D39)", () => {
+  it("only where the tenant allows them: writes run at once as the person, audited with the client; switching off stops them", async () => {
+    // Off by default: a person cannot make a direct-write token, and read tokens never can.
+    await fails(result(REP, "mcp_token.create", { label: "direct", profile: "write-propose", direct_writes: true }), "forbidden");
+    await fails(result(OWNER, "tenant.update_settings", { mcp_direct_writes: true }).then(() => result(REP, "mcp_token.create", { label: "x", profile: "read", direct_writes: true })), "validation_failed");
+    const t = await result<{ id: string; token: string; direct_writes: boolean }>(REP, "mcp_token.create", { label: "direct", profile: "write-propose", direct_writes: true });
+    expect(t.direct_writes).toBe(true);
+
+    const init = await rpc(t.token, "initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test", version: "0" } });
+    expect(init.json().result.instructions).toContain("take effect at once");
+    const made = await tool(t.token, "account_create", { name: "Direct GmbH", summary: "New customer from the call" });
+    expect(made).toMatchObject({ result: { structuredContent: { name: "Direct GmbH", owner_id: REP } } });
+    const id = (made.result as { structuredContent: { id: string } }).structuredContent.id;
+    expect((await su.query("select count(*)::int as n from agent_proposals where client_id = $1", [`pat:${t.id}`])).rows[0].n).toBe(0);
+    const audit = await su.query("select user_id, client_id, actor_type, proposal_id from audit_log where command = 'account.create' and client_id = $1", [`pat:${t.id}`]);
+    expect(audit.rows).toEqual([{ user_id: REP, client_id: `pat:${t.id}`, actor_type: "api_token", proposal_id: null }]);
+
+    // Still never deletes, shares or approvals, and still within the person's rights.
+    expect((await rpc(t.token, "tools/call", { name: "account_delete", arguments: { id } })).json().error.code).toBe(-32602);
+
+    // A command the tenant lists in its own policies is still proposed.
+    await su.query("insert into command_policies (tenant_id, command) values ($1, 'task.create')", [T1]);
+    expect(await tool(t.token, "task_create", { subject: "Call back", summary: "Follow-up" })).toMatchObject({ result: { structuredContent: { status: "pending_approval" } } });
+    await su.query("delete from command_policies where tenant_id = $1", [T1]);
+
+    // The tenant switches direct writes off: the same token proposes again, at once.
+    await result(OWNER, "tenant.update_settings", { mcp_direct_writes: false });
+    const proposed = await tool(t.token, "account_update", { id, version: 1, name: "Direct AG", summary: "Rename" });
+    expect(proposed).toMatchObject({ result: { structuredContent: { status: "pending_approval" } } });
+    expect((await rpc(t.token, "initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test", version: "0" } })).json().result.instructions).toContain("proposal");
+
+    // And a person can take direct writes away from their own token, never give them back.
+    await result(OWNER, "tenant.update_settings", { mcp_direct_writes: true });
+    expect(await result(REP, "mcp_token.restrict", { id: t.id, direct_writes: false })).toMatchObject({ direct_writes: false });
+    await fails(result(REP, "mcp_token.restrict", { id: t.id, direct_writes: true }), "validation_failed");
+    expect(await tool(t.token, "account_update", { id, version: 1, name: "Direct SE", summary: "Rename" })).toMatchObject({ result: { structuredContent: { status: "pending_approval" } } });
+    await result(OWNER, "tenant.update_settings", { mcp_direct_writes: false });
+  });
+});
+
 describe("schema proposals over MCP (C6, D21)", () => {
   it("an admin-propose connection proposes objects and fields; nothing changes until a schema admin approves", async () => {
     const t = (await result<{ token: string }>(OWNER, "mcp_token.create", { label: "schema", profile: "admin-propose" })).token;
