@@ -217,6 +217,10 @@ create policy deals_read on deals for select to terr_app using (
 - **Performance is NOT VERIFIED**: measure list queries with 10k+ records and 1k+ shares in milestone B before
   committing to this shape; the fallback is a materialised "visible ids" cache refreshed on change.
 - `record_shares` itself is RLS-protected: a user sees shares on records they can see.
+- **Database roles (D38):** `terr_app` (the api and worker: no superuser, no BYPASSRLS, so every policy applies),
+  `terr_system` (sign-in and platform tables, no tenant rows: also no BYPASSRLS), `terr_owner` (migrations only;
+  BYPASSRLS, because the SECURITY DEFINER functions it owns must look across tenants under FORCE RLS, and those
+  functions filter by their own arguments). The api's startup self-check checks all three facts.
 
 ## 5. Tests each rule needs (blocking, real Postgres for rows; unit for fields)
 

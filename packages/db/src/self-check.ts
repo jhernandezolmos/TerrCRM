@@ -6,8 +6,9 @@ export interface SelfCheckResult {
 }
 
 /**
- * Startup self-check (HANDOVER-aws §4): the app role is not superuser / BYPASSRLS, and every
- * table with a tenant_id column has RLS enabled AND forced. The api refuses to start otherwise.
+ * Startup self-check (HANDOVER-aws §4): the app role is not superuser / BYPASSRLS, every table with a tenant_id
+ * column has RLS enabled AND forced, and every SECURITY DEFINER function's owner can bypass RLS (D38).
+ * The api refuses to start otherwise.
  */
 export async function rlsSelfCheck(pool: Pool): Promise<SelfCheckResult> {
   const problems: string[] = [];
@@ -30,5 +31,16 @@ export async function rlsSelfCheck(pool: Pool): Promise<SelfCheckResult> {
   for (const t of tables.rows) {
     if (!t.rls || !t.forced) problems.push(`table ${t.table_name} lacks ENABLE/FORCE ROW LEVEL SECURITY`);
   }
+  // SECURITY DEFINER functions run as their owner, and FORCE RLS applies to owners too: an owner that cannot bypass
+  // RLS makes them see no rows (D38). Tests that migrate as superuser never notice, so check it here.
+  const definers = await pool.query<{ fn: string; owner: string }>(`
+    select p.oid::regprocedure::text as fn, r.rolname as owner
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    join pg_roles r on r.oid = p.proowner
+    where p.prosecdef and n.nspname in ('app', 'public') and not (r.rolsuper or r.rolbypassrls)
+    order by 1
+  `);
+  for (const d of definers.rows) problems.push(`SECURITY DEFINER function ${d.fn} is owned by ${d.owner}, which cannot bypass RLS`);
   return { ok: problems.length === 0, problems };
 }

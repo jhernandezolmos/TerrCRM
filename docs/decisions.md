@@ -604,6 +604,27 @@ Open questions sit in the table at the end, with the milestone they block. Style
 - **Not yet:** a real client tried end to end (spike 3); private_key_jwt clients; refreshing documents in the
   background; rate limits on first fetches beyond the client cap.
 
+## D38 — 2026-12-11 — terr_owner has BYPASSRLS so SECURITY DEFINER functions work under FORCE RLS
+- Decision (Juan, 2026-12-11, option 1 of 2). Found by spike 3, the first install that migrated as `terr_owner`
+  instead of a superuser.
+- **Problem:** FORCE ROW LEVEL SECURITY applies to table owners. The 15 SECURITY DEFINER functions in `app` (token
+  resolution, `oauth_tenants`, `seed_tenant`, search and duplicate helpers, GDPR erase, limits) run as their owner,
+  `terr_owner`, and saw no rows: no MCP token or OAuth connection could resolve, and the consent page said "MCP is
+  off". Every test suite migrated as `postgres` (a superuser, which ignores RLS), so none could notice; the restore
+  drill restores as `terr_owner` but its checks never call these functions.
+- **Decision:** `terr_owner` gets `BYPASSRLS` (`docker/postgres/initdb/00-roles.sh`). It runs migrations only and the
+  app never connects as it; it owns every table and could switch their RLS off anyway, so this adds no real power.
+  `terr_app` and `terr_system` keep no BYPASSRLS, checked at startup as before.
+- **Guard:** the startup self-check now refuses to run if any SECURITY DEFINER function in `app` or `public` is owned
+  by a role that is neither superuser nor BYPASSRLS. `packages/db/test/owner.int.test.ts` migrates as a
+  non-superuser `terr_owner` (as production) and shows both sides: without the attribute the functions see nothing
+  and the self-check refuses; with it they work.
+- **Rejected:** a separate `terr_definer` role owning only these functions (more moving parts; the owner could still
+  switch RLS off on its tables).
+- **Existing databases:** run `alter role terr_owner bypassrls;` once as the Postgres superuser (done on the mini PC
+  for spike 3, 2026-12-11).
+- **Not yet:** the other suites still migrate as superuser; only the new suite tests the production ownership.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|
