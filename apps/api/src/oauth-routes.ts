@@ -53,15 +53,20 @@ export async function oauthRoutes(app: FastifyInstance, { config, auth, oauth }:
         ...noStore,
         "content-type": "text/html; charset=utf-8",
         "x-frame-options": "DENY",
-        "referrer-policy": "no-referrer",
+        // same-origin, not no-referrer: with no-referrer browsers send `Origin: null` on the pages' own form POSTs.
+        "referrer-policy": "same-origin",
         "x-content-type-options": "nosniff",
         "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; frame-ancestors 'none'",
       })
       .send(body);
   const cors = (reply: FastifyReply) => reply.headers({ "access-control-allow-origin": "*", "access-control-allow-headers": "content-type, authorization, mcp-protocol-version" });
   const limited = (reply: FastifyReply, retry: number) => reply.code(429).headers({ ...noStore, "retry-after": String(retry) }).send({ error: "slow_down" });
-  /** Same-origin POSTs only for the pages (browsers always send Origin on form POSTs). */
-  const sameOrigin = (req: FastifyRequest) => req.headers.origin === ownOrigin;
+  /**
+   * Same-origin POSTs only for the pages. Browsers send Origin on form POSTs, but as `null` when a referrer policy
+   * hides it (a proxy may add one); then the browser's own Sec-Fetch-Site must say the post came from this site.
+   */
+  const sameOrigin = (req: FastifyRequest) =>
+    req.headers.origin === ownOrigin || (req.headers.origin === "null" && req.headers["sec-fetch-site"] === "same-origin");
 
   // --- Discovery and registration (no cookies; any origin) ---------------------------------------------------------
   app.get("/.well-known/oauth-authorization-server", async (_req, reply) => cors(reply).send(oauth.metadata()));

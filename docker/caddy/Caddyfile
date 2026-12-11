@@ -4,7 +4,8 @@
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
-		Referrer-Policy no-referrer
+		# same-origin, not no-referrer: with no-referrer browsers post forms with `Origin: null`.
+		Referrer-Policy same-origin
 		-Server
 	}
 	reverse_proxy api:3000

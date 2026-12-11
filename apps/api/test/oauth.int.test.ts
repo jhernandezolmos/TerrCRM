@@ -211,7 +211,13 @@ describe("OAuth for MCP clients (C4)", () => {
     expect(login.body).toContain("&lt;b&gt;Helper&lt;/b&gt;"); // the client's name is escaped
     expect(login.body).not.toContain("<b>Helper</b>");
 
+    expect(login.headers["referrer-policy"]).toBe("same-origin"); // no-referrer would make browsers post `Origin: null`
     expect((await form("/oauth/login", { query, email: "rep@example.test", password: PASSWORD, code: code() }, { origin: "https://evil.example" })).statusCode).toBe(403);
+    // `Origin: null` passes only when the browser says the post came from this site.
+    expect((await form("/oauth/login", { query, email: "rep@example.test", password: PASSWORD, code: code() }, { origin: "null", "sec-fetch-site": "cross-site" })).statusCode).toBe(403);
+    expect((await form("/oauth/login", { query, email: "rep@example.test", password: PASSWORD, code: code() }, { origin: "null" })).statusCode).toBe(403);
+    const viaNull = await form("/oauth/login", { query, email: "rep@example.test", password: "nope", code: code() }, { origin: "null", "sec-fetch-site": "same-origin" });
+    expect(viaNull.statusCode).toBe(401); // reached the sign-in check, not refused as cross-site
     const wrong = await form("/oauth/login", { query, email: "rep@example.test", password: "nope", code: code() }, { origin: ORIGIN });
     expect(wrong.statusCode).toBe(401);
     expect(wrong.body).toContain("Email, password or code is wrong.");
