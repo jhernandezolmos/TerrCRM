@@ -1,0 +1,8 @@
+# Spike 3 only (docs/spike-3-mini-pc.md): the api behind Tailscale Funnel on the mini PC.
+#   docker compose -f compose.yaml -f compose.spike3.yaml up -d api
+# Starts postgres and the api only (no caddy, worker or omy: Funnel ends TLS, and no model calls).
+# The api is published on loopback only, because Funnel can proxy to http://127.0.0.1 and nothing else.
+services:
+  api:
+    image: terr-api:spike3
+    ports: ["127.0.0.1:3000:3000"]
