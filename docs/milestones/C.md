@@ -1,6 +1,6 @@
 # Milestone C: Approvals + MCP + OAuth
 
-Date closed: open (spike 3 pending) · Reviewed by Juan: pending
+Date closed: 2026-12-11 · Reviewed by Juan: 2026-12-11 (D31-D37 accepted as built)
 
 Items C1-C7, commits `614322e` (C1) through `dd5e94a` (C7) on `main` (see `docs/milestones.md` for each item).
 Gate at the last item: `pnpm check` (106 unit tests, lint, typecheck, licences, skills, docs) and `pnpm test:rls` on
@@ -42,8 +42,9 @@ its pointer `HANDOVER.md` §14 C is not in the repo), HANDOVER-aws §15 deltas 1
 - **MCP over stateless Streamable HTTP with JSON answers only** (no SSE, no sessions, no batches) (D33).
 - **`admin-propose` is in the MVP**, not post-MVP as §15.2 had it (D21, D36).
 - **No re-consent when the tool list changes** (§15.2): a connection's profile caps what it may do, so new tools
-  arrive only within that profile. Not built; open for Juan.
-- **Pre-registered clients:** the table allows them (`registered_via = 'operator'`), but there is no command or CLI yet.
+  arrive only within that profile. Juan agreed (2026-12-11).
+- **Pre-registered clients:** the table allows them (`registered_via = 'operator'`), but there is no command or CLI;
+  not needed for now (Juan, 2026-12-11), only if a client needs one.
 - **Approvals happen through commands** (`proposal.list/get/approve/reject`, REST): the approval screen is milestone D.
 
 ## Not verified (and why)
@@ -58,10 +59,11 @@ its pointer `HANDOVER.md` §14 C is not in the repo), HANDOVER-aws §15 deltas 1
 - **Approvers seeing hidden fields:** `proposal.get` hides fields the approver may not see; there is no test for it yet.
 
 ## Follow-ups
-- Spike 3 on the mini PC ([runbook](../spike-3-mini-pc.md)) closes row 15 and this milestone.
-- Juan reviews the [new] decisions D22-D37 (C: D31-D37), the three starter templates and `docs/milestones/B.md`.
-  Points from C that change code: `sales_manager` with `schema:propose` (D36); the 90-day connection default (D35);
-  auditing every external read (D37).
+- Spike 3 was done for Claude (read and direct writes); approving a proposal on the real server and Copilot move to D,
+  tested through the UI (Juan, 2026-12-11).
+- Juan accepted D31-D37 as built (2026-12-11). Still waiting for his review: milestone B ([B.md](B.md), D22-D30)
+  and the three starter templates.
+- Points from C that change code: `sales_manager` with `schema:propose` (D36); the 90-day connection default (D35).
 - Smaller items left: a test for hidden fields in `proposal.get`; the AI policy in config bundles; the tenant's
-  `mcp_calls_per_minute`; a pre-registration command; re-consent on tool changes (if Juan wants it).
-- Next milestone: D (thin web UI), which also replaces the sign-in and consent pages.
+  `mcp_calls_per_minute`; Juan's authenticator on the mini PC (reset invite issued, valid until 2026-12-18).
+- Next milestone: D (thin web UI), which also replaces the sign-in and consent pages and the terminal helpers.

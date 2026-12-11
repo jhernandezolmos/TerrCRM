@@ -416,10 +416,11 @@ Open questions sit in the table at the end, with the milestone they block. Style
     support it; X25519MLKEM768 stays the default. Whether Caddy 2.11 and Node 26 offer the 1024 groups is
     NOT VERIFIED: spike 1 checks it.
 
-## D31 — 2026-12-08 — AI egress policy: admins decide what leaves through MCP, the API and Omy [new]
+## D31 — 2026-12-08 — AI egress policy: admins decide what leaves through MCP, the API and Omy
+- **Accepted by Juan, 2026-12-11** (milestone C review), as built.
 - Juan (2026-12-08): tenant admins limit which fields and records AI clients reach over MCP or the API; people in the
   UI keep seeing what their role allows. New objects and fields are **allowed by default** (Juan). The rest of the
-  design is Claude's proposal, **[new] for Juan's review**.
+  design is Claude's proposal, accepted by Juan (2026-12-11).
 - **Channels.** `ui` = a person's browser session. `external` = an MCP OAuth token, an API token for an integration,
   and anything Omy sends to an LLM. Every rule below applies to `external` only and only ever removes access:
   effective = (user's rights) ∩ tenant AI policy ∩ connection profile ∩ field sensitivity (security-model.md §2.7).
@@ -467,9 +468,10 @@ Open questions sit in the table at the end, with the milestone they block. Style
   The UI-channel cost of the new policies was not re-measured against the B11 volumes (NOT VERIFIED; expected
   one constant check per query).
 
-## D32 — 2026-12-08 — Human approvals of agent proposals (C1) [new]
+## D32 — 2026-12-08 — Human approvals of agent proposals (C1)
+- **Accepted by Juan, 2026-12-11** (milestone C review), as built.
 - Commands `proposal.list`, `proposal.get`, `proposal.approve`, `proposal.reject`: people only (`humanOnly`), never
-  over MCP or by Omy (AGENTS.md rule 6). Claude's design, **[new] for Juan's review**.
+  over MCP or by Omy (AGENTS.md rule 6). Claude's design, accepted by Juan (2026-12-11).
 - **Who decides:** `<object>:approve` with a scope that covers the record: `all`; `team` = the record's team is one of
   mine; `own` = I own it. The record must also be visible to the approver (RLS). A proposed create (no record yet) is
   decided by the person it was made for, or with team scope by a teammate. The person a proposal was made for always
@@ -485,13 +487,14 @@ Open questions sit in the table at the end, with the milestone they block. Style
 - `proposal.get` hides fields the approver may not see (field rules and sensitivity) and lists them in `hidden_fields`.
 - Event `proposal.decided` carries only `{id, status}`.
 
-## D33 — 2026-12-10 — MCP over Streamable HTTP with personal access tokens (C3) [new]
+## D33 — 2026-12-10 — MCP over Streamable HTTP with personal access tokens (C3)
+- **Accepted by Juan, 2026-12-11** (milestone C review), as built.
 - `/mcp` serves the MCP tools over Streamable HTTP, **stateless**: one JSON-RPC message per POST, one JSON answer
   (the transport allows `application/json`); no server-sent events, no sessions (GET and DELETE answer 405), no
   batches. Methods: `initialize` (versions 2026-07-28, 2025-11-25, 2025-06-18, 2025-03-26; unknown -> newest),
   `ping`, `tools/list`, `tools/call`; tools only (no resources, prompts or sampling). A hand-written handler in
   `@terr/mcp` (`handleMcpMessage`, about 120 lines, unit-tested) instead of the SDK: the surface is this small and
-  stays under our control. Claude's design, **[new] for Juan's review**.
+  stays under our control. Claude's design, accepted by Juan (2026-12-11).
 - **Who calls:** a bearer token. Until the OAuth server lands: **personal access tokens** (`terr_pat_` + 256 random
   bits), made, listed and revoked by a person in Terr (`mcp_token.create/list/revoke`, people only, never over MCP),
   shown once, stored as SHA-256 only, at most 90 days and 20 live per person, profile `read` (default) or
@@ -515,9 +518,10 @@ Open questions sit in the table at the end, with the milestone they block. Style
   has been tried (spike 3 needs public HTTPS). The protocol versions follow the 2026-07-28 spec read for D31 and are
   NOT VERIFIED against real clients.
 
-## D34 — 2026-12-10 — Own OAuth 2.1 server for MCP clients, with minimal sign-in and consent pages (C4) [new]
+## D34 — 2026-12-10 — Own OAuth 2.1 server for MCP clients, with minimal sign-in and consent pages (C4)
+- **Accepted by Juan, 2026-12-11** (milestone C review), as built.
 - Juan (2026-12-10): our own authorization server, not a library; minimal server-rendered pages until the web UI (D)
-  replaces them. The rest is Claude's design, **[new] for Juan's review**.
+  replaces them. The rest is Claude's design, accepted by Juan (2026-12-11).
 - **Flow:** authorization code + PKCE (S256 only) for public clients (no client secrets); `resource` must be
   `<public URL>/mcp` (RFC 8707); the redirect carries `iss` (RFC 9207); metadata at
   `/.well-known/oauth-authorization-server` (RFC 8414) next to the protected-resource metadata (RFC 9728).
@@ -541,9 +545,10 @@ Open questions sit in the table at the end, with the milestone they block. Style
   limits and expiry (built since: D35); a real client tried end to end (spike 3, needs public HTTPS);
   cleaning up unused registrations. Token lifetimes are initial defaults, not measured.
 
-## D35 — 2026-12-10 — Connection profiles: each MCP connection and token narrower than its person (C5) [new]
+## D35 — 2026-12-10 — Connection profiles: each MCP connection and token narrower than its person (C5)
+- **Accepted by Juan, 2026-12-11** (milestone C review), as built.
 - Finishes D31's `effective = user ∩ AI policy ∩ connection profile ∩ field sensitivity`. Claude's design,
-  **[new] for Juan's review**.
+  accepted by Juan (2026-12-11).
 - **What a connection carries:** objects (none listed = every object the AI policy allows; else object -> read or
   propose), a record scope (all / team: my teams' records and mine / own: records I own, tasks also assigned to me),
   and an end date. Personal access tokens get them at creation (`mcp_token.create`); OAuth connections on the
@@ -558,8 +563,9 @@ Open questions sit in the table at the end, with the milestone they block. Style
   `schema.describe` and pipelines stay readable by every connection (configuration, not records).
 - **Not yet:** a page to narrow connections (milestone D; commands today); objects chosen on the consent page.
 
-## D36 — 2026-12-10 — Schema proposals by agents: how D21 is built (C6) [new]
-- Builds Juan's D21. The mechanics are Claude's design, **[new] for Juan's review**.
+## D36 — 2026-12-10 — Schema proposals by agents: how D21 is built (C6)
+- **Accepted by Juan, 2026-12-11** (milestone C review), as built.
+- Builds Juan's D21. The mechanics are Claude's design, accepted by Juan (2026-12-11).
 - **New permission action `propose`**, used only as `schema:propose:all` (never granted through `*`). An agent may
   propose a schema change only when all three hold: its person may administer or propose schema (`schema:admin` or
   `schema:propose`), its agent role or connection holds `schema:propose:all`, and the AI policy lets `schema` be
@@ -579,8 +585,9 @@ Open questions sit in the table at the end, with the milestone they block. Style
 - **Not yet:** a schema-proposal view in the UI (milestone D; `proposal.list` shows them today); proposals that
   bundle several fields (one record per proposal, rule 6).
 
-## D37 — 2026-12-10 — Client ID Metadata Documents, and every external read audited (C7) [new]
-- Claude's design, **[new] for Juan's review**. Rules checked against draft-ietf-oauth-client-id-metadata-document-03
+## D37 — 2026-12-10 — Client ID Metadata Documents, and every external read audited (C7)
+- **Accepted by Juan, 2026-12-11** (milestone C review), as built.
+- Claude's design, accepted by Juan (2026-12-11). Rules checked against draft-ietf-oauth-client-id-metadata-document-03
   (2 November 2026) and the MCP authorization spec 2025-11-25 (which cites the draft's -00).
 - **CIMD:** an MCP client may use an https URL as its `client_id`; Terr fetches the JSON document there and needs no
   registration (`client_id_metadata_document_supported: true` in the metadata). The MCP spec has clients prefer
@@ -651,6 +658,9 @@ Open questions sit in the table at the end, with the milestone they block. Style
   only) to confirm what clients send.
 - **Not yet:** direct writes for custom-object `record.*` are covered by the same rule but not tested separately;
   no per-object choice of direct vs proposal beyond `command_policies`; no UI (milestone D).
+- **Review answers (Juan, 2026-12-11):** per-command control through `command_policies` is enough, no per-object
+  choice; connections are not asked to consent again when new tools arrive (the profile and objects limit what new
+  tools may do); no pre-registered clients for now (only if a client needs one).
 
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
