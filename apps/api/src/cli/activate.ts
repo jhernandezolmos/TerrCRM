@@ -7,8 +7,9 @@
  * With --tenant it selects that tenant; with --enable-mcp it then turns MCP on for it (tenant admins only).
  * Needs TERR_PUBLIC_URL (the Origin the api expects) and the api listening on TERR_PORT (or --api <url>).
  */
-import { createInterface } from "node:readline/promises";
+import { checkPasswordPolicy } from "@terr/auth";
 import { loadConfig } from "../config.js";
+import { createPrompter } from "./prompt.js";
 
 const argv = process.argv.slice(2);
 const flag = (name: string): string | undefined => {
@@ -51,29 +52,18 @@ function must(step: string, r: { status: number; json: Record<string, unknown> }
   return fail(`${step} failed: HTTP ${r.status} ${String(r.json.error ?? "")}`);
 }
 
-const rl = createInterface({ input: process.stdin, output: process.stdout });
-
-/** A prompt whose answer is not echoed (passwords). */
-async function hidden(question: string): Promise<string> {
-  const out = process.stdout;
-  const write = (rl as unknown as { _writeToOutput: (s: string) => void })._writeToOutput;
-  out.write(question);
-  (rl as unknown as { _writeToOutput: (s: string) => void })._writeToOutput = () => {};
-  try {
-    return await rl.question("");
-  } finally {
-    (rl as unknown as { _writeToOutput: (s: string) => void })._writeToOutput = write;
-    out.write("\n");
-  }
-}
+const prompt = createPrompter();
 
 try {
-  const link = (await rl.question("Invite link (or just the token): ")).trim();
+  const link = (await prompt.ask("Invite link (or just the token): ")).trim();
   const token = /#token=([^&\s]+)/.exec(link)?.[1] ?? link;
   if (!token) fail("no invite token");
-  const email = (await rl.question("Email the invite was sent to: ")).trim();
-  const password = await hidden("New password: ");
-  if ((await hidden("Same password again: ")) !== password) fail("the passwords differ");
+  const email = (await prompt.ask("Email the invite was sent to: ")).trim();
+  // Checked here too, before the invite is used, so a refused password costs nothing.
+  const password = await prompt.secret("New password (nothing shows as you type): ");
+  const problems = checkPasswordPolicy(password, email);
+  if (problems.length > 0) fail(`password refused: ${problems.join("; ")}. Nothing was changed; run this again.`);
+  if ((await prompt.secret("Same password again: ")) !== password) fail("the passwords differ. Nothing was changed; run this again.");
 
   must("accepting the invite", await post("/auth/invite/accept", { token, password }));
   const login = must("signing in", await post("/auth/login", { email, password }));
@@ -84,7 +74,7 @@ try {
     "\nAdd this key to your authenticator app (shown once):\n" +
       `  key: ${String(setup.secret)}\n  or paste this into an app that accepts links: ${String(setup.otpauthUri)}\n\n`,
   );
-  const code = (await rl.question("Code from the authenticator app: ")).trim();
+  const code = (await prompt.ask("Code from the authenticator app: ")).trim();
   const confirmed = must("confirming the authenticator", await post("/auth/totp/confirm", { code }));
   const codes = Array.isArray(confirmed.recoveryCodes) ? (confirmed.recoveryCodes as string[]) : [];
   process.stdout.write(`\nRecovery codes (shown once, keep them somewhere safe):\n${codes.map((c) => `  ${c}`).join("\n")}\n\n`);
@@ -100,5 +90,5 @@ try {
   await post("/auth/logout", {});
   process.stdout.write("Done. Sign in again from the MCP client's consent page.\n");
 } finally {
-  rl.close();
+  prompt.close();
 }
