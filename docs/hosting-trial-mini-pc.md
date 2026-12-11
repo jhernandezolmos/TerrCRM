@@ -41,7 +41,12 @@ Gaps to close before a real deployment:
    Hermes unless the desktop is turned off; comfortable after a 2 x 8 GB DDR3L upgrade.
 5. **Builds.** `pnpm install` + build inside Docker may run out of memory on the mini PC: build images on the Mac
    (`docker buildx --platform linux/amd64`) and load them on the host.
-6. **Old CPU.** Prebuilt native modules (for example `@node-rs/argon2`) on an Ivy Bridge CPU without AVX2: NOT VERIFIED.
+   2026-12-11: the api image (405 MB) built on the mini PC itself with `docker build`; the lowest available memory
+   seen (15 s samples) was 1450 MB. The two Hermes gateways and the OpenClaw gateway were stopped part-way through at
+   Juan's request, so this is not a clean measurement. The download over the mobile line was the slow part.
+6. **Old CPU.** Prebuilt native modules (for example `@node-rs/argon2`) on an Ivy Bridge CPU without AVX2: checked
+   2026-12-11 in the api image built on the mini PC: Terr's `hashPassword` + `verifyPassword` (argon2id, m=19 MiB, t=2)
+   ran in 91 ms in total and verified. Other native modules: not checked.
 7. **Host hardening.** The host user is in the `docker` group (root-equivalent); other services on the box (Hermes
    Telegram bot) share that user. Run Terr under a separate user or rootless Docker.
 

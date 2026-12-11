@@ -49,11 +49,11 @@ Sources: tailscale.com/kb/1223/funnel, /kb/1311/tailscale-funnel, /kb/1242/tails
 1. **J** Install Tailscale on the mini PC (needs `sudo`; follow tailscale.com's Linux install page), then
    `sudo tailscale up` and sign in. Name the device something like `terr-spike` in the admin console, which gives
    the address `https://terr-spike.<tailnet>.ts.net`. Optional: plug in Ethernet (the USB Wi-Fi is the weak link).
-2. **C** Build the api image for the mini PC (x86_64). The Mac's Docker has no `buildx` and cannot cross-build, so
-   either Juan installs buildx on the Mac, or (with Juan's OK) Claude clones the public repo on the mini PC and runs
-   `docker build -f docker/app.Dockerfile --build-arg APP=api -t terr-api:spike3 .` there, watching memory
-   (gap 5; about 1.7 GB free).
-3. **J** On the mini PC, next to `compose.yaml` and `compose.spike3.yaml`, a `.env` (never committed, never pasted
+2. **C** Build the api image for the mini PC (x86_64). **Done 2026-12-11:** the committed tree was copied to
+   `~/terr-spike3` on the mini PC (`git archive`, no `.env`) and `docker build -f docker/app.Dockerfile
+   --build-arg APP=api -t terr-api:spike3 .` ran there (405 MB image; the CLIs, the migrate tool and argon2 checked
+   inside it). Rebuild the same way after code changes.
+3. **J** On the mini PC, in `~/terr-spike3` (next to `compose.yaml` and `compose.spike3.yaml`), a `.env` (never committed, never pasted
    in chat):
    - `TERR_PUBLIC_URL=https://<device>.<tailnet>.ts.net` (no trailing slash);
    - fresh random passwords for `POSTGRES_SUPERUSER_PASSWORD`, `TERR_OWNER_PASSWORD`, `TERR_APP_PASSWORD`,
