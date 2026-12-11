@@ -17,6 +17,21 @@ Who does each step: **J** = Juan (router, DNS, the mini PC, secrets, anything ty
    website such as ifconfig.me shows. If they differ (carrier-grade NAT), port forwarding cannot work and this route
    is blocked; ask the provider for a public IPv4 address, or fall back to a tunnel.
 
+**Checked 2026-12-11 (Claude, from the Mac and read-only over SSH on the mini PC): the route is blocked as written.**
+- The home line is a mobile connection behind a 4G/5G router. IPv4 is carrier-grade NAT: the public address belongs
+  to the operator's mobile pool and the second traceroute hop is a carrier-internal 10.x address. Port forwarding
+  on the router cannot make IPv4 reachable.
+- IPv6: the router hands out global addresses (the mini PC has some), and the Mac showed two different prefixes, so
+  the prefix changes. NOT VERIFIED: whether the router or operator lets inbound IPv6 through, and whether Claude's
+  connector servers can reach an IPv6-only host. Not a dependable route.
+- Mini PC: on USB Wi-Fi (Ethernet port unplugged), same LAN as the Mac, nothing on 80/443, Docker 29.2.1,
+  about 1.7 GB of memory available.
+- DNS for the domain sits at the registrar's parking nameservers; the spike name `terr-spike.<domain>` is unused.
+
+Ways forward (Juan decides): run a tunnel on the mini PC itself (Tailscale Funnel works on Linux with the normal
+`tailscale` package and ends TLS on the mini PC; Cloudflare Tunnel ends TLS at Cloudflare), get a public IPv4 address
+or a fixed-line connection, or relay through a small rented server (a cost: ask first).
+
 ## Steps
 
 1. **J** Mini PC on Ethernet with a fixed LAN address (DHCP reservation in the router); the Wi-Fi address has changed
