@@ -93,6 +93,8 @@ export async function oauthRoutes(app: FastifyInstance, { config, auth, oauth }:
       if (!check.redirectUri) return html(reply, 400, errorPage(check.description));
       return redirect(reply, check.redirectUri, { error: check.error, error_description: check.description, ...(check.state !== undefined ? { state: check.state } : {}) });
     }
+    // Which scopes clients really ask for (known scope names only: unknown ones were refused above).
+    if (!loginError) log.info("oauth authorize", { client: check.request.client.id, scope: new URLSearchParams(query).get("scope") ?? "(none)", offered: check.request.requested });
     const session = await requireSession(auth, config, req);
     if (!session) return html(reply, loginError ? 401 : 200, loginPage(query, check.request.client.name, loginError));
     const tenants = await oauth.tenantsFor(session.userId);

@@ -235,7 +235,10 @@ export class OAuthServer {
     if (!challenge || !B64URL_43.test(challenge) || str("code_challenge_method") !== "S256") return back("invalid_request", "PKCE with S256 is required");
     const resource = str("resource");
     if (resource !== undefined && resource !== this.resource) return back("invalid_target", `the only resource is ${this.resource}`);
-    const scopes = (str("scope") ?? "mcp:read").split(" ").filter(Boolean);
+    // No scope asked for: offer read and write-propose, and let the person choose on the consent page (D39); Read
+    // stays the default there. Schema proposals are only ever asked for explicitly.
+    const asked = (str("scope") ?? "").split(" ").filter(Boolean);
+    const scopes = asked.length > 0 ? asked : ["mcp:read", "mcp:write-propose"];
     if (scopes.some((s) => !(OAUTH_SCOPES as readonly string[]).includes(s))) return back("invalid_scope", `scopes: ${OAUTH_SCOPES.join(" ")}`);
     return {
       ok: true,

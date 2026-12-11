@@ -646,6 +646,9 @@ Open questions sit in the table at the end, with the milestone they block. Style
 - **Challenge scope:** the `/mcp` 401 now names `mcp:read mcp:write-propose` (was `mcp:read`). Spike 3 showed Claude
   asks for exactly the challenge's scope, and the consent page offers only what was asked, so writes were never on
   offer. The person still chooses; Read stays the default.
+  That was not enough: Claude then still got only Read, most likely because it sends no `scope` at all. A request
+  without a scope now means `mcp:read mcp:write-propose` (was `mcp:read`); the scopes asked for are logged (names
+  only) to confirm what clients send.
 - **Not yet:** direct writes for custom-object `record.*` are covered by the same rule but not tested separately;
   no per-object choice of direct vs proposal beyond `command_policies`; no UI (milestone D).
 

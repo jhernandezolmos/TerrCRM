@@ -231,7 +231,7 @@ describe("OAuth for MCP clients (C4)", () => {
     expect(page.body).toContain("Connect an app to Terr");
     expect(page.body).toContain("Returns to client.example");
     expect(page.body).toContain('value="write-propose"');
-    const readOnly = await get(`/oauth/authorize?${authorizeQuery(challenge)}`, cookie);
+    const readOnly = await get(`/oauth/authorize?${authorizeQuery(challenge, { scope: "mcp:read" })}`, cookie);
     expect(readOnly.body).not.toContain('value="write-propose"');
     expect(page.body).not.toContain('value="admin-propose"');
     const schema = await get(`/oauth/authorize?${authorizeQuery(challenge, { scope: "mcp:read mcp:admin-propose" })}`, cookie);
@@ -406,6 +406,8 @@ describe("OAuth for MCP clients (C4)", () => {
 
     await su.query("update tenants set mcp_direct_writes = true where id = $1", [T1]);
     expect(await authorizePage()).toContain('value="write"');
+    // A client that names no scope is offered writes too (Claude does this, spike 3); the person chooses.
+    expect((await get(`/oauth/authorize?${authorizeQuery(pkce().challenge)}`, cookie)).body).toContain('value="write"');
     // A client that asked only to read is never offered it.
     expect((await get(`/oauth/authorize?${authorizeQuery(pkce().challenge, { scope: "mcp:read" })}`, cookie)).body).not.toContain('value="write"');
     const p = pkce();
