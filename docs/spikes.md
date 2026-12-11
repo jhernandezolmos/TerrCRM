@@ -48,7 +48,8 @@ Found and fixed (each with a test):
 - Found and fixed on the way: the 401 named only `mcp:read`, so Claude only ever asked to read and the consent page
   offered only Read (3752a88); a request without scope now also offers writes (39f2e6b).
 
-Not done or not verified: approving a proposal as a human through `user:proposals` on the mini PC (tested locally only); VS Code Copilot and
+Deferred to milestone D (Juan, 2026-12-11), to be tested through the web UI: approving a proposal as a human on the
+mini PC (`user:proposals` is tested locally only); VS Code Copilot and
 Copilot Studio; the MCP protocol version Claude negotiated (Terr does not log it); whether Funnel passes
 `X-Forwarded-For` (per-IP limits); load. The connection was stored with no end date although the consent page
 defaults to 90 days: check whether that was the choice made or a bug.
