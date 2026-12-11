@@ -79,7 +79,9 @@ Sources: tailscale.com/kb/1223/funnel, /kb/1311/tailscale-funnel, /kb/1242/tails
 9. **J** In Claude (Settings → Connectors → add a custom connector) enter `https://<address>/mcp`. Claude finds Terr's
    OAuth server, registers itself and opens Terr's sign-in and consent pages. Sign in, choose "read" first; list the
    tools, read one record, run `schema.describe`. Then reconnect with "write-propose", propose one change, and
-   approve it as a human through the commands API (`proposal.approve`).
+   approve it as a human: `C run --rm -it api node dist/cli/proposals.js --api http://api:3000 --tenant <tenant id>`
+   (signs in with password and authenticator code, lists pending proposals, shows each one's values, approves or
+   rejects through `proposal.approve` / `proposal.reject`).
 10. **C** Record in [spikes.md](spikes.md) (spike 3) and row 15 of [milestones/C.md](milestones/C.md): client and
     version, protocol version negotiated, how the client registered (client metadata document or dynamic
     registration), each step's result, the TLS key exchange, the headers seen, RSS of the api and Postgres

@@ -10,6 +10,7 @@
  */
 import { checkPasswordPolicy } from "@terr/auth";
 import { loadConfig } from "../config.js";
+import { createApiSession, type ApiResponse } from "./api-session.js";
 import { createPrompter } from "./prompt.js";
 
 const argv = process.argv.slice(2);
@@ -23,33 +24,14 @@ const fail = (msg: string): never => {
 };
 
 const config = loadConfig();
-const api = (flag("api") ?? `http://127.0.0.1:${config.TERR_PORT}`).replace(/\/$/, "");
-const origin = new URL(config.TERR_PUBLIC_URL).origin;
-const cookieName = config.TERR_PUBLIC_URL.startsWith("https://") ? "__Host-terr_session" : "terr_session";
 const tenantId = flag("tenant");
 const enableMcp = argv.includes("--enable-mcp");
 const noInvite = argv.includes("--no-invite");
 if (enableMcp && !tenantId) fail("--enable-mcp needs --tenant <tenant-id>");
 
-let session: string | undefined;
+const { post } = createApiSession(config, flag("api"));
 
-async function post(path: string, body: unknown): Promise<{ status: number; json: Record<string, unknown> }> {
-  const res = await fetch(`${api}${path}`, {
-    method: "POST",
-    headers: { "content-type": "application/json", origin, ...(session ? { cookie: `${cookieName}=${session}` } : {}) },
-    body: JSON.stringify(body),
-  });
-  const m = new RegExp(`${cookieName}=([^;]*)`).exec(res.headers.get("set-cookie") ?? "");
-  if (m?.[1]) session = m[1];
-  const text = await res.text();
-  try {
-    return { status: res.status, json: text ? (JSON.parse(text) as Record<string, unknown>) : {} };
-  } catch {
-    return { status: res.status, json: { error: "not_json" } };
-  }
-}
-
-function must(step: string, r: { status: number; json: Record<string, unknown> }): Record<string, unknown> {
+function must(step: string, r: ApiResponse): Record<string, unknown> {
   if (r.status >= 200 && r.status < 300) return r.json;
   return fail(`${step} failed: HTTP ${r.status} ${String(r.json.error ?? "")}`);
 }
