@@ -114,7 +114,7 @@ Open questions sit in the table at the end, with the milestone they block. Style
   OAuth (milestone C), whose login page reuses this sign-in.
 
 ## D13 — 2026-12-07 — Webhook delivery on our own table; pg-boss deferred to generic jobs; SSRF guard
-- Decision (Claude, for Juan's review [new]): webhooks run outbox → `webhook_deliveries` → signed POST, drained by
+- Decision (Claude, accepted by Juan 2026-12-12): webhooks run outbox → `webhook_deliveries` → signed POST, drained by
   the worker with `for update skip locked` and a lease, instead of pg-boss. Reasons: deliveries are tenant data
   (forced RLS, a delivery log admins can see later), the fan-out commits with the outbox in one transaction
   (exactly once), and pg-boss would need DDL rights at runtime for its queue partitions. **pg-boss** (in the
@@ -248,7 +248,7 @@ Open questions sit in the table at the end, with the milestone they block. Style
   `confirm_duplicate: true`; for Omy the check runs when the approved proposal executes. In a CSV import, a row
   without an external id that matches an existing record **fills only that record's empty fields**. Import limits
   start at **50,000 rows and 20 MiB** per file (initial defaults, not measured; B11 may change them).
-- Built in B7a (migration 0014). Also from B7a (Claude, for review):
+- Built in B7a (migration 0014). Also from B7a (Claude, accepted by Juan 2026-12-12):
   - Matches the caller cannot see are **counted, not identified** (`hidden: n`), so a rep learns a colleague already
     has the account without seeing which; records shared with the caller are identified. The check runs as the
     owner role for that reason (verified by hand with a non-superuser owner).
@@ -256,7 +256,7 @@ Open questions sit in the table at the end, with the milestone they block. Style
     ("ACME Corp" ≠ "ACME Corporation"). Updates are not checked, only creates (and imports).
   - `account.duplicates` / `contact.duplicates` check before creating (forms, import dry run).
 
-## D23 — 2026-12-07 — CSV import as background jobs run as the importing person (B7b, Claude, for review)
+## D23 — 2026-12-07 — CSV import as background jobs run as the importing person (B7b, Claude, accepted by Juan 2026-12-12)
 - Built in B7b (migration 0015) on top of D22. `import.save_mapping` / `import.mappings` (per object, shared in the
   tenant, changed only by their author), `import.preview` (dry run), `import.run` (repeats a finished preview, once),
   `import.status`, `import.errors_csv`, `import.discard`. Accounts, contacts and custom objects.
@@ -276,7 +276,7 @@ Open questions sit in the table at the end, with the milestone they block. Style
   actions, ids and messages only.
 - The worker needs `TERR_DATABASE_URL` (terr_app) as well as its system URL; without it imports stay queued.
 
-## D24 — 2026-12-07 — One HTTP route for every command (B7c, Claude, for review)
+## D24 — 2026-12-07 — One HTTP route for every command (B7c, Claude, accepted by Juan 2026-12-12)
 - Gap found while finishing B: the HTTP API had only health and sign-in routes. `POST /api/commands/<name>` runs any
   registered command with the JSON body as input, as the signed-in person (session cookie, D12) in their active
   tenant, in one transaction through `executeCommand` (rule 3). `GET /api/commands` lists names, kinds, objects,
@@ -289,7 +289,7 @@ Open questions sit in the table at the end, with the milestone they block. Style
   generated schemas document it. Resource-style URLs can be added later as thin aliases if a client needs them.
 
 ## D25 — 2026-12-07 — Search: full text in weight groups; semantic search built, off until spike 7 (B8)
-- Juan (2026-12-07): build semantic search now, switched off until spike 7 picks the model. Claude, for review:
+- Juan (2026-12-07): build semantic search now, switched off until spike 7 picks the model. Claude, accepted by Juan 2026-12-12:
 - **Full text** (migration 0016): a generated `search` tsvector on accounts, contacts, deals, activities and custom
   records, `simple` configuration over `unaccent` + lower-case text, GIN indexes. `<object>.search` (and
   `record.search` for custom objects): every term must match as a prefix, best rank first, at most 50 results
@@ -310,7 +310,7 @@ Open questions sit in the table at the end, with the milestone they block. Style
   only for tenants with semantic search on, plus field metadata (sensitivity).
 
 ## D26 — 2026-12-07 — GDPR export and erase; audit entries chain over a digest of their data (B9)
-- Juan (2026-12-07): erase deletes what is only the person's and unlinks what is shared. Claude, for review:
+- Juan (2026-12-07): erase deletes what is only the person's and unlinks what is shared. Claude, accepted by Juan 2026-12-12:
 - **Audit hash version 2**: each new entry's hash covers a SHA-256 of its canonical data instead of the data, and the
   digest is stored (`data_sha256`). Redacting an entry sets `data` to null and `redacted_at`; `audit.verify` checks
   the chain, and the data against its digest wherever it is still present. Entries written before 0017 stay
@@ -330,7 +330,7 @@ Open questions sit in the table at the end, with the milestone they block. Style
 - Gap closed: `audit.verify` command (tenant admins).
 
 ## D27 — 2026-12-07 — Config bundles, starter templates and the platform operator (B10)
-- Juan (2026-12-07): tenant one starts from `clubs-memberships`. Claude, for review:
+- Juan (2026-12-07): tenant one starts from `clubs-memberships`. Claude, accepted by Juan 2026-12-12:
 - **Bundle** (`terr.config` format 1): custom objects, custom fields (standard and custom objects), pipelines with
   stages, record types with their role assignments, and for comparison the roles and permission sets with their items
   and field rules plus the standard objects' sharing defaults. Keyed by `api_name`, canonical JSON, SHA-256 hash; no
@@ -357,7 +357,7 @@ Open questions sit in the table at the end, with the milestone they block. Style
   milestones that use them. No default values (NOT VERIFIED against the host).
 - Not built: kill switches, tenant export and delete, support access (post-MVP or later milestones).
 
-## D28 — 2026-12-07 — Members: tenant admins invite, change and remove people; task.complete (gaps, Claude, for review)
+## D28 — 2026-12-07 — Members: tenant admins invite, change and remove people; task.complete (gaps, Claude, accepted by Juan 2026-12-12)
 - D12 promised an admin invite command in B. `member.list`, `member.invite`, `member.set_role` (role and teams),
   `member.remove`: tenant admins, people only, never MCP or Omy. Roles are the tenant's role permission sets; agent
   roles are refused for people. Only an owner makes or removes an owner, and a tenant always keeps one. The users
@@ -369,7 +369,7 @@ Open questions sit in the table at the end, with the milestone they block. Style
 - `task.complete` (domain-model.md §7): the same rules as `task.set_status` to `done`.
 - D16's `research_note` question stays open for milestone E (not needed for B); domain-model.md now says so.
 
-## D29 — 2026-12-08 — Access checks once per query; search through the index first (B11, Claude, for review)
+## D29 — 2026-12-08 — Access checks once per query; search through the index first (B11, Claude, accepted by Juan 2026-12-12)
 - **Found in B11** (docs/spikes.md): read policies called `app.sharing_default()` and `app.has_share()` on every row,
   each running its own query (about 50 µs per row), and full-text search never used its index under forced RLS
   because `@@` is not leakproof, so Postgres checked access on every row first.
@@ -661,6 +661,24 @@ Open questions sit in the table at the end, with the milestone they block. Style
 - **Review answers (Juan, 2026-12-11):** per-command control through `command_policies` is enough, no per-object
   choice; connections are not asked to consent again when new tools arrive (the profile and objects limit what new
   tools may do); no pre-registered clients for now (only if a client needs one).
+
+## D40 — 2026-12-12 — Milestone B review: webhook destinations, REST aliases, task reminders in the MVP
+- Juan reviewed milestone B on 2026-12-12, point by point. Accepted as built: D13 (webhooks on Terr's own delivery
+  table), and Claude's parts of D22 (duplicates), D23 (CSV import), D25 (search), D26 (GDPR), D27 (config bundles,
+  templates, operator), D28 (members) and D29 (access checks per query), plus the domain spec's [new] items except
+  reminders. Search stays prefix matching without stemming (records mix EN/ES/DE; semantic search covers word
+  forms later). The three starter templates are fine as starting points.
+- **Webhook destinations (Juan: connect to n8n and Slack in future):** generic HTTPS endpoints already serve n8n
+  (its Webhook trigger takes Terr's signed POST; n8n checks the HMAC itself), and n8n can write back through the
+  HTTP API or MCP. Slack needs its own destination type: it turns an event into a readable message in Slack's
+  format, and the Slack URL is sealed like endpoint secrets. Same outbox, retries and delivery log. Not scheduled:
+  after the MVP unless Juan pulls it in.
+- **REST aliases in milestone D:** resource-style URLs (for example `/api/accounts/<id>`) as thin aliases over the
+  same commands, for outside tools such as n8n. The command route (D24) stays the contract.
+- **Task reminders are in the MVP** (was post-MVP): a reminder time on tasks and an in-app notification for the
+  assignee. Email reminders need a sending mailbox and Juan's OK (rule 12). Which milestone builds them: to plan
+  with D.
+- **Not covered by this review:** the build notes "Also from B2-B6" inside D14-D21, and D30's post-quantum plan.
 
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |

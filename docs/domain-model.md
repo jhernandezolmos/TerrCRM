@@ -4,7 +4,7 @@ Status: **draft for Juan's review, decided in D10 (2026-12-05)**. Replaces the m
 `PROMPT.md` as the spec for milestone B. Nothing here is built yet beyond `accounts` in `0001_platform.sql`.
 
 Sources and markers: **[plan]** = from `reference/PLAN-COMPLETO-aws.md` §4-§7 (Juan's plan, which summarises the
-original spec); **[D5]/[D6]/[D8]** = earlier decisions; **[new]** = proposed by Claude here; review these first.
+original spec); **[D5]/[D6]/[D8]** = earlier decisions; **[new]** = proposed by Claude here (all reviewed by Juan 2026-12-12: accepted, reminders changed, D40).
 Related: [security-model.md](security-model.md) (who sees what), [pages.md](pages.md), [architecture.md](architecture.md).
 
 ## 1. Context that shapes the model
@@ -101,7 +101,7 @@ Everything that happened or was written about a record.
 ### 4.6 `tasks` [plan]
 `subject` (required), `description`, `due_date`, `due_time` (null), `priority` (`low | normal | high`),
 `status` (`open | in_progress | done | cancelled`), `completed_at`, `assignee_id` (a user; may differ from the owner),
-links like activities (`task_links`) [D16]. Reminders arrive with notifications (post-MVP) [new].
+links like activities (`task_links`) [D16]. Reminders are in the MVP (Juan, 2026-12-12, D40): in-app first; email needs a mailbox and Juan's OK (rule 12).
 
 ## 5. Custom fields and custom objects [plan]
 
@@ -237,4 +237,4 @@ starter templates (`blank`, `b2b-sales`, `clubs-memberships`) are drafted in B f
    time; needed for the §11 targets and spike 1.
 2. ~~Juan's own company (tenant one): which starter template fits it best.~~ 2026-12-07 Juan: `clubs-memberships`
    (D27); its content is a draft for review.
-3. Review every **[new]** item above; anything rejected becomes a change in this doc and a decision entry.
+3. ~~Review every **[new]** item above.~~ 2026-12-12 Juan: all accepted except reminders, now in the MVP (D40).

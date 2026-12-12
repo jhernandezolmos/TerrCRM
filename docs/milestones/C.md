@@ -61,8 +61,7 @@ its pointer `HANDOVER.md` §14 C is not in the repo), HANDOVER-aws §15 deltas 1
 ## Follow-ups
 - Spike 3 was done for Claude (read and direct writes); approving a proposal on the real server and Copilot move to D,
   tested through the UI (Juan, 2026-12-11).
-- Juan accepted D31-D37 as built (2026-12-11). Still waiting for his review: milestone B ([B.md](B.md), D22-D30)
-  and the three starter templates.
+- Juan accepted D31-D37 as built (2026-12-11), and reviewed milestone B and the starter templates on 2026-12-12 (D40).
 - Points from C that change code: `sales_manager` with `schema:propose` (D36); the 90-day connection default (D35).
 - Smaller items left: a test for hidden fields in `proposal.get`; the AI policy in config bundles; the tenant's
   `mcp_calls_per_minute`; Juan's authenticator on the mini PC (reset invite issued, valid until 2026-12-18).

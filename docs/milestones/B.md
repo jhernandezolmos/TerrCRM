@@ -1,6 +1,6 @@
 # Milestone B: Core domain + API + CSV + customise
 
-Date closed: 2026-12-08 · Reviewed by Juan: pending
+Date closed: 2026-12-08 · Reviewed by Juan: 2026-12-12 (accepted; changes in D40: REST aliases in D, task reminders in the MVP, Slack/n8n webhook destinations later)
 
 Items B1-B11 plus the gaps (D28), commits `5d1660c` through `bc67d74` on `main` (see `docs/milestones.md` for each item).
 Gate at close: `pnpm check` (89 unit tests, lint, typecheck, licences, skills, docs) and `make test-rls` / `pnpm test:rls`
