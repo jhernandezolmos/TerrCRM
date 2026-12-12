@@ -133,7 +133,7 @@ Open questions sit in the table at the end, with the milestone they block. Style
   account and contact has an **owner** (`owner_id not null`; the creator by default); (3) contact **emails may
   repeat** within a tenant (no unique index; the B7 duplicate check flags them); (4) a contact can work at
   **several companies** via `account_contacts`, with one primary mirrored in `contacts.account_id`.
-- Built in B2 (migration 0007, `packages/domain`). Also from B2 (Claude, for review): soft delete and restore need
+- Built in B2 (migration 0007, `packages/domain`). Also from B2 (Claude, accepted by Juan 2026-12-12): soft delete and restore need
   `delete` and, like `share`/`admin`/`approve`, are human-only (refused for agents and over MCP); every update,
   delete and restore carries the `version` the caller saw and a stale one is `conflict`.
 
@@ -142,7 +142,7 @@ Open questions sit in the table at the end, with the milestone they block. Style
   deleted; stages may list **required fields** and **stale-deal days** (`rotting_days`); every stage change is
   recorded in **`deal_stage_history`**; deals list their **buying committee** (`deal_contacts` with role
   `decision_maker | champion | user | other`).
-- Built in B3 (migration 0008). Also from B3 (Claude, for review): status, default probability, required fields and
+- Built in B3 (migration 0008). Also from B3 (Claude, accepted by Juan 2026-12-12): status, default probability, required fields and
   the history are enforced by database triggers, so no write path skips them; the history trigger and the open-deals
   guard run as the owner role, tenant-scoped, because the caller may not see every deal (the guard reveals only
   yes/no). Pipelines and stages are configuration: listed with `pipeline:read` (added to `sales_rep`), changed with
@@ -152,7 +152,7 @@ Open questions sit in the table at the end, with the milestone they block. Style
 - Decision (Juan, asked before B4): an activity or task can be **linked to several records** (account, contact,
   deal); whoever can see **any linked record** sees it; MVP activity types are **note, call, meeting** only
   (`email_log` and `research_note` are out of the MVP).
-- Built in B4 (migration 0009). Also from B4 (Claude, for review): seeing an activity is not editing it (edits follow
+- Built in B4 (migration 0009). Also from B4 (Claude, accepted by Juan 2026-12-12): seeing an activity is not editing it (edits follow
   the author's owner/scope rules); a task's assignee may see and work the task; an unlinked item is visible only to
   its owner and read-all roles; Omy creates drafts directly (`activity.create_draft`, `auto`) and only a person
   completes one; link visibility is checked per row (performance NOT VERIFIED until B11).
@@ -165,7 +165,7 @@ Open questions sit in the table at the end, with the milestone they block. Style
   200 custom fields per object and 50 custom objects per tenant (initial defaults, not measured); labels of objects,
   fields and picklist options are **translatable** (`{"en", "es", "de"}`); custom values get **one GIN index** per
   table, per-field indexes only when a measured query needs one.
-- Built in B5a (migration 0010). Also from B5a (Claude, for review): value shapes per type (see
+- Built in B5a (migration 0010). Also from B5a (Claude, accepted by Juan 2026-12-12): value shapes per type (see
   `packages/domain/src/custom-fields.ts`); a conversion bumps the version of every converted record so edits based on
   the old value conflict; conversion runs as the owner role (every row of the tenant, whoever can see them) and only
   for `schema:admin`; metadata is readable by every member and writable only with `schema:admin`; `sales_rep` gains
@@ -174,7 +174,7 @@ Open questions sit in the table at the end, with the milestone they block. Style
 
 ## D18 — 2026-12-07 — Record types as built (B5b)
 - Context: record types were decided in D5 (`docs/security-model.md` §2.6); B5b built them (migration 0011). These are
-  the choices made while building them (Claude, for review).
+  the choices made while building them (Claude, accepted by Juan 2026-12-12).
 - A type has an `api_name` and a translatable `label` (D17), `active`, `picklist_values` (custom picklist field →
   allowed values, a subset of the field's options) and `required_fields` (standard columns or custom fields); a deal
   type may fix a `pipeline_id`. Only `schema:admin` defines or assigns types; every member can read them (forms).
@@ -193,7 +193,7 @@ Open questions sit in the table at the end, with the milestone they block. Style
 - Decision (Juan, asked before B5c): a new custom object is usable by **tenant admins only** until an admin adds it
   to a role or permission set (agent roles too: Omy cannot touch it until granted); **activities and tasks can be
   linked to custom records**, and are visible through them as through accounts, contacts and deals (D16).
-- Built in B5c (migration 0012). Also from B5c (Claude, for review):
+- Built in B5c (migration 0012). Also from B5c (Claude, accepted by Juan 2026-12-12):
   - Records of every custom object live in one table, `records`, keyed by the object's `api_name` (`object_type`)
     rather than `object_id` (docs/domain-model.md §5 said `object_id`): permissions, field rules and shares already
     name objects by api_name, which therefore never changes. Records have `name`, owner, team, record type and
@@ -213,7 +213,7 @@ Open questions sit in the table at the end, with the milestone they block. Style
   `tenants.default_currency` as proposed in domain-model §7; labels fall back **user → tenant default → English**
   (then any language); every label written must include the **tenant's default language** (English optional);
   the interface offers **en, es, de** only (record data such as a contact's `language` takes any ISO code).
-- Built in B6 (migration 0013). Also from B6 (Claude, for review):
+- Built in B6 (migration 0013). Also from B6 (Claude, accepted by Juan 2026-12-12):
   - The tenant-language rule applies when a label is written (objects, fields and picklist options, pipelines,
     stages, record types); changing the tenant's language does not touch existing labels, which keep working
     through the fallback.
@@ -386,7 +386,7 @@ Open questions sit in the table at the end, with the milestone they block. Style
   extreme cases under 0.5 s.
 
 ## D30 — 2026-12-08 — Post-quantum cryptography is a requirement (Juan)
-- Juan (2026-12-08): "We need post quantum cryptography enabled." Inventory and plan (Claude, for review):
+- Juan (2026-12-08): "We need post quantum cryptography enabled." Inventory and plan (Claude, accepted by Juan 2026-12-12):
 - **In transit (the real risk: traffic recorded now, decrypted later):** TLS 1.3 with the hybrid key exchange
   X25519MLKEM768 on every external connection.
   - Browser / MCP clients → Caddy 2.11 (`compose.yaml`). Go's TLS offers X25519MLKEM768 by default in recent
@@ -678,7 +678,8 @@ Open questions sit in the table at the end, with the milestone they block. Style
 - **Task reminders are in the MVP** (was post-MVP): a reminder time on tasks and an in-app notification for the
   assignee. Email reminders need a sending mailbox and Juan's OK (rule 12). Which milestone builds them: to plan
   with D.
-- **Not covered by this review:** the build notes "Also from B2-B6" inside D14-D21, and D30's post-quantum plan.
+- **Also accepted as built (Juan, 2026-12-12):** the build notes "Also from B2-B6" inside D14-D21, and D30's
+  post-quantum plan.
 
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
