@@ -24,6 +24,9 @@ db-down:
 test-rls: db-up   ## blocking RLS tests on real Postgres
 	pnpm test:rls
 
+test-e2e: db-up   ## browser tests for the web app (D41); PW_CHANNEL=chrome uses the installed Chrome
+	pnpm e2e
+
 migrate:
 	pnpm db:migrate
 

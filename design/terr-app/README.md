@@ -16,7 +16,7 @@ The top-navigation composition is the chosen shell direction. Grouped related re
 
 ## Earlier React prototype
 
-The existing [App.tsx](../../apps/web/src/App.tsx), [styles](../../apps/web/src/styles.css) and [fictional fixtures](../../apps/web/src/demo.ts) implement the first local prototype. Run `pnpm dev:web`. It contains search, stage filters, contact dialogs and session-only proposal decisions. It predates the canonical design kit and has not been migrated to the selected shell.
+The first local prototype (`apps/web/src/App.tsx` with fictional fixtures, before the design kit) was removed in milestone D1 (2026-12-13; it stays in git history). The live app in `apps/web` now uses this kit's tokens, logo and top navigation; run it with `pnpm dev:api` and `pnpm dev:web`.
 
 [Desktop](desktop.png) · [Mobile](mobile.png) · [Initial Juice brief](juice-prompt.txt) · [Initial generated HTML](juice-reference.html) · [Initial reference preview](juice-preview.png) · [Prototype validation](validation.md)
 

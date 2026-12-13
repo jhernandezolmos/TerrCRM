@@ -15,5 +15,13 @@ infra/cdk.out/
 .github/
 .claude/
 design/
+# ...except what the web app imports (D41): the tokens and the logo files, nothing else of the kit.
+!design/terr-app/system/tokens.css
+!design/terr-app/system/assets/
 docs/
 **/.DS_Store
+# Browser tests: local test credentials and reports.
+apps/web/e2e/.state.json
+apps/web/e2e/.auth/
+apps/web/test-results/
+apps/web/playwright-report/

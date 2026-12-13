@@ -1,0 +1,121 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { NavLink, useNavigate } from "react-router";
+import logoUrl from "../../../../design/terr-app/system/assets/terr-logo-light.svg";
+import { authPost, describeError, type Me } from "../api.js";
+import { initials } from "../text.js";
+
+/**
+ * Top navigation (design kit: AppTopbar). Sections appear only once they are built: no empty menu items (patterns.md).
+ */
+const SECTIONS: { to: string; label: string }[] = [{ to: "/", label: "Home" }];
+
+function UserMenu({ me }: { me: Me }) {
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const name = me.displayName ?? me.email ?? "You";
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        button.current?.focus();
+      }
+    };
+    const onClick = (e: MouseEvent) => {
+      if (!menu.current?.contains(e.target as Node) && !button.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onClick);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onClick);
+    };
+  }, [open]);
+
+  async function signOut() {
+    setBusy(true);
+    setError(null);
+    try {
+      await authPost("/auth/logout");
+      queryClient.clear();
+      navigate("/sign-in", { replace: true });
+    } catch (e) {
+      setError(describeError(e));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="user-menu">
+      <button
+        ref={button}
+        type="button"
+        className="avatar-button"
+        aria-expanded={open}
+        aria-controls={menuId}
+        aria-label={`Account: ${name}`}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <span className="avatar" aria-hidden="true">
+          {initials(name)}
+        </span>
+      </button>
+      {open && (
+        <div ref={menu} id={menuId} className="menu" role="group" aria-label="Account">
+          <p className="menu-identity">
+            <strong>{name}</strong>
+            {me.email && me.email !== name ? <span>{me.email}</span> : null}
+            <span>
+              {me.tenantName ?? "Workspace"} · {me.role.replace(/_/g, " ")}
+            </span>
+          </p>
+          <button type="button" className="menu-item" onClick={signOut} disabled={busy}>
+            {busy ? "Signing out…" : "Sign out"}
+          </button>
+          {error && (
+            <p className="field-error" role="alert">
+              {error}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
+  return (
+    <>
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
+      <header className="topbar">
+        <NavLink to="/" className="brand" aria-label={`Terr: ${me.tenantName ?? "workspace"} home`}>
+          <img src={logoUrl} alt="" width={104} height={26} />
+        </NavLink>
+        <nav aria-label="Workspace sections" className="sections">
+          {SECTIONS.map((s) => (
+            <NavLink key={s.to} to={s.to} end className="section-link">
+              {s.label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="topbar-end">
+          <span className="workspace-name">{me.tenantName}</span>
+          <UserMenu me={me} />
+        </div>
+      </header>
+      <main id="main" className="page" tabIndex={-1}>
+        {children}
+      </main>
+    </>
+  );
+}

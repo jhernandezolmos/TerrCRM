@@ -1,0 +1,137 @@
+/**
+ * The web app's only way to the server (D1): the existing `/auth/*` routes, `/me` and `POST /api/commands/<name>`
+ * (D24). Same origin, session cookie, JSON. Every write is a command (rule 3); the server decides what is allowed and
+ * the UI shows its answer, never its own guess.
+ */
+
+/** What went wrong, in words a screen can act on. */
+export type ApiErrorKind =
+  | "unauthenticated" // signed out or session ended: sign in again
+  | "forbidden" // signed in, not allowed
+  | "validation" // the input was refused; `details` says which fields
+  | "not_found" // no such record (or not visible to you)
+  | "conflict" // someone changed it first, or a duplicate
+  | "rate_limited" // too many calls; `retryAfterSeconds`
+  | "unavailable" // the server or a dependency is down
+  | "network" // no answer at all
+  | "server"; // unexpected failure on the server
+
+export class ApiError extends Error {
+  readonly kind: ApiErrorKind;
+  readonly status: number;
+  /** The server's error code (`validation_failed`, `conflict`, ...). */
+  readonly code: string | undefined;
+  readonly details: unknown;
+  readonly retryAfterSeconds: number | undefined;
+
+  constructor(kind: ApiErrorKind, status: number, code?: string, message?: string, details?: unknown, retryAfterSeconds?: number) {
+    super(message ?? code ?? kind);
+    this.name = "ApiError";
+    this.kind = kind;
+    this.status = status;
+    this.code = code;
+    this.details = details;
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+function kindFor(status: number): ApiErrorKind {
+  if (status === 400 || status === 413 || status === 415) return "validation";
+  if (status === 401) return "unauthenticated";
+  if (status === 403) return "forbidden";
+  if (status === 404) return "not_found";
+  if (status === 409) return "conflict";
+  if (status === 429) return "rate_limited";
+  if (status === 502 || status === 503 || status === 504) return "unavailable";
+  return "server";
+}
+
+async function request<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<{ status: number; body: T }> {
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method,
+      credentials: "same-origin",
+      headers: { accept: "application/json", ...(body === undefined ? {} : { "content-type": "application/json" }) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  } catch {
+    throw new ApiError("network", 0);
+  }
+  const text = await res.text();
+  let json: unknown;
+  try {
+    json = text ? JSON.parse(text) : undefined;
+  } catch {
+    // Not JSON (a proxy's error page, say): the status alone decides.
+  }
+  if (!res.ok) {
+    const e = (json ?? {}) as { error?: string; message?: string; details?: unknown };
+    const retry = Number(res.headers.get("retry-after"));
+    // A refused Origin is a deployment problem, not the person's: say so as a server failure.
+    const kind = e.error === "bad_origin" ? "server" : kindFor(res.status);
+    throw new ApiError(kind, res.status, e.error, e.message, e.details, Number.isFinite(retry) && retry > 0 ? retry : undefined);
+  }
+  return { status: res.status, body: json as T };
+}
+
+/** A command's answer: done now, or waiting for a person to approve (D39: agents and some connections propose). */
+export type CommandResult<T> = { status: "executed"; result: T } | { status: "pending_approval"; proposalId: string };
+
+export async function command<T>(name: string, input: object = {}): Promise<CommandResult<T>> {
+  const res = await request<CommandResult<T>>("POST", `/api/commands/${encodeURIComponent(name)}`, input);
+  return res.body;
+}
+
+/** For reads: the result, or an error if the server unexpectedly asked for approval. */
+export async function read<T>(name: string, input: object = {}): Promise<T> {
+  const out = await command<T>(name, input);
+  if (out.status !== "executed") throw new ApiError("server", 202, "pending_approval", "A read was sent for approval");
+  return out.result;
+}
+
+export type SessionStage = "mfa" | "enroll" | "full";
+export interface Session {
+  userId: string;
+  stage: SessionStage;
+  activeTenantId: string | null;
+}
+export interface Me {
+  userId: string;
+  displayName: string | null;
+  email: string | null;
+  tenantId: string;
+  tenantName: string | null;
+  role: string;
+  teamIds: string[];
+  permissions: string[];
+}
+
+export const getSession = async (): Promise<Session> => (await request<Session>("GET", "/auth/session")).body;
+export const getMe = async (): Promise<Me> => (await request<Me>("GET", "/me")).body;
+export const authPost = async <T = unknown>(path: `/auth/${string}`, body: object = {}): Promise<T> => (await request<T>("POST", path, body)).body;
+
+/** One sentence for a person, per kind; screens add the next step. */
+export function describeError(e: unknown): string {
+  if (!(e instanceof ApiError)) return "Something went wrong in the app. Reload the page and try again.";
+  switch (e.kind) {
+    case "unauthenticated":
+      return "Your session has ended. Sign in again.";
+    case "forbidden":
+      return "You don't have access to this. Ask a workspace admin if you need it.";
+    case "validation":
+      return e.message && e.message !== e.code ? e.message : "Some values were not accepted. Check them and try again.";
+    case "not_found":
+      return "This doesn't exist, or you can't see it.";
+    case "conflict":
+      return "Someone changed this first. Reload to see the latest version, then try again.";
+    case "rate_limited":
+      return `Too many requests. Wait ${e.retryAfterSeconds ?? "a few"} seconds and try again.`;
+    case "unavailable":
+      return "Terr is unavailable right now. Try again in a minute.";
+    case "network":
+      return "Can't reach Terr. Check your connection and try again.";
+    case "server":
+      return "Terr couldn't finish this. Try again; if it keeps happening, tell your admin.";
+  }
+}

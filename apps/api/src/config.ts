@@ -15,6 +15,8 @@ const Env = z.object({
   TERR_AUTH_KEY: z.string().optional(),
   /** Extra origin allowed to call /auth/* (the Vite dev server, e.g. http://localhost:5173). */
   TERR_WEB_ORIGIN: z.url().optional(),
+  /** The built web app (apps/web/dist) to serve from this origin (D41). Unset = the api serves no pages. */
+  TERR_WEB_DIR: z.string().optional(),
 });
 
 export type Config = z.infer<typeof Env>;

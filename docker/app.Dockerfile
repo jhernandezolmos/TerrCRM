@@ -15,8 +15,10 @@ RUN npm install -g "$(node -p "require('./package.json').packageManager")" --no-
 COPY . .
 RUN pnpm install --frozen-lockfile \
  && pnpm --filter "@terr/${APP}..." build \
- && pnpm --filter "@terr/${APP}" deploy --prod --legacy /out
+ && pnpm --filter "@terr/${APP}" deploy --prod --legacy /out \
+ && if [ "$APP" = api ]; then pnpm --filter @terr/web build && cp -r apps/web/dist /out/web; fi
 # Each package's "files" list decides what ships: dist/ (and @terr/db's migrations/), never src/ or tests.
+# The api image also carries the built web app in web/ (D41); compose points TERR_WEB_DIR at it.
 
 FROM ${NODE_IMAGE}
 ARG APP=api

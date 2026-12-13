@@ -8,6 +8,7 @@ import { registerAuthRoutes } from "./auth-routes.js";
 import { commandRoutes } from "./command-routes.js";
 import { mcpRoutes } from "./mcp-routes.js";
 import { oauthRoutes } from "./oauth-routes.js";
+import { webRoutes } from "./web-routes.js";
 import type { Config } from "./config.js";
 
 export interface ServerDeps {
@@ -21,9 +22,11 @@ export interface ServerDeps {
   services?: CommandServices;
   /** The OAuth authorization server for MCP clients (D34; terr_system). Needs auth for its sign-in page. */
   oauth?: OAuthServer;
+  /** Sign-in attempts per IP; default 10/min, burst 5. Only the browser-test server passes this. */
+  authRate?: { perMinute: number; burst: number };
 }
 
-export async function buildServer({ config, pool, auth, registry, services, oauth }: ServerDeps): Promise<FastifyInstance> {
+export async function buildServer({ config, pool, auth, registry, services, oauth, authRate }: ServerDeps): Promise<FastifyInstance> {
   // Fastify's own logger is off: request bodies may hold PII. Use @terr/core createLogger with ids only.
   // Only Caddy (loopback / Docker's private network) may set X-Forwarded-For; otherwise a client could fake
   // its IP and dodge the per-IP rate limits.
@@ -33,7 +36,7 @@ export async function buildServer({ config, pool, auth, registry, services, oaut
 
   app.get("/healthz", async () => ({ status: "ok" }));
 
-  if (auth) registerAuthRoutes(app, { config, auth, ...(pool ? { pool } : {}) });
+  if (auth) registerAuthRoutes(app, { config, auth, ...(pool ? { pool } : {}), ...(authRate ? { authRate } : {}) });
   if (auth && oauth) await app.register(oauthRoutes, { config, auth, oauth });
   if (auth && pool && registry) await app.register(commandRoutes, { prefix: "/api", config, auth, pool, registry, ...(services ? { services } : {}) });
 
@@ -66,6 +69,9 @@ export async function buildServer({ config, pool, auth, registry, services, oaut
         .send({ error: "unauthorized" });
     });
   }
+
+  // The web app last: its page fallback only sees paths no api route took (D41).
+  if (config.TERR_WEB_DIR) await webRoutes(app, { webDir: config.TERR_WEB_DIR });
 
   return app;
 }

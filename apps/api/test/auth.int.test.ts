@@ -238,7 +238,7 @@ describe("sign-in: invite, password, mandatory authenticator", () => {
     expect(pick.json()).toEqual({ activeTenantId: T1, role: "sales_rep" });
 
     const body = (await me()).json();
-    expect(body).toMatchObject({ tenantId: T1, role: "sales_rep" });
+    expect(body).toMatchObject({ tenantId: T1, role: "sales_rep", email: "ana@example.test", displayName: "Ana Ruiz", tenantName: "one" });
     expect(body.permissions).toContain("deal:read:team");
     expect(body.permissions).not.toContain("*:admin:all");
 

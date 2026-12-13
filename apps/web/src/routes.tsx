@@ -1,0 +1,47 @@
+import { createBrowserRouter, Navigate, Outlet, useLocation, useRouteError, type RouteObject } from "react-router";
+import { useAccess } from "./session.js";
+import { AppShell } from "./ui/AppShell.js";
+import { ErrorState, Loading } from "./ui/states.js";
+import { HomePage } from "./pages/Home.js";
+import { NotFoundPage } from "./pages/NotFound.js";
+import { SignInPage } from "./pages/SignIn.js";
+
+/** Only signed-in people with a workspace get past here; everyone else goes to sign-in, keeping where they were going. */
+function RequireWorkspace() {
+  const access = useAccess();
+  const location = useLocation();
+  if (access.state === "loading") return <Loading label="Opening your workspace…" />;
+  if (access.state === "error") return <ErrorState error={access.error} title="Terr didn't open" action={<button className="button" onClick={() => window.location.reload()}>Try again</button>} />;
+  if (access.state !== "ready") {
+    const next = `${location.pathname}${location.search}`;
+    return <Navigate to={next === "/" ? "/sign-in" : `/sign-in?next=${encodeURIComponent(next)}`} replace />;
+  }
+  return (
+    <AppShell me={access.me}>
+      <Outlet />
+    </AppShell>
+  );
+}
+
+function RouteError() {
+  const error = useRouteError();
+  return (
+    <main className="page">
+      <ErrorState error={error} title="This page failed" action={<a className="button" href="/">Go to the start page</a>} />
+    </main>
+  );
+}
+
+export const routes: RouteObject[] = [
+  { path: "/sign-in", element: <SignInPage />, errorElement: <RouteError /> },
+  {
+    element: <RequireWorkspace />,
+    errorElement: <RouteError />,
+    children: [
+      { index: true, element: <HomePage /> },
+      { path: "*", element: <NotFoundPage /> },
+    ],
+  },
+];
+
+export const createRouter = () => createBrowserRouter(routes);

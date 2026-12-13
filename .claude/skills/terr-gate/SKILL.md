@@ -8,6 +8,7 @@ description: Finish a Terr CRM work item or milestone - run the per-item gate, u
 ```bash
 pnpm check        # eslint + typecheck + unit tests + licence gate + skills check
 make test-rls     # real Postgres (Docker); required when SQL, RLS or db code changed
+make test-e2e     # browser tests (Playwright, D41); required when apps/web or the routes it calls changed
 ```
 - All green, or stop and fix. Never skip a test to get green; never weaken a security test.
 - Docs in the same commit: `docs/milestones.md` note, `docs/decisions.md` entry if a decision was made, AGENTS.md if a rule changed.

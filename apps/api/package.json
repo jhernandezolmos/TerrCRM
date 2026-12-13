@@ -16,9 +16,11 @@
     "user:proposals": "node --conditions=@terr/source --import tsx src/cli/proposals.ts",
     "seed:demo": "node --conditions=@terr/source --import tsx src/cli/seed-demo.ts",
     "restore:check": "node --conditions=@terr/source --import tsx src/cli/restore-check.ts",
-    "tenant": "node --conditions=@terr/source --import tsx src/cli/tenant.ts"
+    "tenant": "node --conditions=@terr/source --import tsx src/cli/tenant.ts",
+    "e2e:server": "node --conditions=@terr/source --import tsx test/e2e-server.ts"
   },
   "dependencies": {
+    "@fastify/static": "^11.0.0",
     "@terr/auth": "workspace:*",
     "@terr/core": "workspace:*",
     "@terr/db": "workspace:*",

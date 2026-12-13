@@ -11,3 +11,8 @@ infra/cdk.context.json
 backups/
 *.dump
 sbom*.json
+# Browser tests (D41): test credentials and reports
+apps/web/e2e/.state.json
+apps/web/e2e/.auth/
+apps/web/test-results/
+apps/web/playwright-report/

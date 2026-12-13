@@ -1,0 +1,99 @@
+/**
+ * The api for the web app's browser tests (milestone D, D41). Not shipped (test/ is outside the build).
+ *   TERR_TEST_DATABASE_URL=postgres://... pnpm --filter @terr/api e2e:server
+ * Creates a fresh database `terr_e2e`, one fictional workspace and two signed-up people with an authenticator, writes
+ * their test credentials to apps/web/e2e/.state.json (gitignored; test values only), then serves the api and the
+ * built web app on http://localhost:4317. Drops the database on exit.
+ */
+import { AuthService, base32Decode, hotp, totpStep } from "@terr/auth";
+import { migrate, seedDefaultRoles } from "@terr/db";
+import { domainRegistry } from "@terr/domain";
+import { randomBytes } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import pg from "pg";
+import { loadConfig } from "../src/config.js";
+import { buildServer } from "../src/server.js";
+
+const adminUrl = process.env.TERR_TEST_DATABASE_URL;
+if (!adminUrl) {
+  process.stderr.write("TERR_TEST_DATABASE_URL is required\n");
+  process.exit(2);
+}
+
+const here = dirname(fileURLToPath(import.meta.url));
+const webDir = resolve(here, "../../web");
+const PORT = Number(process.env.TERR_E2E_PORT ?? 4317);
+const ORIGIN = `http://localhost:${PORT}`;
+const DB = "terr_e2e";
+const TENANT = "00000000-0000-7000-8000-0000000e2e01";
+const TENANT_NAME = "Nordlicht Test GmbH (fictional)";
+
+const admin = new pg.Client({ connectionString: adminUrl });
+await admin.connect();
+for (const role of ["terr_owner", "terr_app", "terr_system"]) {
+  await admin.query(`do $$ begin create role ${role} nologin; exception when duplicate_object then null; end $$`);
+}
+await admin.query(`drop database if exists ${DB} with (force)`);
+await admin.query(`create database ${DB}`);
+const url = new URL(adminUrl);
+url.pathname = `/${DB}`;
+const su = new pg.Pool({ connectionString: url.toString(), max: 2 });
+const system = new pg.Pool({ connectionString: url.toString(), options: "-c role=terr_system", max: 5 });
+const app = new pg.Pool({ connectionString: url.toString(), options: "-c role=terr_app", max: 10 });
+// Ending the database on exit kills open connections; that is expected.
+for (const p of [su, system, app]) p.on("error", () => undefined);
+
+await migrate(su);
+await su.query("insert into tenants (id, name) values ($1, $2)", [TENANT, TENANT_NAME]);
+await seedDefaultRoles(su, TENANT);
+
+const authKey = randomBytes(32);
+// Enrolment runs a minute in the past, so the tests' first code (now) is not a replay of the enrolment code.
+const past = () => Date.now() - 60_000;
+const enrolAuth = new AuthService({ pool: system, authKey, now: past });
+
+async function person(email: string, name: string, role: string) {
+  const password = randomBytes(18).toString("base64url");
+  const invite = await enrolAuth.createInvite(email, name);
+  await su.query("insert into memberships (tenant_id, user_id, role) values ($1, $2, $3)", [TENANT, invite.userId, role]);
+  await enrolAuth.acceptInvite(invite.token, password);
+  const login = await enrolAuth.login(email, password);
+  if (!login.ok || login.stage !== "enroll") throw new Error("e2e: expected an enrolment session");
+  const { secret } = await enrolAuth.startEnrollment(login.token);
+  await enrolAuth.confirmEnrollment(login.token, hotp(base32Decode(secret), totpStep(past())));
+  return { email, password, totpSecret: secret, name, role, userId: invite.userId };
+}
+
+const state = {
+  origin: ORIGIN,
+  tenant: { id: TENANT, name: TENANT_NAME },
+  owner: await person("e2e.owner@example.test", "Erin Owner", "owner"),
+  rep: await person("e2e.rep@example.test", "Ravi Rep", "sales_rep"),
+};
+const statePath = resolve(webDir, "e2e/.state.json");
+mkdirSync(dirname(statePath), { recursive: true });
+writeFileSync(statePath, JSON.stringify(state, null, 2), { mode: 0o600 });
+
+const auth = new AuthService({ pool: system, authKey });
+const server = await buildServer({
+  config: loadConfig({ TERR_PUBLIC_URL: ORIGIN, TERR_WEB_DIR: resolve(webDir, "dist") }),
+  auth,
+  pool: app,
+  registry: domainRegistry(),
+  // Several people sign in from one address within a minute; the default limit (5) would refuse the sixth call.
+  authRate: { perMinute: 120, burst: 60 },
+  services: { inviteUser: (email: string, name: string, by: string) => auth.inviteToTenant(email, name, by) },
+});
+await server.listen({ port: PORT, host: "localhost" });
+process.stdout.write(`e2e api on ${ORIGIN}\n`);
+
+async function stop() {
+  await server.close();
+  await Promise.all([app.end(), system.end(), su.end()]);
+  await admin.query(`drop database if exists ${DB} with (force)`);
+  await admin.end();
+  process.exit(0);
+}
+for (const sig of ["SIGTERM", "SIGINT"] as const) process.once(sig, () => void stop());

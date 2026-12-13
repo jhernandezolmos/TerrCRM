@@ -44,7 +44,8 @@ Items marked **[new]** there are proposals awaiting Juan's review; ask before bu
 
 ## Per-item gate (before every commit)
 `pnpm check` (lint + typecheck + unit tests + licence gate + skills check + docs links) **and** `make test-rls`
-(real Postgres; needs Docker) when SQL/db code changed. One commit per item. Stop after each milestone for Juan's review.
+(real Postgres; needs Docker) when SQL/db code changed, **and** `make test-e2e` (browser tests, D41) when the web app
+or the routes it calls changed. One commit per item. Stop after each milestone for Juan's review.
 Details: skill `terr-gate`.
 
 ## UI design reference
@@ -74,10 +75,10 @@ Status lives in `docs/milestones.md`; decisions in `docs/decisions.md` (D-number
 - `packages/llm`: `LlmProvider` (OpenAI-compatible: Bedrock mantle / Mistral EU / Ollama / Qwen), MockProvider, BudgetGuard, CircuitBreaker
 - `packages/mcp`: tool catalogue from the registry (profiles, release_state, tenant opt-in, annotations), rate limiter
 - `apps/api`: Fastify (`/healthz`, `/readyz`, `/auth/*`, `/api/commands/<name>` (D24), `/mcp` (D33), `/oauth/*` (D34), `/.well-known/*`); `apps/worker`: outbox/webhooks/jobs;
-  `apps/omy`: agent runtime; `apps/web`: Vite + React SPA
+  `apps/omy`: agent runtime; `apps/web`: Vite + React SPA (React Router, TanStack Query; served by the api via `TERR_WEB_DIR`; Playwright tests in `apps/web/e2e`)
 - `infra/`: CDK v2 stacks (synth only); `docker/`, `compose*.yaml`: runtime bundle; `scripts/`: gates, backup, restore drill
 
 ## Commands
-`pnpm install` · `pnpm check` · `pnpm test` · `make db-up && make test-rls` · `pnpm dev:api` · `pnpm dev:web` · `make up` · `make infra-synth`
+`pnpm install` · `pnpm check` · `pnpm test` · `make db-up && make test-rls` · `make test-e2e` · `pnpm dev:api` · `pnpm dev:web` · `make up` · `make infra-synth`
 Workspace packages resolve to `src/` via the `@terr/source` export condition (tsx, vitest, tsc); builds emit `dist/`.
 TypeScript is `erasableSyntaxOnly`: no enums, namespaces or constructor parameter properties.

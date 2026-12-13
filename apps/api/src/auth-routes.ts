@@ -1,6 +1,6 @@
 import type { AuthService, Session } from "@terr/auth";
 import { TerrError, type ActorContext } from "@terr/core";
-import { loadActor } from "@terr/db";
+import { loadActor, withActor } from "@terr/db";
 import type { Pool } from "pg";
 import { TokenBucketLimiter } from "@terr/mcp";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
@@ -15,6 +15,8 @@ export interface AuthRoutesOptions {
   auth: AuthService;
   /** terr_app pool: membership and permissions are read in the tenant's RLS context. */
   pool?: Pool;
+  /** Sign-in attempts per IP. Code only (the browser tests sign several people in from one address); never env. */
+  authRate?: { perMinute: number; burst: number };
 }
 
 export function cookieName(config: Config): string {
@@ -59,8 +61,8 @@ export async function requireActor(auth: AuthService, config: Config, pool: Pool
   return loadActor(pool, { tenantId: s.activeTenantId, userId: s.userId });
 }
 
-export function registerAuthRoutes(app: FastifyInstance, { config, auth, pool }: AuthRoutesOptions): void {
-  const limiter = new TokenBucketLimiter(AUTH_RATE);
+export function registerAuthRoutes(app: FastifyInstance, { config, auth, pool, authRate }: AuthRoutesOptions): void {
+  const limiter = new TokenBucketLimiter(authRate ?? AUTH_RATE);
   const allowedOrigins = new Set([new URL(config.TERR_PUBLIC_URL).origin, ...(config.TERR_WEB_ORIGIN ? [new URL(config.TERR_WEB_ORIGIN).origin] : [])]);
   const token = (req: FastifyRequest) => readCookie(req, cookieName(config));
 
@@ -137,9 +139,21 @@ export function registerAuthRoutes(app: FastifyInstance, { config, auth, pool }:
     if (!pool) return reply.code(503).send({ error: "no_database" });
     const actor = await requireActor(auth, config, pool, req);
     if (!actor) return reply.code(401).send({ error: "unauthenticated" });
+    // Names for the web app's top bar (D1), read in the tenant's RLS context like everything else.
+    const names = await withActor(pool, actor, async (db) =>
+      (
+        await db.query<{ display_name: string; email: string; tenant_name: string }>(
+          "select u.display_name, u.email, t.name as tenant_name from users u, tenants t where u.id = $1 and t.id = app.tenant_id()",
+          [actor.userId],
+        )
+      ).rows[0],
+    );
     return {
       userId: actor.userId,
+      displayName: names?.display_name ?? null,
+      email: names?.email ?? null,
       tenantId: actor.tenantId,
+      tenantName: names?.tenant_name ?? null,
       role: actor.role,
       teamIds: actor.teamIds,
       permissions: [...actor.permissions].sort(),

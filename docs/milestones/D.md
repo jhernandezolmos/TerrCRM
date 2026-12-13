@@ -1,6 +1,6 @@
 # Milestone D: Thin web UI
 
-Status: **plan, waiting for Juan's go** (2026-12-13). Becomes the close-out once built.
+Status: **in progress** (plan approved by Juan 2026-12-13). Becomes the close-out once built.
 
 Juan's choices (2026-12-13, D41): thin UI plus admin basics; the OAuth consent page stays server-rendered; React
 Router and TanStack Query; Playwright browser tests in CI.
@@ -36,6 +36,19 @@ Router and TanStack Query; Playwright browser tests in CI.
 | D9 | Task reminders | Reminder time on tasks (migration), worker creates in-app notifications for the assignee, bell in the top navigation, mark read. In-app only; email needs a mailbox and Juan's OK (rule 12) |
 | D10 | REST aliases | `/api/<object>` and `/api/<object>/<id>` (GET, POST, PATCH, DELETE) as thin aliases over the same commands, for n8n and similar tools; the command route stays the contract |
 | D11 | Mini PC and spike 3 leftovers | Deploy to the mini PC; approve a Claude proposal through the UI over Funnel; try Copilot; accessibility and layout checks at 390, 768 and 1440 px; close-out notes |
+
+## Progress
+- **D1 done 2026-12-13.** React Router 8 (`RouterProvider` from `react-router/dom`) and TanStack Query 5; tokens,
+  logo and favicon imported straight from `design/terr-app/system` (one source, no copies); top navigation with only
+  built sections; account menu with sign-out; command client (`apps/web/src/api.ts`) mapping every server answer to a
+  kind a screen can act on; session gate that keeps the destination (`/sign-in?next=`, same-app paths only); the
+  design demo and its fixtures removed. The api serves the build when `TERR_WEB_DIR` is set (`apps/api/src/web-routes.ts`):
+  strict CSP (`script-src 'self'`, no inline), hashed assets cached a year, pages `no-cache`, api paths never fall back
+  to the app. The api image carries the build in `web/`; compose sets `TERR_WEB_DIR`. `/me` now also returns the
+  person's name and email and the workspace name. Browser tests: `apps/api/test/e2e-server.ts` makes a fresh database
+  with two fictional people, `apps/web/e2e` runs 12 tests (signed out, deep link, shell, unknown page, menu keyboard,
+  api paths, no sideways scroll at 390/768/1440, sign-out); CI job `e2e`. The test server alone raises the sign-in
+  rate limit, through code, never env.
 
 ## Acceptance criteria (to fill at close)
 | # | Criterion | Result | Proof |
