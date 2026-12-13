@@ -681,6 +681,14 @@ Open questions sit in the table at the end, with the milestone they block. Style
 - **Also accepted as built (Juan, 2026-12-12):** the build notes "Also from B2-B6" inside D14-D21, and D30's
   post-quantum plan.
 
+## D41 — 2026-12-13 — Milestone D scope and tools
+- Juan, 2026-12-13: milestone D is the thin UI **plus admin basics** (workspace settings, members, record sharing);
+  CSV import and schema editing screens wait. Plan: [milestones/D.md](milestones/D.md).
+- The OAuth consent page **stays server-rendered** (small, works without JavaScript); only its look follows the
+  design tokens. Sign-in for the app moves into the web app.
+- The web app uses **React Router and TanStack Query** (MIT; licence gate applies).
+- **Playwright** browser tests (Apache-2.0) run in CI against the api and Postgres.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|
