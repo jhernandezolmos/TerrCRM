@@ -86,6 +86,8 @@ for (const name of ["Edit", "Reject", "Conflict"]) {
   if (proposed.status!=="pending_approval") throw new Error("Missing test proposal");
   if (name==="Conflict") await runCommand(app,domainRegistry(),actor,"account.update",{id:targetId,version:1,name:"Changed since review"});
 }
+await runCommand(app,domainRegistry(),actor,"task.create",{subject:"Confirm meeting",remind_at:"2020-01-01T10:00:00Z"});
+await system.query("select app.enqueue_task_reminders()");
 const statePath = resolve(webDir, "e2e/.state.json");
 mkdirSync(dirname(statePath), { recursive: true });
 writeFileSync(statePath, JSON.stringify(state, null, 2), { mode: 0o600 });

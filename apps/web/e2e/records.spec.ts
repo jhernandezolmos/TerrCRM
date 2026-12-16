@@ -70,3 +70,11 @@ test("move a deal between configured stages and see history", async ({page}) => 
   await page.getByText("Pilot project").click();
   await expect(page.getByText(/^Review ·/)).toBeVisible();
 });
+
+test("read a task reminder from the bell",async({page})=>{
+  await page.goto("/");
+  await page.getByLabel("Task reminders (1)").click();
+  await expect(page.getByText("Confirm meeting")).toBeVisible();
+  await page.getByText("Mark read").click();
+  await expect(page.getByText("No unread reminders.")).toBeVisible();
+});

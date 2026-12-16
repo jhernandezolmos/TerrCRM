@@ -46,7 +46,7 @@ export function Records({ kind }: { kind: Kind }) {
   const fields = kind === "contact" ? ["title","email","phone"] : kind === "account" ? ["industry","website","country"] :
     kind === "deal" ? ["amount","close_date","next_step"] : ["updated_at"];
   function change(key: string, value: string) {
-    const next = new URLSearchParams(params);
+    const next = new URLSearchParams(window.location.search);
     if (key !== "sort") next.delete("after");
     if (key === "scope") next.delete("q");
     if (key === "q" && value) next.delete("scope");
@@ -55,7 +55,7 @@ export function Records({ kind }: { kind: Kind }) {
     set(next);
   }
   function page(forward: boolean) {
-    const next = new URLSearchParams(params);
+    const next = new URLSearchParams(window.location.search);
     next.delete("after");
     for (const cursor of forward ? [...cursors, result.data?.next] : cursors.slice(0,-1)) if (cursor) next.append("after",cursor);
     set(next);

@@ -34,6 +34,7 @@ let stopping = false;
 for (const sig of ["SIGTERM", "SIGINT"] as const) process.once(sig, () => (stopping = true));
 
 async function tick(): Promise<void> {
+  await pool.query("select app.enqueue_task_reminders()");
   const dispatched = await dispatchOutbox(pool);
   const sent = await sendDueDeliveries(pool, { key, allowPrivate });
   const expired = await expireProposals(pool);

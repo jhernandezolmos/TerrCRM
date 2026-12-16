@@ -200,6 +200,19 @@ describe("tasks", () => {
     await fails(run(REP_B, "task.complete", { id: t.id, version: 4 }), "not_found");
   });
 
+  it("notifies only the assignee once and isolates read receipts",async()=>{
+    await result(REP_A,"task.create",{subject:"Personal reminder",assignee_id:REP_A2,remind_at:"2020-01-01T10:00:00Z"});
+    await su.query("select app.enqueue_task_reminders()");
+    await su.query("select app.enqueue_task_reminders()");
+    const items = (await result<Page>(REP_A2,"task.reminders",{})).items;
+    expect(items).toHaveLength(1);
+    expect((await result<Page>(REP_A,"task.reminders",{})).items).toHaveLength(0);
+    const input={id:items[0]!.notification_id};
+    await fails(run(REP_A,"task.dismiss_reminder",input),"not_found");
+    await result(REP_A2,"task.dismiss_reminder",input);
+    expect((await result<Page>(REP_A2,"task.reminders",{})).items).toHaveLength(0);
+  });
+
   it("validates the assignee, due time and status path", async () => {
     await fails(run(REP_A, "task.create", { subject: "x", assignee_id: id(0xdead) }), "validation_failed");
     await fails(run(REP_A, "task.create", { subject: "x", due_time: "10:00" }), "validation_failed");

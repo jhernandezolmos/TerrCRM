@@ -1,3 +1,4 @@
+import { Reminders } from "./Reminders.js";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { NavLink, useNavigate } from "react-router";
@@ -116,6 +117,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
         </nav>
         <div className="topbar-end">
           <span className="workspace-name">{me.tenantName}</span>
+          <Reminders />
           <UserMenu me={me} />
         </div>
       </header>

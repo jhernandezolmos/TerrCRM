@@ -599,6 +599,7 @@ export const tasks = pgTable(
     subject: text("subject").notNull(),
     description: text("description"),
     dueDate: date("due_date"),
+    remindAt: ts("remind_at"),
     dueTime: time("due_time"),
     priority: text("priority", { enum: ["low", "normal", "high"] }).notNull().default("normal"),
     status: text("status", { enum: ["open", "in_progress", "done", "cancelled"] }).notNull().default("open"),
@@ -931,3 +932,12 @@ export const oauthTokens = pgTable("oauth_tokens", {
   expiresAt: ts("expires_at").notNull(),
   usedAt: ts("used_at"),
 });
+
+export const taskNotifications = pgTable("task_notifications", {
+  tenantId: uuid("tenant_id").notNull(),
+  id: uuid("id").notNull().defaultRandom(),
+  taskId: uuid("task_id").notNull(),
+  recipientId: uuid("recipient_id").notNull(),
+  remindAt: ts("remind_at").notNull(),
+  readAt: ts("read_at"),
+}, t => [primaryKey({ columns: [t.tenantId,t.id] })]);

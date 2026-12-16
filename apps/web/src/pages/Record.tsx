@@ -74,11 +74,12 @@ function Timeline({ type, target }: { type: "task" | "activity"; target: { objec
       e.preventDefault();
       const form = e.currentTarget;
       const data = new FormData(form);
-      void save(type+".create", { links:[target], ...(task ? { subject:data.get("text"), due_date:data.get("due") || undefined } :
+      void save(type+".create", { links:[target], ...(task ? { subject:data.get("text"), due_date:data.get("due") || undefined,
+        remind_at:data.get("remind") ? new Date(String(data.get("remind"))).toISOString() : undefined } :
         { type:"note", body:data.get("text") }) }, () => form.reset());
     }}>
       {task ? <div className="toolbar"><input name="text" required aria-label="Task" placeholder="What needs doing?" />
-        <input name="due" type="date" aria-label="Due date" /></div> :
+        <label>Due date<input name="due" type="date" /></label><label>Remind me<input name="remind" type="datetime-local" /></label></div> :
         <textarea required name="text" aria-label="Note" placeholder="Write a note…" />}
       <div><button className="button" disabled={busy}>{task ? "Add task" : "Add note"}</button></div>
     </form>

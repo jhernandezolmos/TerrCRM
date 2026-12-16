@@ -390,3 +390,9 @@ textarea { min-height: 92px; resize: vertical; }
 @media (max-width: 768px) { .record-grid { grid-template-columns: minmax(0,1fr); } }
 .board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(260px,1fr); gap: var(--terr-space-4); overflow-x: auto; padding: var(--terr-space-2); }
 input[type=checkbox] { width: 18px; min-height: 18px; vertical-align: middle; accent-color: var(--terr-color-brand-violet); }
+.reminders summary { display: flex; gap: var(--terr-space-1); align-items: center; cursor: pointer; min-height: 44px; }
+.reminders summary::-webkit-details-marker { display:none; }
+.reminders strong { color:var(--terr-color-brand-violet); }
+.reminders section { position:absolute; top:100%; right:var(--terr-space-3); width:min(360px,92vw); max-height:72vh; overflow:auto; box-shadow:var(--terr-shadow-card); }
+.topbar-end { min-width:max-content; }
+.workspace-name { max-width:140px; }
