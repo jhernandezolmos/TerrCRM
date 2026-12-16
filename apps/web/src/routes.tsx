@@ -1,3 +1,4 @@
+import { Records, Objects } from "./pages/Records.js";
 import { createBrowserRouter, Navigate, Outlet, useLocation, useRouteError, type RouteObject } from "react-router";
 import { useAccess } from "./session.js";
 import { AppShell } from "./ui/AppShell.js";
@@ -39,6 +40,11 @@ export const routes: RouteObject[] = [
     errorElement: <RouteError />,
     children: [
       { index: true, element: <HomePage /> },
+      { path: "accounts", element: <Records kind="account" /> },
+      { path: "contacts", element: <Records kind="contact" /> },
+      { path: "deals", element: <Records kind="deal" /> },
+      { path: "objects", element: <Objects /> },
+      { path: "objects/:object", element: <Records kind="record" /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

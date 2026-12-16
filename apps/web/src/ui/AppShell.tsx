@@ -8,7 +8,10 @@ import { initials } from "../text.js";
 /**
  * Top navigation (design kit: AppTopbar). Sections appear only once they are built: no empty menu items (patterns.md).
  */
-const SECTIONS: { to: string; label: string }[] = [{ to: "/", label: "Home" }];
+const SECTIONS: { to: string; label: string }[] = [{ to: "/", label: "Home" },
+  { to: "/accounts", label: "Accounts" }, { to: "/contacts", label: "Contacts" },
+  { to: "/deals", label: "Deals" }, { to: "/objects", label: "Objects" },
+];
 
 function UserMenu({ me }: { me: Me }) {
   const [open, setOpen] = useState(false);
@@ -103,7 +106,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
         </NavLink>
         <nav aria-label="Workspace sections" className="sections">
           {SECTIONS.map((s) => (
-            <NavLink key={s.to} to={s.to} end className="section-link">
+            <NavLink key={s.to} to={s.to} end={s.to === "/"} className="section-link">
               {s.label}
             </NavLink>
           ))}
