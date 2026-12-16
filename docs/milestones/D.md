@@ -63,8 +63,9 @@ Router and TanStack Query; Playwright browser tests in CI.
 ## Private trial on 2026-12-16
 
 D3–D10 are implemented for the trial. Lists use server cursors, page-local sorting and up to 50 search
-matches. The record editor covers common fields. New custom records use their name, with the remaining
-custom fields displayed as data. Related previews cover account, contact and deal relationships.
+matches. The record editor covers common fields. The editor reads schema.describe for standard and custom records. It shows editable custom fields,
+sends only touched values and leaves omitted defaults with the command layer. References and users
+currently accept IDs. The server validates record type availability and required fields. Related previews cover account, contact and deal relationships.
 D5 uses pipeline.list and deal.change_stage. D6 browser tests use fictional proposals made through
 runCommand. No external connector has been exercised in this trial. D7 covers connection scope, disabling
 direct writes and revocation. D8 uses one-time invite links and human-only sharing. D9 adds migration

@@ -3,6 +3,20 @@ import { useState } from "react";
 import { ApiError, command, describeError } from "./api.js";
 import type { Row } from "./pages/record-data.js";
 
+// Keep the command rate available for actual work. A note, for example,
+// cannot change the schema, the account, its shares or its task list.
+function affects(commandName: string, key: string) {
+  const [object, action] = commandName.split(".");
+  if (action === "share" || action === "unshare") return key === "sharing";
+  if (object === "task") return ["task","reminders","home-tasks"].includes(key);
+  if (object === "activity") return key === "activity";
+  if (object === "member") return ["members","sharing","me"].includes(key);
+  if (object === "tenant") return ["workspace-settings","settings","description","pipelines","objects"].includes(key);
+  if (object === "mcp_token" || object === "oauth_grant") return key === "connections";
+  if (object === "proposal") return key !== "session";
+  return ["records","detail","related","picker","column","history"].includes(key);
+}
+
 export function useWrite() {
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -18,7 +32,7 @@ export function useWrite() {
       if (result.status === "pending_approval") setMessage("Submitted for approval. The record hasn’t changed yet.");
       else {
         done?.(result.result);
-        await client.invalidateQueries({ predicate: q => !["me","session"].includes(String(q.queryKey[0])) });
+        await client.invalidateQueries({ predicate: q => affects(name,String(q.queryKey[0])) });
       }
     } catch (e) { setFailure(e); }
     finally { setBusy(false); }
@@ -26,5 +40,5 @@ export function useWrite() {
   const feedback = failure ? <p role="alert">{describeError(failure)} {failure instanceof ApiError && failure.kind === "conflict" &&
     <button className="quiet" onClick={() => window.location.reload()} type="button">Reload latest</button>}</p> :
     message ? <p role="status">{message}</p> : null;
-  return { busy, save, feedback };
+  return { busy, save, feedback, failure };
 }

@@ -1,10 +1,11 @@
+import { customPatch, CustomProperties, RecordFields, useDescription } from "./RecordFields.js";
 import { Share } from "./Share.js";
 import { useWrite } from "../write.js";
 import { StageHistory } from "./Pipeline.js";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
-import { describeError, read } from "../api.js";
+import { ApiError, describeError, read } from "../api.js";
 import { ErrorState, Loading } from "../ui/states.js";
 import { labelOf, show, titleOf, type Kind, type List, type Row } from "./record-data.js";
 
@@ -32,11 +33,21 @@ function AccountPicker({ value, required }: { value: string; required: boolean }
 
 interface Context { kind: Kind; object: string | undefined; base: string; query: string }
 function Editor({ kind, object, base, query, row, close }: Context & { row?: Row; close: () => void }) {
-  const { busy, save, feedback } = useWrite();
+  const { busy, save, feedback, failure } = useWrite();
   const navigate = useNavigate();
   const [original] = useState(row);
   const [hint,setHint] = useState("");
-  const keys = fields[kind].filter(k => !original || k in original);
+  const description = useDescription(object ?? kind);
+  const touched = useRef(new Set<string>());
+  if (description.isPending) return <Loading label="Loading fields…" />;
+  if (description.isError) return <ErrorState error={description.error} action={<button className="quiet" onClick={close}>Cancel</button>} />;
+  const schema = description.data;
+  const allowed = new Set(schema.fields.filter(f => !f.custom && f.access==="edit").map(f=>f.api_name));
+  const keys = fields[kind].filter(k => allowed.has(k) && (!original || k in original));
+  const typeId = String(original?.record_type_id ?? "");
+  const invalid = failure instanceof ApiError && failure.kind==="validation" && Array.isArray(failure.details)
+    ? schema.fields.filter(f => f.custom && (failure.details as unknown[]).some(issue =>
+      typeof issue==="string" && issue.startsWith(f.api_name+":"))) : [];
   const initial = (k: string) => String(original?.[k] ?? "").slice(0,k.endsWith("date") ? 10 : undefined);
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -46,20 +57,29 @@ function Editor({ kind, object, base, query, row, close }: Context & { row?: Row
       const value = String(data.get(k) ?? "").trim();
       if (value !== initial(k)) changes[k] = value || null;
     }
+    const custom = customPatch(schema,data,touched.current);
+    if (Object.keys(custom).length) changes.custom=custom;
+    if (data.has("record_type_id") && data.get("record_type_id")!==typeId) changes.record_type_id=data.get("record_type_id") || null;
     if (!Object.keys(changes).length) return setHint("Change a field before saving.");
     setHint("");
     void save(kind + (original ? ".update" : ".create"), {
       ...changes, object, ...(original ? { id: original.id, version: original.version } : {}),
     }, saved => original ? close() : navigate(base + "/" + saved.id + query, { replace: true }));
   }
-  return <form className="panel stack" onSubmit={submit}>
+  return <form className="panel stack" onSubmit={submit} onChange={event => {
+    const name = event.target.getAttribute("name");
+    if (name?.startsWith("custom.")) touched.current.add(name.replace(/\.currency$/, ""));
+  }}>
     <h2>{original ? "Edit details" : "New " + (object ?? kind)}</h2>
     <div className="form-grid">{keys.map(k => k === "account_id" ?
       <AccountPicker key={k} value={initial(k)} required={kind==="deal"} /> :
       <label key={k}>{labelOf(k)}{k === "description" ? <textarea name={k} defaultValue={initial(k)} /> :
         <input name={k} type={k.endsWith("date") ? "date" : k === "email" ? "email" : "text"}
           required={k==="name" || k==="last_name"} defaultValue={initial(k)} />}</label>)}</div>
-    {feedback}{hint && <p role="alert">{hint}</p>}
+    <RecordFields description={schema} values={(original?.custom ?? {}) as Record<string,unknown>} typeId={typeId}/>
+    {feedback}
+    {!!invalid.length && <p role="alert">Check {invalid.map(f => f.display_label ?? labelOf(f.api_name)).join(", ")}.</p>}
+    {hint && <p role="alert">{hint}</p>}
     <div className="toolbar"><button className="button" disabled={busy}>Save changes</button>
       <button className="quiet" type="button" disabled={busy} onClick={close}>Cancel</button></div>
   </form>;
@@ -94,19 +114,22 @@ function Timeline({ type, target }: { type: "task" | "activity"; target: { objec
   </section>;
 }
 
-function Properties({ row }: { row: Row }) {
-  return <dl>{Object.entries(row).filter(([k,v]) => v != null && !["tenant_id","id","version","search","search_rank","created_by","updated_by","owner_id"].includes(k) && show(v)!=="{}")
-    .map(([k,v]) => <div key={k}><dt>{labelOf(k)}</dt><dd>{show(v)}</dd></div>)}</dl>;
+function Properties({ row, object }: { row: Row; object: string }) {
+  return <dl>{Object.entries(row).filter(([k,v]) => v != null && !["custom","tenant_id","id","version","search","search_rank","created_by","updated_by","owner_id"].includes(k) && show(v)!=="{}")
+    .map(([k,v]) => <div key={k}><dt>{labelOf(k)}</dt><dd>{show(v)}</dd></div>)}
+    {row.custom && typeof row.custom==="object" && Object.keys(row.custom).length>0 ?
+      <CustomProperties object={object} values={row.custom as Record<string,unknown>}/> : null}
+  </dl>;
 }
 
 function Related({ row, kind }: { row: Row; kind: Kind }) {
-  const [peek,setPeek] = useState<{ path:string; item:Row }>();
+  const [peek,setPeek] = useState<{ path:string; item:Row; object:string }>();
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (peek) dialog.current?.showModal(); },[peek]);
   const result = useQuery({ queryKey:["related",kind,row.id,row.account_id], queryFn: async () => {
     if (kind === "account") return (await Promise.all(["contact","deal"].map(async k =>
-      (await read<List>(k+".list",{account_id:row.id})).items.map(item => ({ path:"/"+k+"s/"+item.id,item }))))).flat();
-    if (row.account_id) return [{path:"/accounts/"+String(row.account_id),item:await read<Row>("account.get",{id:row.account_id})}];
+      (await read<List>(k+".list",{account_id:row.id})).items.map(item => ({ object:k, path:"/"+k+"s/"+item.id,item }))))).flat();
+    if (row.account_id) return [{object:"account",path:"/accounts/"+String(row.account_id),item:await read<Row>("account.get",{id:row.account_id})}];
     return [];
   }});
   return <section className="panel stack"><h2>Related records</h2>
@@ -114,7 +137,7 @@ function Related({ row, kind }: { row: Row; kind: Kind }) {
       result.data.map(r => <button className="quiet" key={r.path} onClick={() => setPeek(r)}>{titleOf(r.item)}</button>) : <p>No related accounts, contacts or deals.</p>}
     <dialog className="peek" aria-label="Related record" ref={dialog} onClose={() => setPeek(undefined)}>
       {peek && <><button className="quiet" onClick={() => dialog.current?.close()}>Close</button><h2>{titleOf(peek.item)}</h2>
-        <Properties row={peek.item}/><Link to={peek.path}>Open full record</Link></>}
+        <Properties row={peek.item} object={peek.object}/><Link to={peek.path}>Open full record</Link></>}
     </dialog>
   </section>;
 }
@@ -147,7 +170,7 @@ export function RecordPage(props: Context & { id:string; rows:Row[] }) {
       </header>
       {edit && <Editor {...props} row={row} close={() => setEdit(false)} />}
       <div className="record-grid">
-        <aside className="stack">{kind==="deal" && <StageHistory deal={row}/>}<section className="panel"><h2>Properties</h2><Properties row={row} /></section><Share kind={kind} object={object} recordId={id}/><Related row={row} kind={kind}/></aside>
+        <aside className="stack">{kind==="deal" && <StageHistory deal={row}/>}<section className="panel"><h2>Properties</h2><Properties row={row} object={object ?? kind} /></section><Share kind={kind} object={object} recordId={id}/><Related row={row} kind={kind}/></aside>
         <div className="stack"><Timeline type="activity" target={target}/><Timeline type="task" target={target}/></div>
       </div>
     </>}

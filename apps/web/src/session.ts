@@ -27,8 +27,10 @@ export function makeQueryClient(): QueryClient {
     defaultOptions: {
       queries: {
         staleTime: 30_000,
-        // Retrying cannot fix a refusal; only network trouble and outages are worth a second try.
-        retry: (count, e) => count < 2 && e instanceof ApiError && (e.kind === "network" || e.kind === "unavailable"),
+        // Queries are reads. Respect Retry-After on transient rate limits. Writes never retry.
+        retry: (count, e) => count < 2 && e instanceof ApiError && (e.kind === "network" || e.kind === "unavailable" || e.kind === "rate_limited"),
+        retryDelay: (count,e) => e instanceof ApiError && e.kind === "rate_limited"
+          ? Math.max(1,e.retryAfterSeconds ?? 1)*1000 : 1000 * 2 ** count,
         refetchOnWindowFocus: true,
       },
       mutations: { retry: false },

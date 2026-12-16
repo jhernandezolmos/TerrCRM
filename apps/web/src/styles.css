@@ -417,3 +417,13 @@ input[type=checkbox] { width: 18px; min-height: 18px; vertical-align: middle; ac
   .work-queue { grid-template-columns:minmax(0,1fr); }
   .quick-actions a { padding:var(--terr-space-3); }
 }
+
+.money-field, .choice-field {
+  min-width: 0;
+  margin: 0;
+  padding: var(--terr-space-3);
+  border: 1px solid var(--terr-color-border-subtle);
+  border-radius: var(--terr-radius-control);
+}
+.money-field { display: grid; grid-template-columns: minmax(0,1fr) 6em; gap: var(--terr-space-2); }
+.form-grid .choice-field label { display: flex; align-items: center; min-height: var(--terr-size-touch-target); }
