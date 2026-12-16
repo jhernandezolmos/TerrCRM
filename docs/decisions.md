@@ -100,6 +100,7 @@ Open questions sit in the table at the end, with the milestone they block. Style
   and sandbox is NOT VERIFIED.
 
 ## D12 — 2026-12-07 — Sign-in: password + authenticator app (TOTP), mandatory
+- 2026-12-16 (Juan) — Show a scannable QR code during enrollment. Render the existing provisioning URI locally in the browser and keep manual key entry available.
 - Decision (Juan): people sign in to the web UI with email + password and a 6-digit authenticator code (TOTP,
   RFC 6238). The authenticator is **mandatory**: a user without one must enrol it before any other access. No
   outside identity provider and no email service in the MVP.

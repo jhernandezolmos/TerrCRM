@@ -1,3 +1,4 @@
+import { QRCodeCanvas } from "qrcode.react";
 import { useEffect, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Navigate, useSearchParams } from "react-router";
@@ -17,7 +18,7 @@ export function SignInPage() {
     if (location.hash && invite) history.replaceState(history.state, "", location.pathname);
   }, [invite]);
   const [recovery, setRecovery] = useState(false);
-  const [secret, setSecret] = useState("");
+  const [setup, setSetup] = useState<{ secret: string; otpauthUri: string } | null>(null);
   const [codes, setCodes] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -59,12 +60,12 @@ export function SignInPage() {
         }
         await authPost("/auth/login", { email: String(data.get("email")).trim(), password });
       } else if (access.state === "needs_enrollment") {
-        if (!secret) {
-          setSecret((await authPost<{ secret: string }>("/auth/totp/setup")).secret);
+        if (!setup) {
+          setSetup(await authPost<{ secret: string; otpauthUri: string }>("/auth/totp/setup"));
           return;
         }
         const result = await authPost<{ recoveryCodes: string[] }>("/auth/totp/confirm", { code: data.get("code") });
-        setSecret("");
+        setSetup(null);
         setCodes(result.recoveryCodes);
         return;
       } else if (access.state === "needs_code") {
@@ -115,11 +116,20 @@ export function SignInPage() {
             </>}
             {enroll && <>
               <h1>Set up your authenticator</h1>
-              <p>Add a time-based account for Terr in your authenticator app using a setup key.</p>
-              {secret && <><code className="setup-key">{secret}</code>{codeInput}</>}
+              {!setup ? <p>Have your authenticator app ready to scan a QR code.</p> : <>
+                <p>In your authenticator app, add an account and scan this QR code. Then enter the six-digit code.</p>
+                <QRCodeCanvas className="setup-qr" role="img" aria-label="Authenticator setup QR code"
+                  value={setup.otpauthUri} size={224} level="M" marginSize={4} />
+                <details className="setup-manual">
+                  <summary>Can’t scan? Use a setup key</summary>
+                  <p>Add a time-based account for Terr with this key.</p>
+                  <code className="setup-key">{setup.secret}</code>
+                </details>
+                {codeInput}
+              </>}
             </>}
             {verify && <><h1>Verify your identity</h1>{codeInput}</>}
-            <button disabled={busy} className="button">{busy ? "Please wait…" : login ? invite ? "Set password" : "Sign in" : enroll && !secret ? "Show setup key" : "Verify"}</button>
+            <button disabled={busy} className="button">{busy ? "Please wait…" : login ? invite ? "Set password" : "Sign in" : enroll && !setup ? "Show QR code" : "Verify"}</button>
             {login && <button className="quiet" type="button" disabled={busy} onClick={() => { setInvite(!invite); setError(""); setNotice(""); }}>
               {invite ? "Back to sign in" : "Accept an invitation"}</button>}
             {verify && <button className="quiet" type="button" disabled={busy} onClick={() => { setRecovery(!recovery); setError(""); }}>

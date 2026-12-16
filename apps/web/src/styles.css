@@ -351,6 +351,10 @@ input, select, textarea {
 button:disabled { opacity: .65; cursor: default; }
 .auth-card [role=alert] { color: var(--terr-color-status-danger-text); }
 .recovery-list { grid-template-columns: repeat(auto-fit,minmax(120px,1fr)); }
+.setup-qr { justify-self: center; max-width: 100%; height: auto !important; aspect-ratio: 1; }
+.setup-manual { min-width: 0; }
+.setup-manual summary { cursor: pointer; font-weight: var(--terr-weight-medium); }
+.setup-manual p { margin-block: var(--terr-space-2); }
 .setup-key, .recovery-list code { overflow-wrap: anywhere; user-select: all; }
 
 .stack { display: grid; min-width: 0; grid-template-columns: minmax(0,1fr); gap: var(--terr-space-5); align-content: start; }

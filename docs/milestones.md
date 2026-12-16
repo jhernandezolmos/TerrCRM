@@ -2,6 +2,8 @@
 
 Order: J0 → A0 → A → A.5 → B → C → D → E → P → S (= MVP). Stop after each for Juan's review.
 
+D2 follow-up (2026-12-16) — Authenticator enrollment renders a QR code locally and retains manual entry. The browser test scans the code and verifies enrollment.
+
 | Milestone | Status | Notes |
 |---|---|---|
 | Skeleton / harness | ✅ 2026-12-05 | Workspace, packages, CI, Compose, CDK stubs. Unit tests green; RLS tests not yet run locally (Docker daemon was off). |

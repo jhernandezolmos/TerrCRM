@@ -1,3 +1,4 @@
+import jsQR from "jsqr";
 import { randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { state, totpNow } from "./helpers.js";
@@ -18,9 +19,30 @@ test("activate, enroll, choose workspace and return with a recovery code", async
   await page.getByLabel("New password").fill(password);
   await page.getByText("Set password", { exact: true }).click();
   await signIn();
-  await page.getByText("Show setup key").click();
+  await page.getByText("Show QR code").click();
+  const qr = page.getByRole("img", { name: "Authenticator setup QR code" });
+  await expect(qr).toBeVisible();
+  for (const width of [320, 768, 1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const box = await qr.boundingBox();
+    expect(box?.width).toBe(box?.height);
+  }
+  const pixels = await qr.evaluate((node: HTMLCanvasElement) => {
+    const { width, height } = node;
+    return Array.from(node.getContext("2d")!.getImageData(0, 0, width, height).data);
+  });
+  const side = Math.sqrt(pixels.length / 4);
+  const decoded = jsQR(new Uint8ClampedArray(pixels), side, side);
+  if (!decoded) throw new Error("Cannot scan the authenticator QR code");
+  const uri = new URL(decoded.data);
+  expect(uri.protocol).toBe("otpauth:");
+  expect(uri.hostname).toBe("totp");
+  await page.getByText("Can’t scan? Use a setup key").click();
   const key = await page.locator(".setup-key").innerText();
-  await page.getByLabel("Authenticator code").fill(totpNow(key));
+  const scanned = uri.searchParams.get("secret");
+  if (!scanned || scanned !== key) throw new Error("Manual and scanned setup keys differ");
+  await page.getByLabel("Authenticator code").fill(totpNow(scanned));
   await page.getByRole("button", { name: "Verify" }).click();
   const recovery = await page.locator(".recovery-list code").first().innerText();
   await page.getByText("I’ve saved my codes").click();
