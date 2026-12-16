@@ -1,3 +1,4 @@
+import { WorkspaceSettings } from "./Admin.js";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { read } from "../api.js";
@@ -49,12 +50,14 @@ function ConnectionList({kind}:{kind:string}) {
   if (result.isError) return <ErrorState error={result.error}/>;
   return result.data.items.length ? result.data.items.map(r=><ConnectionCard key={r.id+r.record_scope} row={r} kind={kind}/>) : <p>No connections yet.</p>;
 }
-export function Connections() {
+export function Connections({admin=false}:{admin?:boolean}) {
   const [token,setToken] = useState("");
   const {save,busy,feedback} = useWrite();
   const settings = useQuery({queryKey:["settings"],queryFn:()=>read<{mcp_enabled:boolean}>("tenant.settings")});
   return <section className="stack">
-    <h1>Connections</h1>
+    <h1>{admin ? "Connections" : "My connections"}</h1>
+    {admin && <WorkspaceSettings connections/>}
+    <p className="lede">The apps and personal tokens below belong to your account.</p>
     <p>MCP endpoint · <code>{window.location.origin}/mcp</code></p>
     {settings.data?.mcp_enabled===false && <p>MCP is off for this workspace. Tokens won’t work until an administrator enables it.</p>}
     <h2>Connected apps</h2><ConnectionList kind="oauth_grant"/>

@@ -11,7 +11,8 @@ function affects(commandName: string, key: string) {
   if (object === "task") return ["task","reminders","home-tasks"].includes(key);
   if (object === "activity") return key === "activity";
   if (object === "member") return ["members","sharing","me"].includes(key);
-  if (object === "tenant") return ["workspace-settings","settings","description","pipelines","objects"].includes(key);
+  if (object === "object" || object === "field") return ["objects","record-objects","description","admin-fields"].includes(key);
+  if (object === "tenant") return ["workspace-settings","settings","description","pipelines","objects","record-objects","admin-fields"].includes(key);
   if (object === "mcp_token" || object === "oauth_grant") return key === "connections";
   if (object === "proposal") return key !== "session";
   return ["records","detail","related","picker","column","history"].includes(key);

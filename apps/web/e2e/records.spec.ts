@@ -88,12 +88,15 @@ test("create and finish a personal task at home",async({page})=>{
 });
 
 for (const width of [390,768,1440]) {
-  test("record layouts fit "+width+"px",async({page})=>{
+  test("record layouts fit "+width+"px",async({page},testInfo)=>{
     await page.setViewportSize({width,height:900});
-    for (const url of ["/accounts","/contacts/new","/deals?board=default","/approvals","/admin","/connections"]) {
+    for (const url of ["/accounts","/contacts/new","/deals?board=default","/approvals","/admin","/admin/members","/admin/objects","/admin/objects/account","/connections"]) {
       await page.goto(url);
       await expect(page.locator("main").getByRole("heading").first()).toBeVisible();
       await expect(page.locator("main [aria-busy=true]")).toHaveCount(0);
+      if (process.env.TERR_LAYOUT_PREVIEW && ["/admin","/admin/objects"].includes(url)) {
+        await page.screenshot({path:testInfo.outputPath(url.split("/").pop()+"-"+width+".png")});
+      }
       expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),url).toBeLessThanOrEqual(0);
     }
   });

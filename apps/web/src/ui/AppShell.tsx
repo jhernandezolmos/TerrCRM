@@ -1,7 +1,8 @@
+import { adminAccess } from "./adminAccess.js";
 import { Reminders } from "./Reminders.js";
 import { useAccess } from "../session.js";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { NavLink } from "react-router";
+import { NavLink, useMatch } from "react-router";
 import logoUrl from "../../../../design/terr-app/system/assets/terr-logo-light.svg";
 import { authPost, describeError, type Me } from "../api.js";
 import { initials } from "../text.js";
@@ -11,10 +12,9 @@ import { initials } from "../text.js";
  */
 const SECTIONS: { to: string; label: string }[] = [{ to: "/", label: "Home" },
   { to: "/accounts", label: "Accounts" }, { to: "/contacts", label: "Contacts" },
-  { to: "/deals", label: "Deals" }, { to: "/objects", label: "Objects" },
+  { to: "/deals", label: "Deals" }, { to: "/objects", label: "Custom records" },
   { to: "/approvals", label: "Approvals" },
-  { to: "/connections", label: "Connections" },
-  { to: "/admin", label: "Admin" },
+
 ];
 
 function UserMenu({ me }: { me: Me }) {
@@ -84,6 +84,7 @@ function UserMenu({ me }: { me: Me }) {
               {me.tenantName ?? "Workspace"} · {me.role.replace(/_/g, " ")}
             </span>
           </p>
+          {!adminAccess(me).workspace && <NavLink className="menu-item" to="/connections" onClick={()=>setOpen(false)}>My connections</NavLink>}
           {alternatives.map(w => (
             <button type="button" key={w.id} className="menu-item" disabled={busy} onClick={() => void changeSession(w.id)}>
               Switch to {w.name}
@@ -104,6 +105,13 @@ function UserMenu({ me }: { me: Me }) {
 }
 
 export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
+  const access = adminAccess(me);
+  const admin = !!useMatch("/admin/*") && !!access.start;
+  const sections = admin ? [
+    ...(access.workspace ? [{to:"/admin",label:"Workspace"},{to:"/admin/members",label:"Members"}] : []),
+    ...(access.objects ? [{to:"/admin/objects",label:"Objects"}] : []),
+    ...(access.workspace ? [{to:"/admin/connections",label:"Connections"}] : []),
+  ] : SECTIONS;
   return (
     <>
       <a className="skip-link" href="#main">
@@ -113,20 +121,24 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
         <NavLink to="/" className="brand" aria-label={`Terr: ${me.tenantName ?? "workspace"} home`}>
           <img src={logoUrl} alt="" width={104} height={26} />
         </NavLink>
-        <nav aria-label="Workspace sections" className="sections">
-          {SECTIONS.filter(s => s.to !== "/admin" || me.permissions.some(p => p === "*:admin:all" || p === "tenant:admin:all")).map((s) => (
-            <NavLink key={s.to} to={s.to} end={s.to === "/"} className="section-link">
+        <nav aria-label={admin ? "Administration" : "Workspace sections"} className="sections">
+          {sections.map((s) => (
+            <NavLink key={s.to} to={s.to} end={s.to === "/" || s.to === "/admin"} className="section-link">
               {s.label}
             </NavLink>
           ))}
         </nav>
         <div className="topbar-end">
           <span className="workspace-name">{me.tenantName}</span>
-          <Reminders />
+          {!admin && <Reminders />}
+          {access.start && <NavLink className="section-link area-switch" to={admin ? "/" : access.start}>
+            {admin ? "← CRM" : "Admin"}
+          </NavLink>}
           <UserMenu me={me} />
         </div>
       </header>
-      <main id="main" className="page" tabIndex={-1}>
+      <main id="main" className={admin ? "page admin-page" : "page"} tabIndex={-1}>
+        {admin && <p className="admin-context">Administration <span> / </span>{me.tenantName}</p>}
         {children}
       </main>
     </>

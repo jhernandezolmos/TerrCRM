@@ -1,3 +1,6 @@
+import { Link } from "react-router";
+import { useAccess } from "../session.js";
+import { adminAccess } from "../ui/adminAccess.js";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { read } from "../api.js";
@@ -7,25 +10,28 @@ import { labelOf } from "./record-data.js";
 
 interface Settings { default_locale:string; default_currency:string|null; mcp_enabled:boolean; mcp_direct_writes:boolean }
 interface Member { user_id:string; display_name:string; email:string; role:string }
-function Workspace({settings}:{settings:Settings}) {
+function Workspace({settings,connections}:{settings:Settings;connections:boolean}) {
   const {busy,feedback,save} = useWrite();
   const [enabled,setEnabled] = useState(settings.mcp_enabled);
   const [saved,setSaved] = useState(false);
   return <form className="panel stack" onChange={()=>setSaved(false)} onSubmit={e=>{
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    void save("tenant.update_settings",{default_locale:data.get("locale"),default_currency:String(data.get("currency")).toUpperCase() || null,
-      mcp_enabled:enabled,mcp_direct_writes:enabled && data.has("direct")},()=>setSaved(true));
+    void save("tenant.update_settings",connections ? {mcp_enabled:enabled,mcp_direct_writes:enabled && data.has("direct")} : {default_locale:data.get("locale"),default_currency:String(data.get("currency")).toUpperCase() || null},()=>setSaved(true));
   }}>
-    <h2>Workspace settings</h2>
+    {!connections ? <>
+    <h2>Regional defaults</h2>
     <div className="form-grid">
       <label>Default language<select name="locale" defaultValue={settings.default_locale}>
         <option value="en">English</option><option value="de">Deutsch</option><option value="es">Español</option>
       </select></label>
       <label>Currency<input name="currency" defaultValue={settings.default_currency ?? ""} pattern="[a-zA-Z]{3}" placeholder="ISO code"/></label>
     </div>
+    </> : <>
+    <h2>Workspace access</h2>
     <label><input type="checkbox" checked={enabled} onChange={e=>setEnabled(e.target.checked)}/> Enable MCP connections</label>
     {enabled && <label><input name="direct" type="checkbox" defaultChecked={settings.mcp_direct_writes}/> Allow connections to opt into direct creates and updates without approval</label>}
+    </>}
     <div><button className="button" disabled={busy}>Save settings</button></div>
     {feedback}{saved && <p role="status">Settings saved.</p>}
   </form>;
@@ -52,17 +58,30 @@ function Person({member,roles}:{member:Member;roles:string[]}) {
     </form>{feedback}
   </article>;
 }
-export function Admin() {
+export function WorkspaceSettings({connections=false}:{connections?:boolean}) {
+  const access = useAccess();
   const settings = useQuery({queryKey:["workspace-settings"],queryFn:()=>read<Settings>("tenant.settings")});
+  if (settings.isError) return <ErrorState error={settings.error}/>;
+  if (settings.isPending) return <Loading/>;
+  const form = <Workspace settings={settings.data} connections={connections}/>;
+  return connections ? form : <section className="stack"><h1>Workspace settings</h1>
+    <div className="form-grid admin-links">
+      <Link to="/admin/members" className="panel"><strong>Manage members</strong><span>Invite people and assign roles.</span></Link>
+      {access.state==="ready" && adminAccess(access.me).objects &&
+        <Link to="/admin/objects" className="panel"><strong>Configure objects</strong><span>Browse fields and extend your CRM.</span></Link>}
+      <Link to="/admin/connections" className="panel"><strong>Manage connections</strong><span>Set MCP access and review your apps.</span></Link>
+    </div>
+    {form}</section>;
+}
+
+export function Members() {
   const members = useQuery({queryKey:["members"],queryFn:()=>read<{items:Member[];roles:string[]}>("member.list")});
   const {save,busy,feedback} = useWrite();
   const [link,setLink] = useState("");
   if (members.isError) return <ErrorState title="Workspace administration" error={members.error}/>;
   if (members.isPending) return <Loading/>;
   const {roles,items} = members.data;
-  return <section className="stack"><h1>Administration</h1>
-    {settings.isError ? <ErrorState error={settings.error}/> : settings.data && <Workspace settings={settings.data}/>}
-    <h2>Members</h2>
+  return <section className="stack"><h1>Members</h1>
     {link ? <section className="panel stack"><h3>Member added</h3><p>Share this one-time link privately. It won’t appear again.</p>
       <code className="setup-key">{link}</code><button className="button" onClick={()=>setLink("")}>Done</button></section> :
       <form className="panel stack" onSubmit={e=>{
@@ -73,10 +92,12 @@ export function Admin() {
           if (row.invite_token) setLink(location.origin+"/accept-invite#token="+encodeURIComponent(String(row.invite_token)));
         });
       }}>
+        <h2>Invite a member</h2>
         <div className="form-grid"><label>Display name<input name="display_name" required/></label>
           <label>Email<input name="email" type="email" required/></label><Role roles={roles}/></div>
         <div><button className="button" disabled={busy}>Add member</button></div>{feedback}
       </form>}
+    <h2>Workspace members ({items.length})</h2>
     {items.map(m=><Person key={m.user_id+m.role} member={m} roles={roles}/>)}
   </section>;
 }

@@ -1,4 +1,6 @@
-import { Admin } from "./pages/Admin.js";
+import { adminAccess } from "./ui/adminAccess.js";
+import { AdminObjects } from "./pages/AdminObjects.js";
+import { WorkspaceSettings, Members } from "./pages/Admin.js";
 import { Connections } from "./pages/Connections.js";
 import { Approvals } from "./pages/Approvals.js";
 import { Records, Objects } from "./pages/Records.js";
@@ -27,6 +29,17 @@ function RequireWorkspace() {
   );
 }
 
+function AdminSection({ section }: { section: "workspace" | "members" | "connections" | "objects" | "legacy" }) {
+  const access = useAccess();
+  if (access.state !== "ready") return <Loading/>;
+  const rights = adminAccess(access.me);
+  if (section === "legacy") return rights.workspace ? <Navigate replace to="/admin/connections"/> : <Connections/>;
+  if (section === "objects") return rights.objects ? <AdminObjects/> : <NotFoundPage/>;
+  if (!rights.workspace) return section === "workspace" && rights.start ? <Navigate replace to={rights.start}/> : <NotFoundPage/>;
+  if (section === "connections") return <Connections admin/>;
+  return section === "members" ? <Members/> : <WorkspaceSettings/>;
+}
+
 function RouteError() {
   const error = useRouteError();
   return (
@@ -50,8 +63,11 @@ export const routes: RouteObject[] = [
       { path: "objects", element: <Objects /> },
       { path: "objects/:object/:id?", element: <Records kind="record" /> },
       { path: "approvals", element: <Approvals /> },
-      { path: "connections", element: <Connections /> },
-      { path: "admin", element: <Admin /> },
+      { path: "connections", element: <AdminSection section="legacy" /> },
+      { path: "admin", element: <AdminSection section="workspace" /> },
+      { path: "admin/members", element: <AdminSection section="members" /> },
+      { path: "admin/objects/:object?", element: <AdminSection section="objects" /> },
+      { path: "admin/connections", element: <AdminSection section="connections" /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

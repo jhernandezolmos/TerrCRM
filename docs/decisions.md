@@ -709,3 +709,7 @@ Open questions sit in the table at the end, with the milestone they block. Style
 | 14 | ~~GitHub repo~~ → `jhernandezolmos/TerrCRM` (D1), public | A | 2026-12-05 Juan: redact AWS account/resource IDs before pushing. Placeholders in git; real values only in `infra/cdk.context.json` (gitignored). |
 | 15 | Name clash with the coding app (also "Terr"): keep both, or rename one? | — | |
 | 16 | AWS Amplify Hosting for the web UI only (`apps/web`), API staying on the mini PC; needs same-domain subdomains for sign-in cookies | after D | 2026-12-08 Juan: noted as an option. Amplify's own backend (managed sign-in, API generated from tables, Lambda-only background work) does not fit Terr (D12, AGENTS.md rule 3). No AWS before A.5 + Juan's go. |
+
+### 2026-12-16 — Administration navigation (Juan)
+
+Keep object configuration and connections in a dedicated administration area. Preserve access to business records and personal revocation controls. Existing command permissions remain authoritative.

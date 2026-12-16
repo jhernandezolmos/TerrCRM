@@ -9,12 +9,12 @@ import { useAccess } from "../session.js";
 import { EmptyState, ErrorState, Loading } from "../ui/states.js";
 
 export function Objects() {
-  const result = useQuery({ queryKey: ["objects"], queryFn: () => read<{ items: Definition[] }>("object.list") });
+  const result = useQuery({ queryKey: ["record-objects"], queryFn: () => read<{ objects: Definition[] }>("schema.describe") });
   if (result.isPending) return <Loading />;
   if (result.isError) return <ErrorState error={result.error} />;
-  const objects = result.data.items.filter(o => o.is_custom);
-  return <section className="stack"><h1>Custom objects</h1>
-    {!objects.length && <EmptyState title="No custom objects yet" />}
+  const objects = result.data.objects.filter(o => o.is_custom);
+  return <section className="stack"><h1>Custom records</h1>
+    {!objects.length && <EmptyState title="No custom records available" />}
     {objects.map(o => <Link className="panel" key={o.api_name} to={o.api_name}>{o.display_label || o.api_name}</Link>)}
   </section>;
 }
