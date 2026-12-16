@@ -79,3 +79,12 @@ and vitest (aliases) read TypeScript sources directly; `pnpm build` emits `dist/
 - `TERR_TEST_DATABASE_URL is required`: start Postgres (`make db-up`) and set it in `.env` or the shell.
 - `RLS self-check failed; refusing to start`: you are connecting as a superuser/owner or a table lacks FORCE RLS.
 - `permission denied` for `cdk deploy`/`aws`: intended until milestone A.5 and Juan's go.
+
+## REST aliases (D10)
+
+Use a signed-in session with an active workspace. GET /api/accounts?limit=25&deleted=false lists accounts.
+GET /api/accounts/{id} reads one. POST to the collection creates a record. PATCH and DELETE on the record
+require a JSON body with its current version. Include the configured Origin on writes. The path supplies
+the record ID. The same routes exist for contacts, deals, activities, tasks and objects/{object}/records.
+Responses use the command envelope, including HTTP 202 for a pending proposal. MCP credentials cannot
+authorize these routes.

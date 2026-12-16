@@ -76,19 +76,44 @@ export async function commandRoutes(app: FastifyInstance, { config, auth, pool, 
     return { items: catalogue };
   });
 
-  const handler = async (req: FastifyRequest<{ Params: { name?: string } }>, reply: FastifyReply) => {
+  const run = async (req: FastifyRequest, reply: FastifyReply, name: string, input: unknown) => {
     // CSRF: the session is a cookie, so a call must come from our own origin (browsers always send Origin on POST).
-    if (!allowedOrigins.has(req.headers.origin ?? "")) return reply.code(403).send({ error: "bad_origin" });
+    if (req.method !== "GET" && req.method !== "HEAD" && !allowedOrigins.has(req.headers.origin ?? "")) return reply.code(403).send({ error: "bad_origin" });
     const actor = await requireActor(auth, config, pool, req);
     if (!actor) return reply.code(401).send({ error: "unauthenticated" });
     const d = limiter.take(`user:${actor.userId}`);
     if (!d.allowed) return reply.code(429).header("retry-after", String(d.retryAfterSeconds)).send({ error: "rate_limited" });
-    const name = req.params?.name ?? "import.preview";
-    const out = await withActor(pool, actor, (db) => executeCommand(registry, pgCommandPorts(db, services ? { services } : {}), actor, name, req.body ?? {}));
+    const out = await withActor(pool, actor, (db) => executeCommand(registry, pgCommandPorts(db, services ? { services } : {}), actor, name, input));
     reply.header("cache-control", "no-store");
     return out.status === "executed" ? out : reply.code(202).send(out);
   };
 
+  // Only these resources and operations have aliases. The path owns the id and object.
+  for (const [resource, prefix] of Object.entries({
+    accounts:"account", contacts:"contact", deals:"deal", tasks:"task", activities:"activity", "objects/:object/records":"record",
+  })) {
+    for (const [method,suffix,operation] of [
+      ["GET","","list"],["GET","/:id","get"],["POST","","create"],["PATCH","/:id","update"],["DELETE","/:id","delete"],
+    ] as const) {
+      app.route<{Params:{id?:string;object?:string}}>({
+        method, url:"/"+resource+suffix, bodyLimit:BODY_LIMIT,
+        handler:async(req,reply)=>{
+          const raw:unknown = method==="GET" ? req.query : req.body ?? {};
+          if (!raw || typeof raw!=="object" || Array.isArray(raw) || Object.hasOwn(raw,"id") || Object.hasOwn(raw,"object"))
+            return reply.code(400).send({error:"bad_request"});
+          const input:Record<string,unknown> = {...raw,...req.params};
+          if (method==="GET") {
+            if (typeof input.limit==="string" && /^\d+$/.test(input.limit)) input.limit=Number(input.limit);
+            if (input.deleted==="true" || input.deleted==="false") input.deleted=input.deleted==="true";
+          }
+          return run(req,reply,prefix+"."+operation,input);
+        },
+      });
+    }
+  }
+
+  const handler = (req: FastifyRequest<{Params:{name?:string}}>,reply:FastifyReply) =>
+    run(req,reply,req.params?.name ?? "import.preview",req.body ?? {});
   // The import upload is the one large body; every other command keeps the 1 MiB limit.
   app.post("/commands/import.preview", { bodyLimit: IMPORT_BODY_LIMIT }, handler);
   app.post<{ Params: { name?: string } }>("/commands/:name", { bodyLimit: BODY_LIMIT }, handler);

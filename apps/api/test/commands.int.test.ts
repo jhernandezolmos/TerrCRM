@@ -35,7 +35,7 @@ const ignoreTeardownKill = (err: Error & { code?: string }) => {
   if (err.code !== "57P01") throw err;
 };
 
-async function call(method: "GET" | "POST", url: string, body?: unknown, cookie?: string, origin: string | null = ORIGIN) {
+async function call(method: "GET" | "POST" | "PATCH" | "DELETE", url: string, body?: unknown, cookie?: string, origin: string | null = ORIGIN) {
   ip++;
   return server.inject({
     method,
@@ -126,6 +126,20 @@ describe("command API (B7c)", () => {
     const dup = await cmd("account.create", { name: "ACME" }, rep.cookie);
     expect(dup.statusCode).toBe(409);
     expect(dup.json().details.possible_duplicates).toHaveLength(1);
+  });
+
+  it("uses the same session, origin, role and version checks for resource aliases",async()=>{
+    expect((await call("GET","/api/accounts")).statusCode).toBe(401);
+    expect((await call("POST","/api/accounts",{name:"Denied"},rep.cookie,null)).statusCode).toBe(403);
+    const created = await call("POST","/api/accounts",{name:"Alias case"},rep.cookie);
+    expect(created.statusCode).toBe(200);
+    const url = "/api/accounts/"+created.json().result.id;
+    expect((await call("GET",url,undefined,rep.cookie,null)).json().result.name).toBe("Alias case");
+    expect((await call("GET","/api/accounts?limit=1&deleted=false",undefined,rep.cookie)).json().result.items).toHaveLength(1);
+    expect((await call("PATCH",url,{version:1,name:"Denied"},viewer.cookie)).statusCode).toBe(403);
+    expect((await call("PATCH",url,{version:1,name:"Revised"},rep.cookie)).json().result.version).toBe(2);
+    expect((await call("PATCH",url,{version:1,name:"Stale"},rep.cookie)).statusCode).toBe(409);
+    expect((await call("DELETE",url,{version:2},viewer.cookie)).statusCode).toBe(403);
   });
 
   it("needs a session, an active tenant, a current membership and our origin", async () => {
