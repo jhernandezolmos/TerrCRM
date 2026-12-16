@@ -69,3 +69,41 @@ test("business users keep personal revocation without admin routes",async({brows
   await expect(page.getByText("Enable MCP connections")).toHaveCount(0);
   await page.close();
 });
+
+test("object manager preserves stored choice values and updates the business form",async({page})=>{
+  await page.goto("/admin/objects");
+  await page.getByText("New object",{exact:true}).click();
+  await page.getByLabel("Display label").fill("Bookings");
+  await page.getByLabel("API name",{exact:true}).fill("booking");
+  await page.getByText("Create object",{exact:true}).click();
+  await page.getByRole("button",{name:"Edit object"}).click();
+  await page.getByLabel("Display label").fill("Reservations");
+  await page.getByText("Save object").click();
+  await expect(page.getByRole("heading",{name:"Reservations"})).toBeVisible();
+  for(const [key,kind] of [["capacity","currency"],["venue_link","reference"],["category","picklist"]] as const){
+    await page.getByText("New field",{exact:true}).click();
+    await page.getByLabel("Display label").fill(key);
+    await page.getByLabel("API name",{exact:true}).fill(key);
+    await page.getByLabel("Field type").selectOption(kind);
+    if(kind==="currency") await page.getByRole("textbox",{name:"Currency"}).fill("EUR");
+    if(kind==="reference") await page.getByLabel("Related object").selectOption("account");
+    if(kind==="picklist"){
+      await page.getByLabel("Choice 1 label").fill("Open");
+      await page.getByLabel("Choice 1 value").fill("open");
+    }
+    await page.getByText("Create field",{exact:true}).click();
+    await expect(page.getByRole("button",{name:"Edit "+key})).toBeVisible();
+  }
+  await page.getByRole("button",{name:"Edit category"}).click();
+  await page.getByLabel("Display label").fill("Status");
+  await expect(page.getByLabel("Choice 1 value")).toHaveAttribute("readonly","");
+  await page.getByLabel("Choice 1 label").fill("Available");
+  await page.getByText("Add choice").click();
+  await page.getByLabel("Choice 2 label").fill("Booked");
+  await page.getByLabel("Choice 2 value").fill("booked");
+  await page.getByText("Save field").click();
+  await expect(page.getByRole("button",{name:"Edit Status"})).toBeVisible();
+  await page.goto("/objects/booking/new");
+  await expect(page.getByLabel("Status",{exact:true}).locator('option[value="open"]')).toHaveText("Available");
+  await expect(page.getByLabel("Status",{exact:true}).locator('option[value="booked"]')).toHaveText("Booked");
+});

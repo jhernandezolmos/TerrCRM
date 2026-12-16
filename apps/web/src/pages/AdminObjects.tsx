@@ -1,82 +1,56 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { read } from "../api.js";
-import { useWrite } from "../write.js";
+import { DefinitionEditor, title as objectTitle, type Metadata } from "./DefinitionEditor.js";
 import { ErrorState, Loading } from "../ui/states.js";
-import { labelOf, type Definition } from "./record-data.js";
+import { labelOf } from "./record-data.js";
 import { useDescription } from "./RecordFields.js";
 
-const fieldTypes = ["text","long_text","email","phone","url","number","date","datetime","boolean"];
-const objectTitle = (item: Definition) => item.display_label && item.display_label !== item.api_name ? item.display_label : labelOf(item.api_name);
-
-function CreateDefinition({object}:{object?:string}) {
-  const [open,setOpen] = useState(false);
-  const {busy,save,feedback} = useWrite();
-  const navigate = useNavigate();
-  const settings = useQuery({queryKey:["workspace-settings"], queryFn:()=>read<{default_locale:string}>("tenant.settings"), enabled:open});
-  const kind = object ? "field" : "object";
-  if (!open) return <button className="button" onClick={()=>setOpen(true)}>New {kind}</button>;
-  const locale = settings.data?.default_locale;
-  return <form className="stack panel definition-form" onSubmit={e=>{
-    e.preventDefault();
-    if (!locale) return;
-    const data = new FormData(e.currentTarget);
-    const api_name = String(data.get("api_name"));
-    const input = {api_name,label:{[locale]:String(data.get("label")).trim()}};
-    void save(object ? "field.create" : "object.create",object ? {...input,object,type:data.get("type")} : input,()=>{
-      setOpen(false);
-      if (!object) void navigate("/admin/objects/"+api_name);
-    });
-  }}>
-    <h2>New {kind}</h2>
-    <div className="form-grid">
-      <label>Display label<input name="label" required maxLength={200} pattern=".*[^ ].*" /></label>
-      <label>API name<input name="api_name" aria-label="API name" aria-describedby="api-hint" required maxLength={63} pattern="[a-z][a-z0-9_]*" placeholder={object?"reference_number":"project"}/>
-        <small id="api-hint">Start with a lowercase letter. Use lowercase letters, digits and underscores.</small></label>
-      {object && <label>Field type<select name="type">{fieldTypes.map(t=><option key={t} value={t}>{labelOf(t)}</option>)}</select></label>}
-    </div>
-    <p className="lede">{object ? "This field will be optional." : "New objects start with private sharing. Role permissions control who can use them."}</p>
-    {settings.isError && <ErrorState error={settings.error}/>}
-    {feedback}
-    <div className="toolbar"><button className="button" disabled={busy || !locale}>Create {kind}</button>
-      <button type="button" className="quiet" disabled={busy} onClick={()=>setOpen(false)}>Cancel</button></div>
-  </form>;
-}
-
-function Fields({item}:{item:Definition}) {
+function Fields({item,objects}:{item:Metadata;objects:Metadata[]}) {
+  const [edit,setEdit]=useState<"new"|Metadata|null>(null);
+  const defs=useQuery({queryKey:["admin-fields",item.api_name],queryFn:()=>read<{items:Metadata[]}>("field.list",{object:item.api_name})});
   const schema = useDescription(item.api_name);
   const records = item.is_custom ? "/objects/"+item.api_name :
     ["account","contact","deal"].includes(item.api_name) ? "/"+item.api_name+"s" : null;
   return <section className="stack">
     <Link to="/admin/objects">← All objects</Link>
     <div className="toolbar"><h1>{objectTitle(item)}</h1>
+      {item.id && <button className="quiet" disabled={!!edit} onClick={()=>setEdit(item)}>Edit object</button>}
       {records && schema.data && <Link to={records}>View records in CRM</Link>}</div>
-    <div className="toolbar"><h2>Fields</h2><CreateDefinition object={item.api_name}/></div>
+    <div className="toolbar"><h2>Fields</h2><button className="button" disabled={!!edit} onClick={()=>setEdit("new")}>New field</button></div>
+    {edit && <DefinitionEditor objects={objects} object={edit==="new"||edit.type?item.api_name:undefined}
+      item={edit==="new"?undefined:edit} close={()=>setEdit(null)}/>}
+    {defs.isError && <ErrorState error={defs.error}/>}
     {schema.isPending ? <Loading/> : schema.isError ? <ErrorState error={schema.error} title="Could not load visible fields"/> :
       <div className="panel table-wrap catalog"><table aria-label="Visible fields">
-        <thead><tr><th>Label</th><th>API name</th><th>Type</th><th>Source</th></tr></thead>
-        <tbody>{schema.data.fields.map(f=><tr key={f.api_name}>
+        <thead><tr><th>Label</th><th>API name</th><th>Type</th><th>Source</th><th>Actions</th></tr></thead>
+        <tbody>{schema.data.fields.map(f=>{
+          const def=defs.data?.items.find(d=>d.api_name===f.api_name && d.is_custom);
+          return <tr key={f.api_name}>
           <td>{f.display_label || labelOf(f.api_name)}</td><td><code>{f.api_name}</code></td>
           <td>{labelOf(f.type)}</td><td>{f.custom ? "Custom" : "Standard"}</td>
-        </tr>)}</tbody>
+          <td>{def && <button className="quiet" disabled={!!edit} onClick={()=>setEdit(def)} aria-label={"Edit "+(f.display_label||f.api_name)}>Edit</button>}</td>
+        </tr>})}</tbody>
       </table></div>}
   </section>;
 }
 
 export function AdminObjects() {
   const {object} = useParams();
+  const [creating,setCreating]=useState(false);
   const [search,setSearch] = useState("");
-  const list = useQuery({queryKey:["objects"],queryFn:()=>read<{items:Definition[]}>("object.list")});
+  const list = useQuery({queryKey:["objects"],queryFn:()=>read<{items:Metadata[]}>("object.list")});
   if (list.isPending) return <Loading/>;
   if (list.isError) return <ErrorState error={list.error}/>;
   if (object) {
     const item = list.data.items.find(o=>o.api_name===object);
-    return item ? <Fields key={object} item={item}/> : <Link to="/admin/objects">Object unavailable. Return to Objects</Link>;
+    return item ? <Fields key={object} item={item} objects={list.data.items}/> : <Link to="/admin/objects">Object unavailable. Return to Objects</Link>;
   }
   const visible = list.data.items.filter(o=>(objectTitle(o)+" "+o.api_name).toLowerCase().includes(search.trim().toLowerCase()));
   return <section className="stack">
-    <div className="toolbar"><h1>Objects</h1><CreateDefinition/></div>
+    <div className="toolbar"><h1>Objects</h1>{!creating && <button className="button" onClick={()=>setCreating(true)}>New object</button>}</div>
+    {creating && <DefinitionEditor objects={list.data.items} close={()=>setCreating(false)}/>}
     <div className="toolbar"><input type="search" aria-label="Find an object" placeholder="Find an object by label or API name" value={search} onChange={e=>setSearch(e.target.value)}/></div>
     {!visible.length ? <p role="status">No matching objects.</p> :
       <div className="panel catalog">{visible.map(o=><Link className="object-row" key={o.api_name} to={"/admin/objects/"+o.api_name}>

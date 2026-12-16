@@ -2,6 +2,8 @@
 
 Order: J0 → A0 → A → A.5 → B → C → D → E → P → S (= MVP). Stop after each for Juan's review.
 
+Admin and business work (2026-12-16) — [Delivery checklist](admin-business.md). Object Manager supports editing labels, default sharing and custom fields, including relationship targets and picklist choices on creation.
+
 D10 follow-up (2026-12-16) — Separate CRM and Admin navigation. Workspace, members, objects and connections use permission-aware routes. Business users retain custom records and personal connection controls.
 
 D2 follow-up (2026-12-16) — Authenticator enrollment renders a QR code locally and retains manual entry. The browser test scans the code and verifies enrollment.

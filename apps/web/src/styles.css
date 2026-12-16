@@ -468,3 +468,6 @@ input[type=checkbox] { width: 18px; min-height: 18px; vertical-align: middle; ac
 .admin-links strong { display: flex; justify-content: space-between; gap: var(--terr-space-2); }
 .admin-links strong::after { content: "→"; }
 .admin-links span { color: var(--terr-color-text-secondary); }
+.choices { min-width: 0; border: 1px solid var(--terr-color-border-subtle); border-radius: var(--terr-radius-control); }
+.choices .toolbar > input { flex: 1 1 150px; }
+.catalog td:last-child, .catalog th:last-child { min-width: 90px; }
