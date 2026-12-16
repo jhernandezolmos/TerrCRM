@@ -12,6 +12,7 @@ export interface E2EPerson {
 }
 export interface E2EState {
   origin: string;
+  invite: string;
   tenant: { id: string; name: string };
   owner: E2EPerson;
   rep: E2EPerson;

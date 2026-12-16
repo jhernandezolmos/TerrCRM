@@ -327,3 +327,28 @@ a {
     padding: var(--terr-space-6);
   }
 }
+
+.auth-card form, .auth-card label, .recovery-list {
+  display: grid;
+  min-width: 0;
+  gap: var(--terr-space-4);
+}
+.auth-card label { gap: var(--terr-space-2); font-weight: var(--terr-weight-medium); }
+input, select, textarea {
+  min-width: 0;
+  width: 100%;
+  min-height: var(--terr-size-control);
+  padding: var(--terr-space-2) var(--terr-space-3);
+  font: inherit;
+  color: inherit;
+  background: var(--terr-color-background-surface);
+  border: 1px solid var(--terr-color-border-control);
+  border-radius: var(--terr-radius-control);
+}
+.quiet { color: var(--terr-color-brand-violet); background: transparent; border: 0; cursor: pointer; min-height: 44px; }
+.quiet:hover { text-decoration: underline; }
+.auth-card button { min-height: 44px; overflow-wrap: anywhere; }
+button:disabled { opacity: .65; cursor: default; }
+.auth-card [role=alert] { color: var(--terr-color-status-danger-text); }
+.recovery-list { grid-template-columns: repeat(auto-fit,minmax(120px,1fr)); }
+.setup-key, .recovery-list code { overflow-wrap: anywhere; user-select: all; }

@@ -66,7 +66,10 @@ async function person(email: string, name: string, role: string) {
   return { email, password, totpSecret: secret, name, role, userId: invite.userId };
 }
 
+const newcomer = await enrolAuth.createInvite("new@example.test", "New Member");
+await su.query("insert into memberships (tenant_id, user_id, role) values ($1, $2, 'sales_rep')", [TENANT, newcomer.userId]);
 const state = {
+  invite: newcomer.token,
   origin: ORIGIN,
   tenant: { id: TENANT, name: TENANT_NAME },
   owner: await person("e2e.owner@example.test", "Erin Owner", "owner"),

@@ -38,6 +38,11 @@ Router and TanStack Query; Playwright browser tests in CI.
 | D11 | Mini PC and spike 3 leftovers | Deploy to the mini PC; approve a Claude proposal through the UI over Funnel; try Copilot; accessibility and layout checks at 390, 768 and 1440 px; close-out notes |
 
 ## Progress
+- **D2 done 2026-12-16.** Browser invitation, password, manual authenticator setup, one-time recovery codes,
+  workspace picker and sign-out. Migration 0027 lists active memberships for the full session only, independent
+  of MCP. OAuth already uses the design tokens and stays server-rendered. Checked with Chrome and the running
+  Terr Postgres 18 test container on port 5433 (Compose unavailable, used make -o db-up). See sign-in.spec.ts
+  and auth.int.test.ts.
 - **D1 done 2026-12-13.** React Router 8 (`RouterProvider` from `react-router/dom`) and TanStack Query 5; tokens,
   logo and favicon imported straight from `design/terr-app/system` (one source, no copies); top navigation with only
   built sections; account menu with sign-out; command client (`apps/web/src/api.ts`) mapping every server answer to a

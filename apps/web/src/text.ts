@@ -1,6 +1,6 @@
 /** Only same-app paths: `next` comes from the address bar, so never follow it off-site. */
 export function safeNext(next: string | null): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/";
+  if (!next || /[\t\r\n]/.test(next) || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/";
   return next;
 }
 

@@ -94,6 +94,7 @@ export type SessionStage = "mfa" | "enroll" | "full";
 export interface Session {
   userId: string;
   stage: SessionStage;
+  workspaces: { id: string; name: string }[];
   activeTenantId: string | null;
 }
 export interface Me {

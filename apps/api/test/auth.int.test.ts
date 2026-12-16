@@ -232,6 +232,9 @@ describe("sign-in: invite, password, mandatory authenticator", () => {
     const anaId = (await su.query("select id from users where email = 'ana@example.test'")).rows[0].id;
     await su.query("insert into memberships (tenant_id, user_id, role) values ($1, $2, 'sales_rep')", [T1, anaId]);
 
+    const picker = await server.inject({ method: "GET", url: "/auth/session", headers: { cookie: `${COOKIE}=${s}` } });
+    expect(picker.json().workspaces).toEqual([{ id: T1, name: "one" }]);
+    expect(picker.headers["cache-control"]).toBe("no-store");
     expect((await post("/auth/tenant", { tenantId: T2 }, s)).statusCode).toBe(403); // exists, not a member
     expect((await post("/auth/tenant", { tenantId: "00000000-0000-7000-8000-00000000ffff" }, s)).statusCode).toBe(403); // same answer
     const pick = await post("/auth/tenant", { tenantId: T1 }, s);

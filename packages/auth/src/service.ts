@@ -302,6 +302,10 @@ export class AuthService {
     if (res.rowCount !== 1) throw new TerrError("forbidden", "sign in again");
   }
 
+  async signInWorkspaces(userId: string): Promise<{ id: string; name: string }[]> {
+    return (await this.#pool.query<{ id: string; name: string }>("select * from app.sign_in_workspaces($1)", [userId])).rows;
+  }
+
   async logout(token: string | undefined): Promise<void> {
     if (token) await this.#pool.query("delete from sessions where token_hash = $1", [sha256Hex(token)]);
   }

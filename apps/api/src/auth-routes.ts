@@ -62,6 +62,9 @@ export async function requireActor(auth: AuthService, config: Config, pool: Pool
 }
 
 export function registerAuthRoutes(app: FastifyInstance, { config, auth, pool, authRate }: AuthRoutesOptions): void {
+  app.addHook("onSend", async (req, reply) => {
+    if (req.url.startsWith("/auth/") || req.url === "/me") reply.header("cache-control", "no-store");
+  });
   const limiter = new TokenBucketLimiter(authRate ?? AUTH_RATE);
   const allowedOrigins = new Set([new URL(config.TERR_PUBLIC_URL).origin, ...(config.TERR_WEB_ORIGIN ? [new URL(config.TERR_WEB_ORIGIN).origin] : [])]);
   const token = (req: FastifyRequest) => readCookie(req, cookieName(config));
@@ -164,6 +167,7 @@ export function registerAuthRoutes(app: FastifyInstance, { config, auth, pool, a
   app.get("/auth/session", async (req, reply) => {
     const s = await auth.getSession(token(req));
     if (!s) return reply.code(401).send({ error: "unauthenticated" });
-    return { userId: s.userId, stage: s.stage, activeTenantId: s.activeTenantId };
+    const workspaces = s.stage === "full" && !s.activeTenantId ? await auth.signInWorkspaces(s.userId) : [];
+    return { userId: s.userId, stage: s.stage, activeTenantId: s.activeTenantId, workspaces };
   });
 }
