@@ -41,6 +41,8 @@ export function memberCommands(): CommandDefinition[] {
     defaultPolicy: "auto",
     input: z.object({}).strict(),
     handler: async ({ db }) => ({
+      roles: (await db.query<{api_name:string}>("select api_name from permission_sets where kind = 'role' order by api_name"))
+        .rows.map(r=>r.api_name).filter(role=>!AGENT_ROLE_NAMES.includes(role)),
       items: (
         await db.query(
           `select m.user_id, u.display_name, u.email, m.role, m.team_ids, m.created_at

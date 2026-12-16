@@ -1,3 +1,4 @@
+import { Admin } from "./pages/Admin.js";
 import { Connections } from "./pages/Connections.js";
 import { Approvals } from "./pages/Approvals.js";
 import { Records, Objects } from "./pages/Records.js";
@@ -36,6 +37,7 @@ function RouteError() {
 }
 
 export const routes: RouteObject[] = [
+  { path: "/accept-invite", element: <SignInPage />, errorElement: <RouteError /> },
   { path: "/sign-in", element: <SignInPage />, errorElement: <RouteError /> },
   {
     element: <RequireWorkspace />,
@@ -49,6 +51,7 @@ export const routes: RouteObject[] = [
       { path: "objects/:object/:id?", element: <Records kind="record" /> },
       { path: "approvals", element: <Approvals /> },
       { path: "connections", element: <Connections /> },
+      { path: "admin", element: <Admin /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

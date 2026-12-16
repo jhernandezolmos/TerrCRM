@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Navigate, useSearchParams } from "react-router";
 import logoUrl from "../../../../design/terr-app/system/assets/terr-logo-light.svg";
@@ -11,7 +11,11 @@ export function SignInPage() {
   const access = useAccess();
   const client = useQueryClient();
   const [params] = useSearchParams();
-  const [invite, setInvite] = useState(false);
+  const [invite, setInvite] = useState(window.location.pathname === "/accept-invite");
+  const [token, setToken] = useState(() => invite ? new URLSearchParams(location.hash.slice(1)).get("token") ?? "" : "");
+  useEffect(() => {
+    if (location.hash && invite) history.replaceState(history.state, "", location.pathname);
+  }, [invite]);
   const [recovery, setRecovery] = useState(false);
   const [secret, setSecret] = useState("");
   const [codes, setCodes] = useState<string[]>([]);
@@ -48,6 +52,7 @@ export function SignInPage() {
         const password = data.get("password");
         if (invite) {
           await authPost("/auth/invite/accept", { token: String(data.get("token")).trim(), password });
+          setToken("");
           setInvite(false);
           setNotice("Password saved. Sign in with your invited email to set up your authenticator.");
           return;
@@ -102,7 +107,7 @@ export function SignInPage() {
           <form key={access.state + String(invite) + String(recovery)} onSubmit={submit}>
             {login && <>
               <h1>{invite ? "Accept invitation" : "Sign in"}</h1>
-              {invite ? <label>Invitation code<input name="token" type="password" autoComplete="off" required /></label>
+              {invite ? <label>Invitation code<input name="token" defaultValue={token} type="password" autoComplete="off" required /></label>
                 : <label>Email<input name="email" type="email" autoComplete="username" required /></label>}
               <label>{invite ? "New password" : "Password"}<input name="password" type="password" required
                 minLength={invite ? 12 : undefined} autoComplete={invite ? "new-password" : "current-password"} /></label>

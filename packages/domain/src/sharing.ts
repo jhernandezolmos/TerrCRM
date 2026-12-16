@@ -105,7 +105,27 @@ export function sharingCommands(name: string, dynamic = false): CommandDefinitio
       throw seen.rows.length > 0 ? new TerrError("forbidden", `may not revoke this share`) : new TerrError("not_found", "share not found");
     },
   });
-  return [share, unshare];
+  const options = defineCommand({
+    name: `${name}.sharing`, objectType: name, objectTypeOf, kind: "read",
+    rbacAction: "share", humanOnly: true, defaultPolicy: "auto",
+    input: z.object({recordId:z.uuid(), ...objectInput}).strict(),
+    handler: async ({ db }, i) => {
+      const obj = objectOf(i);
+      if (dynamic && !(await objectTable(db, obj))?.custom) throw new TerrError("validation_failed", "unknown custom object");
+      await assertVisible(db,obj,i.recordId);
+      const args = [obj,i.recordId];
+      const grants = await db.query<{read:boolean;edit:boolean}>(
+        "select app.can_grant($1,$2,'read') as read, app.can_grant($1,$2,'edit') as edit",args);
+      if (!grants.rows[0]?.read) throw new TerrError("forbidden","cannot share this record");
+      const targets = await db.query(
+        `select 'user' as kind, m.user_id as id, u.display_name as name from memberships m join users u on u.id=m.user_id
+         union all select 'team', id, api_name from teams order by name`);
+      const shares = await db.query(
+        "select grantee_type, grantee_id, access, expires_at from record_shares where object_type=$1 and record_id=$2 and rule_id is null",args);
+      return {targets:targets.rows, shares:shares.rows, edit:grants.rows[0].edit};
+    },
+  });
+  return [share, unshare, options];
 }
 
 /** Objects whose records can be shared today (grows with milestone B). Keep in step with app.record_table. */

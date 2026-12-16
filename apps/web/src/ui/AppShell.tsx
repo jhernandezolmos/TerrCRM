@@ -13,6 +13,7 @@ const SECTIONS: { to: string; label: string }[] = [{ to: "/", label: "Home" },
   { to: "/deals", label: "Deals" }, { to: "/objects", label: "Objects" },
   { to: "/approvals", label: "Approvals" },
   { to: "/connections", label: "Connections" },
+  { to: "/admin", label: "Admin" },
 ];
 
 function UserMenu({ me }: { me: Me }) {
