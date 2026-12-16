@@ -11,6 +11,7 @@ import { initials } from "../text.js";
 const SECTIONS: { to: string; label: string }[] = [{ to: "/", label: "Home" },
   { to: "/accounts", label: "Accounts" }, { to: "/contacts", label: "Contacts" },
   { to: "/deals", label: "Deals" }, { to: "/objects", label: "Objects" },
+  { to: "/approvals", label: "Approvals" },
 ];
 
 function UserMenu({ me }: { me: Me }) {

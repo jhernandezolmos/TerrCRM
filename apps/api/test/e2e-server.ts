@@ -6,7 +6,7 @@
  * built web app on http://localhost:4317. Drops the database on exit.
  */
 import { AuthService, base32Decode, hotp, totpStep } from "@terr/auth";
-import { migrate, seedDefaultRoles } from "@terr/db";
+import { loadActor, runCommand, migrate, seedDefaultRoles } from "@terr/db";
 import { domainRegistry } from "@terr/domain";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -75,6 +75,17 @@ const state = {
   owner: await person("e2e.owner@example.test", "Erin Owner", "owner"),
   rep: await person("e2e.rep@example.test", "Ravi Rep", "sales_rep"),
 };
+const actor = await loadActor(app,{tenantId:TENANT,userId:state.owner.userId});
+const agent = await loadActor(app,{tenantId:TENANT,userId:state.owner.userId,actorType:"agent",agentId:"omy-drafter",agentRole:"agent_drafter",clientId:"omy"});
+if (!actor || !agent) throw new Error("Missing test actors");
+for (const name of ["Edit", "Reject", "Conflict"]) {
+  const account = await runCommand(app,domainRegistry(),actor,"account.create",{name:"Sample "+name});
+  if (account.status!=="executed") throw new Error("Missing test account");
+  const targetId = (account.result as {id:string}).id;
+  const proposed = await runCommand(app,domainRegistry(),agent,"account.update",{id:targetId,version:1,name:"Proposal "+name},{summary:name+" example",targetId});
+  if (proposed.status!=="pending_approval") throw new Error("Missing test proposal");
+  if (name==="Conflict") await runCommand(app,domainRegistry(),actor,"account.update",{id:targetId,version:1,name:"Changed since review"});
+}
 const statePath = resolve(webDir, "e2e/.state.json");
 mkdirSync(dirname(statePath), { recursive: true });
 writeFileSync(statePath, JSON.stringify(state, null, 2), { mode: 0o600 });

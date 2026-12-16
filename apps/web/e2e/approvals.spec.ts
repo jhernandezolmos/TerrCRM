@@ -1,0 +1,22 @@
+import { expect,test } from "@playwright/test";
+import { storageFor } from "./helpers.js";
+test.use({ storageState:storageFor("owner") });
+test("edit only proposed values, approve, reject and block stale changes",async ({page})=>{
+  await page.goto("/approvals");
+  await page.getByText(/^Edit example ·/).click();
+  await expect(page.getByText("Sample Edit")).toBeVisible();
+  await expect(page.getByLabel(/^Edit /)).toHaveCount(1);
+  await page.getByLabel("Edit Name").fill("Approved sample");
+  await page.getByRole("button",{name:"Approve",exact:true}).click();
+  await expect(page.getByText("Approved and applied.")).toBeVisible();
+  await page.getByText(/^Reject example ·/).click();
+  await page.getByLabel("Review note").fill("Already handled");
+  await page.getByRole("button",{name:"Reject",exact:true}).click();
+  await expect(page.getByText("Rejected.",{exact:true})).toBeVisible();
+  await page.getByText(/^Conflict example ·/).click();
+  await page.getByRole("button",{name:"Approve",exact:true}).click();
+  await expect(page.getByText(/Nothing was applied/)).toBeVisible();
+  await page.goto("/accounts");
+  await expect(page.getByText("Approved sample")).toBeVisible();
+  await expect(page.getByText("Changed since review")).toBeVisible();
+});
