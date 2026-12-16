@@ -55,6 +55,21 @@ Router and TanStack Query; Playwright browser tests in CI.
   api paths, no sideways scroll at 390/768/1440, sign-out); CI job `e2e`. The test server alone raises the sign-in
   rate limit, through code, never env.
 
+## Private trial on 2026-12-16
+
+D3–D10 are implemented for the trial. Lists use server cursors, page-local sorting and up to 50 search
+matches. The record editor covers common fields. New custom records use their name, with the remaining
+custom fields displayed as data. Related previews cover account, contact and deal relationships.
+D5 uses pipeline.list and deal.change_stage. D6 browser tests use fictional proposals made through
+runCommand. No external connector has been exercised in this trial. D7 covers connection scope, disabling
+direct writes and revocation. D8 uses one-time invite links and human-only sharing. D9 adds migration
+0028 and a worker tick. Unassigned tasks notify their owner. D10 aliases are in [development.md](../development.md).
+
+D11 is open. An isolated Compose project on the mini PC runs Postgres, API and worker with no public ports.
+The Mac reaches the loopback API over SSH. A separate fictional workspace uses the blank template and EUR.
+A daily user timer runs scripts/backup.sh locally. A disposable restore passed RLS, activation, authenticator, workspace selection and account create/read checks. Offsite copies are pending.
+Public hostname, DNS, permanent workspace, real connector approvals and CI have not been verified.
+
 ## Acceptance criteria (to fill at close)
 | # | Criterion | Result | Proof |
 |---|---|---|---|

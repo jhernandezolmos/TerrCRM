@@ -74,7 +74,27 @@ test("move a deal between configured stages and see history", async ({page}) => 
 test("read a task reminder from the bell",async({page})=>{
   await page.goto("/");
   await page.getByLabel("Task reminders (1)").click();
-  await expect(page.getByText("Confirm meeting")).toBeVisible();
+  await expect(page.getByRole("banner").getByText("Confirm meeting")).toBeVisible();
   await page.getByText("Mark read").click();
   await expect(page.getByText("No unread reminders.")).toBeVisible();
 });
+
+test("create and finish a personal task at home",async({page})=>{
+  await page.goto("/");
+  await page.getByLabel("Task subject").fill("Prepare agenda");
+  await page.getByRole("button",{name:"Add task"}).click();
+  await page.getByRole("button",{name:"Complete Prepare agenda"}).click();
+  await expect(page.getByText("Prepare agenda",{exact:true})).toHaveCount(0);
+});
+
+for (const width of [390,768,1440]) {
+  test("record layouts fit "+width+"px",async({page})=>{
+    await page.setViewportSize({width,height:900});
+    for (const url of ["/accounts","/contacts/new","/deals?board=default","/approvals","/admin","/connections"]) {
+      await page.goto(url);
+      await expect(page.locator("main").getByRole("heading").first()).toBeVisible();
+      await expect(page.locator("main [aria-busy=true]")).toHaveCount(0);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),url).toBeLessThanOrEqual(0);
+    }
+  });
+}

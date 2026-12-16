@@ -396,3 +396,24 @@ input[type=checkbox] { width: 18px; min-height: 18px; vertical-align: middle; ac
 .reminders section { position:absolute; top:100%; right:var(--terr-space-3); width:min(360px,92vw); max-height:72vh; overflow:auto; box-shadow:var(--terr-shadow-card); }
 .topbar-end { min-width:max-content; }
 .workspace-name { max-width:140px; }
+
+.quick-actions, .work-queue { display:grid; gap:var(--terr-space-4); grid-template-columns:repeat(4,minmax(0,1fr)); }
+.quick-actions a, .review-link { text-decoration:none; display:flex; gap:var(--terr-space-2); padding:var(--terr-space-4); border-radius:var(--terr-radius-control); background:var(--terr-color-brand-mist); }
+.quick-actions a { align-items:center; justify-content:space-between; color:var(--terr-color-brand-midnight); font-weight:var(--terr-weight-semibold); }
+.quick-actions span { color:var(--terr-color-brand-violet); font-size:var(--terr-type-section); }
+.quick-actions a:hover { background:var(--terr-color-background-surface); box-shadow:var(--terr-shadow-card); }
+.work-queue { grid-template-columns:minmax(0,3fr) minmax(0,2fr); align-items:start; }
+.review-link { flex-direction:column; background:var(--terr-color-background-canvas); }
+.review-link:hover { background:var(--terr-color-background-selected); }
+.task-dates { flex-basis:100%; }
+.task-dates summary { cursor:pointer; color:var(--terr-color-text-secondary); }
+.task-dates[open] summary { margin-bottom:var(--terr-space-3); }
+.task-row { display:flex; align-items:center; gap:var(--terr-space-3); border-top:1px solid var(--terr-color-border-subtle); padding-top:var(--terr-space-3); }
+.task-row button { display:grid; place-items:center; background:none; cursor:pointer; border:0; min-width:44px; height:44px; }
+.task-row button span { border:1px solid var(--terr-color-border-control); border-radius:50%; width:24px; height:24px; color:transparent; }
+.task-row button:hover span, .task-row button:focus-visible span { color:var(--terr-color-brand-violet); }
+@media (max-width: 860px) {
+  .quick-actions { grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--terr-space-2); }
+  .work-queue { grid-template-columns:minmax(0,1fr); }
+  .quick-actions a { padding:var(--terr-space-3); }
+}

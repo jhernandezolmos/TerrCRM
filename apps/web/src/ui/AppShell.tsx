@@ -109,7 +109,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
           <img src={logoUrl} alt="" width={104} height={26} />
         </NavLink>
         <nav aria-label="Workspace sections" className="sections">
-          {SECTIONS.map((s) => (
+          {SECTIONS.filter(s => s.to !== "/admin" || me.permissions.some(p => p === "*:admin:all" || p === "tenant:admin:all")).map((s) => (
             <NavLink key={s.to} to={s.to} end={s.to === "/"} className="section-link">
               {s.label}
             </NavLink>
