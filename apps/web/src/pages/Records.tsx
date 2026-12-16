@@ -1,17 +1,10 @@
+import { RecordPage, useWrite } from "./Record.js";
+import { titles, titleOf, show, labelOf, type List, type Definition, type Kind } from "./record-data.js";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router";
 import { read } from "../api.js";
 import { useAccess } from "../session.js";
 import { EmptyState, ErrorState, Loading } from "../ui/states.js";
-
-export interface Row { id: string; version: number; [field: string]: unknown }
-export interface List { items: Row[]; next?: string | null; truncated?: boolean }
-interface Definition { api_name: string; display_label: string; is_custom: boolean }
-export const titles = { account: "Accounts", contact: "Contacts", deal: "Deals" };
-export type Kind = keyof typeof titles | "record";
-export const titleOf = (r: Row) => String(r.name || [r.first_name, r.last_name].filter(Boolean).join(" ") || r.id);
-export const labelOf = (key: string) => key.charAt(0).toUpperCase() + key.slice(1).replaceAll("_", " ");
-export const show = (v: unknown) => v == null ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v);
 
 export function Objects() {
   const result = useQuery({ queryKey: ["objects"], queryFn: () => read<{ items: Definition[] }>("object.list") });
@@ -25,7 +18,9 @@ export function Objects() {
 }
 
 export function Records({ kind }: { kind: Kind }) {
-  const { object } = useParams();
+  const { object, id } = useParams();
+  const base = object ? "/objects/"+object : "/"+kind+"s";
+  const { save,busy,feedback } = useWrite();
   const access = useAccess();
   const [params, set] = useSearchParams();
   const scope = params.get("scope") || "all";
@@ -63,8 +58,11 @@ export function Records({ kind }: { kind: Kind }) {
     for (const cursor of forward ? [...cursors, result.data?.next] : cursors.slice(0,-1)) if (cursor) next.append("after",cursor);
     set(next);
   }
+  const query = params.size ? "?" + params.toString() : "";
+  if (id) return <RecordPage key={base+id} {...{kind,object,id,base,query,rows}} />;
   return <section className="stack">
-    <h1>{title}</h1>
+    <div className="toolbar"><h1>{title}</h1><Link className="button" to={base+"/new"+query}>New {object ?? kind}</Link></div>
+    {feedback}
     <div className="panel stack">
       <div className="toolbar">
         <form className="toolbar" key={q} onSubmit={event => {
@@ -86,7 +84,8 @@ export function Records({ kind }: { kind: Kind }) {
         !rows.length ? <EmptyState title={q ? "No matches" : "No records in this view"} /> :
         <div className="table-wrap"><table>
           <thead><tr><th>Name</th>{fields.map(f => <th key={f}>{labelOf(f)}</th>)}</tr></thead>
-          <tbody>{rows.map(row => <tr key={row.id}><td><strong>{titleOf(row)}</strong></td>
+          <tbody>{rows.map(row => <tr key={row.id}><td>{scope === "deleted" ? <>{titleOf(row)} <button className="quiet" disabled={busy} onClick={() => void save(kind+".restore",{object,id:row.id,version:row.version})}>Restore</button></> :
+              <Link to={base+"/"+row.id+query}>{titleOf(row)}</Link>}</td>
             {fields.map(f => <td key={f}>{show(row[f])}</td>)}</tr>)}</tbody>
         </table></div>}
       {result.data && <div className="toolbar">

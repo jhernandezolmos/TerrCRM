@@ -21,3 +21,28 @@ test("lists, finds and filters live accounts with URL state", async ({ page }) =
   await page.getByRole("button", { name: "Search" }).click();
   await expect(page.getByText("No matches")).toBeVisible();
 });
+
+test("create, update, note, task, delete and restore", async ({ page }) => {
+  await page.goto("/accounts");
+  await page.getByText("New account").click();
+  await page.getByLabel("Name",{exact:true}).fill("Arbor Test");
+  await page.getByText("Save changes").click();
+  await page.getByText("Edit details").click();
+  await page.getByLabel("Industry").fill("Design");
+  await page.getByText("Save changes").click();
+  await expect(page.getByText("Design",{exact:true})).toBeVisible();
+  await page.getByLabel("Note",{exact:true}).fill("Initial meeting");
+  await page.getByText("Add note").click();
+  await expect(page.locator("article").getByText("Initial meeting")).toBeVisible();
+  await page.getByLabel("Task",{exact:true}).fill("Follow up");
+  await page.getByText("Add task").click();
+  await page.getByText("Mark done").click();
+  await expect(page.getByText("done",{exact:true})).toBeVisible();
+  await page.getByText("Delete",{exact:true}).click();
+  await page.getByText("Confirm delete").click();
+  await page.getByLabel("Show records").selectOption("deleted");
+  await page.getByText("Restore",{exact:true}).click();
+  await expect(page.getByText("No records in this view")).toBeVisible();
+  await page.getByLabel("Show records").selectOption("all");
+  await expect(page.getByRole("link",{name:"Arbor Test"})).toBeVisible();
+});
