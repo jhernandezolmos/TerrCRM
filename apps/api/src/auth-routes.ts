@@ -167,7 +167,9 @@ export function registerAuthRoutes(app: FastifyInstance, { config, auth, pool, a
   app.get("/auth/session", async (req, reply) => {
     const s = await auth.getSession(token(req));
     if (!s) return reply.code(401).send({ error: "unauthenticated" });
-    const workspaces = s.stage === "full" && !s.activeTenantId ? await auth.signInWorkspaces(s.userId) : [];
-    return { userId: s.userId, stage: s.stage, activeTenantId: s.activeTenantId, workspaces };
+    const workspaces = s.stage === "full" ? await auth.signInWorkspaces(s.userId) : [];
+    // A revoked membership must not strand someone in a workspace they can no longer open.
+    const activeTenantId = workspaces.some(w => w.id === s.activeTenantId) ? s.activeTenantId : null;
+    return { userId: s.userId, stage: s.stage, activeTenantId, workspaces };
   });
 }

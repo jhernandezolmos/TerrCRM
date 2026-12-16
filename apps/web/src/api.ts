@@ -46,13 +46,21 @@ function kindFor(status: number): ApiErrorKind {
   return "server";
 }
 
+// One document owns one authenticated CRM context. A switch opens a fresh
+// document, so cached records and draft forms cannot follow the user.
+let documentContext: string | undefined;
+
 async function request<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<{ status: number; body: T }> {
   let res: Response;
   try {
     res = await fetch(path, {
       method,
       credentials: "same-origin",
-      headers: { accept: "application/json", ...(body === undefined ? {} : { "content-type": "application/json" }) },
+      headers: {
+        accept: "application/json",
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...(documentContext && path.startsWith("/api/commands/") ? { "x-terr-context": documentContext } : {}),
+      },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
   } catch {
@@ -67,6 +75,9 @@ async function request<T>(method: "GET" | "POST", path: string, body?: unknown):
   }
   if (!res.ok) {
     const e = (json ?? {}) as { error?: string; message?: string; details?: unknown };
+    if (e.error === "context_changed" || (documentContext && res.status === 401)) {
+      window.location.replace("/");
+    }
     const retry = Number(res.headers.get("retry-after"));
     // A refused Origin is a deployment problem, not the person's: say so as a server failure.
     const kind = e.error === "bad_origin" ? "server" : kindFor(res.status);
@@ -108,9 +119,42 @@ export interface Me {
   permissions: string[];
 }
 
-export const getSession = async (): Promise<Session> => (await request<Session>("GET", "/auth/session")).body;
-export const getMe = async (): Promise<Me> => (await request<Me>("GET", "/me")).body;
-export const authPost = async <T = unknown>(path: `/auth/${string}`, body: object = {}): Promise<T> => (await request<T>("POST", path, body)).body;
+function checkContext(userId: string, tenantId: string | null) {
+  const next = `${userId}:${tenantId}`;
+  if (documentContext && next !== documentContext) {
+    window.location.replace("/");
+    throw new ApiError("conflict", 409, "context_changed");
+  }
+  return next;
+}
+
+export async function getSession(): Promise<Session> {
+  const { body } = await request<Session>("GET", "/auth/session");
+  checkContext(body.userId, body.activeTenantId);
+  return body;
+}
+
+export async function getMe(): Promise<Me> {
+  const { body } = await request<Me>("GET", "/me");
+  documentContext = checkContext(body.userId, body.tenantId);
+  return body;
+}
+
+// Only an invalidation signal crosses tabs. Never pass session or CRM data.
+const changes = typeof window !== "undefined" && "BroadcastChannel" in window
+  ? new BroadcastChannel("terr-session") : null;
+changes?.addEventListener("message", () => window.location.replace("/"));
+if (typeof window !== "undefined") {
+  window.addEventListener("pageshow", e => {
+    if (e.persisted) window.location.reload();
+  });
+}
+
+export async function authPost<T = unknown>(path: `/auth/${string}`, body: object = {}): Promise<T> {
+  const result = await request<T>("POST", path, body);
+  if (path === "/auth/login" || path === "/auth/tenant" || path === "/auth/logout") changes?.postMessage("changed");
+  return result.body;
+}
 
 /** One sentence for a person, per kind; screens add the next step. */
 export function describeError(e: unknown): string {

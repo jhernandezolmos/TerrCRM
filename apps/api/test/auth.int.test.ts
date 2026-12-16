@@ -248,6 +248,8 @@ describe("sign-in: invite, password, mandatory authenticator", () => {
     // Removing the membership takes effect on the next request, whatever the session says.
     await su.query("delete from memberships where tenant_id = $1 and user_id = $2", [T1, anaId]);
     expect((await me()).statusCode).toBe(401);
+    const removed = await server.inject({method:"GET",url:"/auth/session",headers:{cookie:`${COOKIE}=${s}`}});
+    expect(removed.json()).toMatchObject({stage:"full",activeTenantId:null,workspaces:[]});
   });
 
   it("a password reset invite ends every session and can reset the authenticator", async () => {

@@ -81,6 +81,12 @@ export async function commandRoutes(app: FastifyInstance, { config, auth, pool, 
     if (req.method !== "GET" && req.method !== "HEAD" && !allowedOrigins.has(req.headers.origin ?? "")) return reply.code(403).send({ error: "bad_origin" });
     const actor = await requireActor(auth, config, pool, req);
     if (!actor) return reply.code(401).send({ error: "unauthenticated" });
+    // A browser tab can outlive a workspace switch in another tab. The cookie still
+    // determines the actor. This optional precondition can only refuse a stale request.
+    const expected = req.headers["x-terr-context"];
+    if (expected !== undefined && expected !== `${actor.userId}:${actor.tenantId}`) {
+      return reply.code(409).send({ error: "context_changed" });
+    }
     const d = limiter.take(`user:${actor.userId}`);
     if (!d.allowed) return reply.code(429).header("retry-after", String(d.retryAfterSeconds)).send({ error: "rate_limited" });
     const out = await withActor(pool, actor, (db) => executeCommand(registry, pgCommandPorts(db, services ? { services } : {}), actor, name, input));

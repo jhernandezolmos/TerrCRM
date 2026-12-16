@@ -68,6 +68,10 @@ async function person(email: string, name: string, role: string) {
 
 const newcomer = await enrolAuth.createInvite("new@example.test", "New Member");
 await su.query("insert into memberships (tenant_id, user_id, role) values ($1, $2, 'sales_rep')", [TENANT, newcomer.userId]);
+const other = "00000000-0000-7000-8000-0000000e2e02";
+await su.query("insert into tenants (id, name) values ($1, 'Second Workspace')", [other]);
+await seedDefaultRoles(su, other);
+await su.query("insert into memberships (tenant_id, user_id, role) values ($1, $2, 'read_only')", [other, newcomer.userId]);
 const state = {
   invite: newcomer.token,
   origin: ORIGIN,

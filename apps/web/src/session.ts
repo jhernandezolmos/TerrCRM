@@ -51,7 +51,7 @@ export function useAccess(): Access {
   });
   const ready = session.data?.stage === "full" && Boolean(session.data.activeTenantId);
   const me = useQuery({
-    queryKey: [...meKey, session.data?.activeTenantId],
+    queryKey: [...meKey, session.data?.userId, session.data?.activeTenantId],
     queryFn: getMe,
     enabled: ready,
   });

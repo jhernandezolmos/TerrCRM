@@ -55,6 +55,11 @@ Router and TanStack Query; Playwright browser tests in CI.
   api paths, no sideways scroll at 390/768/1440, sign-out); CI job `e2e`. The test server alone raises the sign-in
   rate limit, through code, never env.
 
+- **Workspace switching, 2026-12-16.** The account menu lists other active memberships.
+  Switching workspaces or signing out refreshes other tabs. The web client sends its expected user and
+  tenant on commands. If a stale tab uses the cookie after a switch, the API refuses the request before
+  executing a command. An invalid membership returns the person to the workspace picker.
+
 ## Private trial on 2026-12-16
 
 D3–D10 are implemented for the trial. Lists use server cursors, page-local sorting and up to 50 search

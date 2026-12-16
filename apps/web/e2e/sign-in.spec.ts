@@ -27,7 +27,25 @@ test("activate, enroll, choose workspace and return with a recovery code", async
   await page.getByRole("button", { name: state().tenant.name }).click();
   await expect(page.getByRole("heading", { name: state().tenant.name })).toBeVisible();
   await page.getByRole("button", { name: "Account: New Member" }).click();
+  const other = await page.context().newPage();
+  await other.goto("/accounts");
+  await expect(other.getByRole("heading", { name: "Accounts", exact: true })).toBeVisible();
+  const old = (await page.request.get("/me")).json();
+  const {userId,tenantId} = await old as {userId:string;tenantId:string};
+  await page.getByRole("button", { name: "Switch to Second Workspace" }).click();
+  for (const tab of [page, other]) {
+    await expect(tab.getByRole("heading", {name:"Second Workspace"})).toBeVisible();
+    await expect(tab.getByText(state().tenant.name, {exact:true})).toHaveCount(0);
+  }
+  const stale = await page.request.post("/api/commands/account.create", {
+    headers:{origin:state().origin,"x-terr-context":userId+":"+tenantId},data:{name:"Stale tab"},
+  });
+  expect(stale.status()).toBe(409);
+  expect(await stale.json()).toMatchObject({error:"context_changed"});
+  await page.getByRole("button", { name: "Account: New Member" }).click();
   await page.getByText("Sign out", { exact: true }).click();
+  await expect(other.getByRole("heading", {name:"Sign in"})).toBeVisible();
+  await other.close();
   await signIn();
   await page.getByText("Use a recovery code").click();
   await page.getByLabel("Recovery code", { exact: true }).fill(recovery);
