@@ -1,7 +1,9 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useWrite } from "../write.js";
+import { StageHistory } from "./Pipeline.js";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
-import { ApiError, command, describeError, read } from "../api.js";
+import { describeError, read } from "../api.js";
 import { ErrorState, Loading } from "../ui/states.js";
 import { labelOf, show, titleOf, type Kind, type List, type Row } from "./record-data.js";
 
@@ -11,32 +13,6 @@ const fields = {
   deal: ["name","account_id","amount","currency","close_date","next_step","next_step_date","description"],
   record: ["name"],
 };
-
-export function useWrite() {
-  const client = useQueryClient();
-  const [busy, setBusy] = useState(false);
-  const [message,setMessage] = useState("");
-  const [failure,setFailure] = useState<unknown>();
-  async function save(name: string, input: object, done?: (row: Row) => void) {
-    if (busy) return;
-    setBusy(true);
-    setFailure(undefined);
-    setMessage("");
-    try {
-      const result = await command<Row>(name,input);
-      if (result.status === "pending_approval") setMessage("Submitted for approval. The record hasn’t changed yet.");
-      else {
-        done?.(result.result);
-        await client.invalidateQueries({ predicate: q => !["me","session"].includes(String(q.queryKey[0])) });
-      }
-    } catch (e) { setFailure(e); }
-    finally { setBusy(false); }
-  }
-  const feedback = failure ? <p role="alert">{describeError(failure)} {failure instanceof ApiError && failure.kind === "conflict" &&
-    <button className="quiet" onClick={() => window.location.reload()} type="button">Reload latest</button>}</p> :
-    message ? <p role="status">{message}</p> : null;
-  return { busy, save, feedback };
-}
 
 function AccountPicker({ value, required }: { value: string; required: boolean }) {
   const [q,setQ] = useState("");
@@ -169,7 +145,7 @@ export function RecordPage(props: Context & { id:string; rows:Row[] }) {
       </header>
       {edit && <Editor {...props} row={row} close={() => setEdit(false)} />}
       <div className="record-grid">
-        <aside className="stack"><section className="panel"><h2>Properties</h2><Properties row={row} /></section><Related row={row} kind={kind}/></aside>
+        <aside className="stack">{kind==="deal" && <StageHistory deal={row}/>}<section className="panel"><h2>Properties</h2><Properties row={row} /></section><Related row={row} kind={kind}/></aside>
         <div className="stack"><Timeline type="activity" target={target}/><Timeline type="task" target={target}/></div>
       </div>
     </>}

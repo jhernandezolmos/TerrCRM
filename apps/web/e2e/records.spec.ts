@@ -46,3 +46,24 @@ test("create, update, note, task, delete and restore", async ({ page }) => {
   await page.getByLabel("Show records").selectOption("all");
   await expect(page.getByRole("link",{name:"Arbor Test"})).toBeVisible();
 });
+
+test("move a deal between configured stages and see history", async ({page}) => {
+  const run = async (name:string, data:object) => {
+    const res = await page.request.post("/api/commands/"+name,{headers:{origin:state().origin},data});
+    expect(res.ok(),name).toBe(true);
+    return (await res.json() as {result:{id:string}}).result.id;
+  };
+  const pipeline_id = await run("pipeline.create",{api_name:"sales",label:{en:"Sales"},is_default:true});
+  for (const [position,label] of ["Discovery","Review"].entries()) {
+    await run("pipeline.add_stage",{pipeline_id,api_name:label.toLowerCase(),label:{en:label},position,probability:20,kind:"open"});
+  }
+  const account_id = await run("account.create",{name:"Studio Board"});
+  await run("deal.create",{name:"Pilot project",account_id});
+  await page.goto("/deals");
+  await page.getByText("Pipeline view").click();
+  await page.getByLabel("Stage for Pilot project").selectOption({label:"Review"});
+  await page.getByText("Move deal").click();
+  await expect(page.getByText("Move deal")).toHaveCount(0);
+  await page.getByText("Pilot project").click();
+  await expect(page.getByText(/^Review ·/)).toBeVisible();
+});

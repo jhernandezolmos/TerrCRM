@@ -1,4 +1,6 @@
-import { RecordPage, useWrite } from "./Record.js";
+import { Board } from "./Pipeline.js";
+import { useWrite } from "../write.js";
+import { RecordPage } from "./Record.js";
 import { titles, titleOf, show, labelOf, type List, type Definition, type Kind } from "./record-data.js";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router";
@@ -60,8 +62,9 @@ export function Records({ kind }: { kind: Kind }) {
   }
   const query = params.size ? "?" + params.toString() : "";
   if (id) return <RecordPage key={base+id} {...{kind,object,id,base,query,rows}} />;
+  if (kind==="deal" && params.has("board")) return <Board/>;
   return <section className="stack">
-    <div className="toolbar"><h1>{title}</h1><Link className="button" to={base+"/new"+query}>New {object ?? kind}</Link></div>
+    <div className="toolbar"><h1>{title}</h1>{kind==="deal" && <Link to="?board=default">Pipeline view</Link>}<Link className="button" to={base+"/new"+query}>New {object ?? kind}</Link></div>
     {feedback}
     <div className="panel stack">
       <div className="toolbar">
