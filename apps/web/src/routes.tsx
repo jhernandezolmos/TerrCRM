@@ -1,3 +1,4 @@
+import { Connections } from "./pages/Connections.js";
 import { Approvals } from "./pages/Approvals.js";
 import { Records, Objects } from "./pages/Records.js";
 import { createBrowserRouter, Navigate, Outlet, useLocation, useRouteError, type RouteObject } from "react-router";
@@ -47,6 +48,7 @@ export const routes: RouteObject[] = [
       { path: "objects", element: <Objects /> },
       { path: "objects/:object/:id?", element: <Records kind="record" /> },
       { path: "approvals", element: <Approvals /> },
+      { path: "connections", element: <Connections /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

@@ -389,3 +389,4 @@ textarea { min-height: 92px; resize: vertical; }
 .peek::backdrop { background: color-mix(in srgb,var(--terr-color-brand-midnight) 30%,transparent); }
 @media (max-width: 768px) { .record-grid { grid-template-columns: minmax(0,1fr); } }
 .board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(260px,1fr); gap: var(--terr-space-4); overflow-x: auto; padding: var(--terr-space-2); }
+input[type=checkbox] { width: 18px; min-height: 18px; vertical-align: middle; accent-color: var(--terr-color-brand-violet); }
