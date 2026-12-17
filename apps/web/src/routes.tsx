@@ -1,6 +1,7 @@
 import { adminAccess } from "./ui/adminAccess.js";
 import { AdminData } from "./pages/AdminData.js";
 import { AdminPipelines } from "./pages/AdminPipelines.js";
+import { MailCalendar } from "./pages/MailCalendar.js";
 import { Calendar } from "./pages/Calendar.js";
 import { WorkItem } from "./pages/WorkItem.js";
 import { AdminAudit } from "./pages/AdminAudit.js";
@@ -72,6 +73,7 @@ export const routes: RouteObject[] = [
       { index: true, element: <HomePage /> },
       { path: "reports", element: <Reports /> },
       { path: "calendar", element: <Calendar /> },
+      { path: "mail-calendar", element: <MailCalendar /> },
       { path: "work/task/:id", element: <WorkItem kind="task"/> },
       { path: "work/activity/:id", element: <WorkItem kind="activity"/> },
       { path: "accounts/:id?", element: <Records kind="account" /> },

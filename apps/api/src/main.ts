@@ -4,6 +4,7 @@ import { rlsSelfCheck } from "@terr/db";
 import { domainRegistry } from "@terr/domain";
 import { embedderFromEnv } from "@terr/llm";
 import pg from "pg";
+import { createMailCalendar } from "./mail-calendar.js";
 import { loadConfig } from "./config.js";
 import { buildServer } from "./server.js";
 
@@ -27,6 +28,7 @@ const auth = systemPool ? new AuthService({ pool: systemPool, authKey: parseAuth
 // Semantic search queries (D25): only with a configured local embedder; otherwise the command says it is off.
 const embedder = embedderFromEnv();
 const services = {
+  mailCalendar:createMailCalendar(config),
   ...(embedder ? { embedQuery: async (text: string) => ({ model: embedder.model, vector: (await embedder.embed([text]))[0]! }) } : {}),
   // Admins add people (member.invite, D12).
   ...(auth ? { inviteUser: (email: string, name: string, by: string) => auth.inviteToTenant(email, name, by) } : {}),

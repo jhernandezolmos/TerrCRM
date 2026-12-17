@@ -1,5 +1,7 @@
 // Match the design kit's 24-unit stroke icons. Adjacent text supplies the name.
 const paths = {
+  mail: "M3 5h18v14H3zM3 6l9 7 9-7",
+  date: "M4 5h16v16H4zM8 3v4m8-4v4M4 10h16",
   account: "M3 21h18M5 21V4a1 1 0 0 1 1-1h9v18m0-14h4v14M8 7h1m2 0h1m-4 4h1m2 0h1m-4 4h1m3 6v-5",
   contact: "M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2",
   deal: "M3 12V4h10l8 8-9 9zM8 9a1 1 0 1 1 0-2 1 1 0 1 1 0 2",

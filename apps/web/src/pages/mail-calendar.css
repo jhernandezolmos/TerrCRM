@@ -1,0 +1,52 @@
+.provider-panel,.mail-preview { gap: var(--terr-space-4); }
+.preview-editor { scroll-margin-block-start: calc(var(--terr-size-topbar) + var(--terr-size-touch-target) + var(--terr-space-4)); }
+.preview-editor:focus { outline: none; }
+.provider-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%, 22rem),1fr));
+  align-items: start;
+  gap: var(--terr-space-4);
+  min-width: 0;
+}
+.provider-card { gap: var(--terr-space-3); }
+.provider-card header,.preview-heading,.preview-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--terr-space-3);
+}
+.provider-card h3 { font-size: var(--terr-type-section); }
+.provider-card details { border-top: 1px solid var(--line); padding-top: var(--terr-space-2); }
+.provider-card summary { cursor: pointer; color: var(--violet); padding-block: var(--terr-space-2); }
+.provider-card code {
+  display: block;
+  background: var(--soft);
+  padding: var(--terr-space-3);
+  border-radius: var(--terr-radius-control);
+  margin-top: var(--terr-space-3);
+  overflow-wrap: anywhere;
+}
+.provider-status {
+  border-radius: var(--terr-radius-control);
+  background: var(--soft);
+  color: var(--muted);
+  padding: var(--terr-space-1) var(--terr-space-2);
+  font-size: var(--terr-type-label);
+}
+.provider-status[data-enabled=true] { color: var(--violet); background: var(--mist); }
+.read-options { padding-top: var(--terr-space-3); border-top: 1px solid var(--line); }
+.read-options button { margin-top: var(--terr-space-3); }
+.preview-heading p,.preview-list :is(time,span),.provider-card p { color: var(--muted); }
+.preview-heading p { margin-top: var(--terr-space-2); }
+.preview-list h2 { margin-bottom: var(--terr-space-4); }
+.preview-list ul { margin: 0; padding: 0; list-style: none; }
+.preview-list li { border-top: 1px solid var(--line); padding-block: var(--terr-space-4); }
+.preview-list li:last-child { padding-bottom: 0; }
+.preview-list li > div { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.preview-list li h3 { font-size: 1rem; line-height: var(--terr-line-height-ui); }
+.preview-list :is(time,span) { display: block; margin-top: var(--terr-space-1); }
+@media(max-width: 520px) {
+  .provider-grid { grid-template-columns: minmax(0,1fr); }
+  .preview-list li > div { flex-basis: 100%; }
+}

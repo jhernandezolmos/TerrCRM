@@ -1,3 +1,4 @@
+import type { MailCalendarService } from "../mail-calendar.js";
 import type { z } from "zod";
 import type { ActorContext, RbacAction } from "../context.js";
 
@@ -24,6 +25,7 @@ export interface Queryable {
 
 /** Services a handler may need besides the database (absent when the deployment has none). */
 export interface CommandServices {
+  mailCalendar?: MailCalendarService;
   /** Embeds a search query with the deployment's embedding model (semantic search, D25). Absent = semantic search off. */
   embedQuery?(text: string): Promise<{ model: string; vector: number[] }>;
   /** Adds a person to the platform for `member.invite` (D12). A token only for a new user (see AuthService.inviteToTenant). */

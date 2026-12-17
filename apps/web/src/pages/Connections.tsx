@@ -1,3 +1,4 @@
+import { ProviderPanel } from "./MailCalendar.js";
 import { WorkspaceSettings } from "./Admin.js";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -56,6 +57,10 @@ export function Connections({admin=false}:{admin?:boolean}) {
   const settings = useQuery({queryKey:["settings"],queryFn:()=>read<{mcp_enabled:boolean}>("tenant.settings")});
   return <section className="stack">
     <h1>{admin ? "Connections" : "My connections"}</h1>
+    <section className="stack record-list">
+      <h2>Mail and calendar</h2>
+      <ProviderPanel admin={admin}/>
+    </section>
     {admin && <WorkspaceSettings connections/>}
     <p className="lede">The apps and personal tokens below belong to your account.</p>
     <p>MCP endpoint · <code>{window.location.origin}/mcp</code></p>

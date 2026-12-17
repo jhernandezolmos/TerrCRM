@@ -504,3 +504,42 @@ describe("record files",()=>{
     }
   });
 });
+
+describe("personal mail and calendar reads",()=>{
+  it("limits the handoff to signed-in people, excludes agent surfaces and audits counts alone",async()=>{
+    const owner=await actor(OWNER);
+    const provider="google",state="x".repeat(43);
+    const begin={provider,mail:true,calendar:false};
+    const sample={mail:[{subject:"Private subject",from:"sample@example.test",received:"2026-03-01T10:00:00Z"}],calendar:[]};
+    const mailCalendar:NonNullable<CommandServices["mailCalendar"]>={
+      enabled:(id,p)=>id===tenant&&p===provider,
+      begin:()=>({url:"https://accounts.example.test",state}),
+      receive:()=>true,
+      sample:async()=>sample,
+      finish:async(source,value)=>{
+        expect(source).toEqual({userId:OWNER,tenantId:tenant,provider});
+        expect(value).toBe(state);
+        return sample;
+      }
+    };
+    const call=(by:ActorContext,name:string,input:unknown)=>runCommand(app,registry,by,"mail_calendar."+name,input,{},{services:{mailCalendar}});
+    expect(await call(owner,"status",{})).toMatchObject({result:{providers:[{provider:"google",enabled:true},{provider:"microsoft",enabled:false}]}});
+    await fails(run(owner,"mail_calendar.begin",begin),"forbidden");
+    await fails(call(owner,"begin",{...begin,mail:false}),"validation_failed");
+    await fails(call(owner,"begin",{...begin,provider:"microsoft"}),"forbidden");
+    await fails(call(owner,"finish",{provider,state,code:"unexpected"}),"validation_failed");
+    expect(await call(owner,"begin",begin)).toMatchObject({status:"executed",result:{state}});
+    const blocked:ActorContext[]=[{...owner,actorType:"oauth_client"},{...owner,actorType:"agent"},{...owner,actorType:"api_token"},{...owner,permissions:new Set()}];
+    for(const by of blocked){
+      await fails(call(by,"begin",begin),"forbidden");
+      await fails(call(by,"finish",{provider,state}),"forbidden");
+    }
+    expect(await call(owner,"finish",{provider,state})).toMatchObject({status:"executed",result:sample});
+    const rows=(await su.query("select data from audit_log where command='mail_calendar.finish'")).rows;
+    expect(rows).toHaveLength(1);
+    const logged=JSON.stringify(rows);
+    expect(logged).toContain('"messages":1');
+    expect(logged).toContain('"appointments":0');
+    for(const privateText of [state,"Private subject","sample@example.test"])expect(logged).not.toContain(privateText);
+  });
+});

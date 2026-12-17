@@ -36,6 +36,20 @@ export async function buildServer({ config, pool, auth, registry, services, oaut
 
   app.get("/healthz", async () => ({ status: "ok" }));
 
+  // Discard all provider parameters before serving any HTML. The initiating tab must still
+  // verify its state through a signed-in human command before Terr exchanges a code.
+  if (services?.mailCalendar) {
+    for (const provider of ["google", "microsoft"] as const) {
+      app.get("/connections/return/" + provider, async (req,reply) => {
+        const { state,code,error } = req.query as Record<string,unknown>;
+        const accepted = typeof state === "string" && /^[A-Za-z0-9_-]{43}$/.test(state)
+          && services.mailCalendar?.receive(provider,state,!error && typeof code === "string" ? code : "");
+        reply.header("cache-control","no-store").header("referrer-policy","no-referrer");
+        return reply.redirect("/mail-calendar#"+(accepted ? "ready-" : "declined-")+provider,303);
+      });
+    }
+  }
+
   if (auth) registerAuthRoutes(app, { config, auth, ...(pool ? { pool } : {}), ...(authRate ? { authRate } : {}) });
   if (auth && oauth) await app.register(oauthRoutes, { config, auth, oauth });
   if (auth && pool && registry) await app.register(commandRoutes, { prefix: "/api", config, auth, pool, registry, ...(services ? { services } : {}) });

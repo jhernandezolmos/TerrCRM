@@ -96,6 +96,7 @@ export function Calendar(){
   return <section className="stack record-list calendar-page">
     <header className="toolbar list-heading">
       <h1>Calendar</h1>
+      {allowedAction(permissions,"profile","update")&&<Link className="quiet" to="/mail-calendar"><RecordIcon name="mail"/>Mail and calendar</Link>}
       {may("activity","create")&&<button className="quiet" disabled={!!create} onClick={()=>setCreate("activity")}>Log activity</button>}
       {may("task","create")&&<button className="button" disabled={!!create} onClick={()=>setCreate("task")}><RecordIcon name="plus"/>New task</button>}
     </header>

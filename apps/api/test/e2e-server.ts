@@ -13,6 +13,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { createMailCalendar } from "../src/mail-calendar.js";
 import { loadConfig } from "../src/config.js";
 import { processImportJobs } from "../../worker/src/imports.js";
 import { buildServer } from "../src/server.js";
@@ -116,7 +117,7 @@ const server = await buildServer({
   registry: domainRegistry(),
   // Several people sign in from one address within a minute; the default limit (5) would refuse the sixth call.
   authRate: { perMinute: 120, burst: 60 },
-  services: { inviteUser: (email: string, name: string, by: string) => auth.inviteToTenant(email, name, by) },
+  services: { mailCalendar:createMailCalendar(loadConfig({ TERR_PUBLIC_URL: ORIGIN })), inviteUser: (email: string, name: string, by: string) => auth.inviteToTenant(email, name, by) },
 });
 // Run the actual import worker against the isolated test database when the UI queues a job.
 let pending=Promise.resolve();

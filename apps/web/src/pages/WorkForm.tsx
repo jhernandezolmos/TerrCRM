@@ -38,10 +38,12 @@ function localTime(value:unknown){
   const time=new Date(String(value));
   return new Date(time.getTime()-time.getTimezoneOffset()*60000).toISOString().slice(0,16);
 }
+export interface WorkDraft {subject:string;occurred_at?:string;duration_minutes?:number}
 interface Props {
+  draft?:WorkDraft;sample?:boolean;
   kind:WorkKind;row?:Row;day?:string;linked?:RecordLink;onClose:()=>void;onSaved:(row:Row)=>void;
 }
-export function WorkForm({kind,row,day,linked,onClose,onSaved}:Props){
+export function WorkForm({kind,row,day,linked,onClose,onSaved,draft,sample}:Props){
   const {busy,feedback,save}=useWrite();
   const [initial]=useState(row);
   const [type,setType]=useState(String(initial?.type??"meeting"));
@@ -53,10 +55,13 @@ export function WorkForm({kind,row,day,linked,onClose,onSaved}:Props){
   if(description.isError)return <ErrorState error={description.error} action={<button className="quiet" onClick={onClose}>Cancel</button>}/>;
   const schema=description.data;
   const writable=(k:string)=>schema.fields.some(f=>!f.custom&&f.api_name===k&&f.access==="edit");
-  const text=(k:string)=>String(initial?.[k]??"");
+  const defaults:Record<string,unknown>={...draft};
+  const text=(k:string)=>String(initial?.[k]??defaults[k]??"");
   const body=task?"description":"body";
   function submit(e:FormEvent<HTMLFormElement>){
-    e.preventDefault();setWarning("");
+    e.preventDefault();
+    if(sample)return;
+    setWarning("");
     const data=new FormData(e.currentTarget);
     const patch:Record<string,unknown>={};
     const keys=task?["subject","description","priority","due_date","due_time","assignee_id","remind_at"]:
@@ -84,6 +89,7 @@ export function WorkForm({kind,row,day,linked,onClose,onSaved}:Props){
     setWarning("");
   }}>
     <h2>{initial?"Edit "+kind:task?"New task":"Log activity"}</h2>
+    {sample&&<p className="lede">Sample draft. Try editing the fields here. Nothing will be saved.</p>}
     <div className="form-grid record-fields">
       {!task&&!initial&&<label>Activity type<select value={type} onChange={e=>setType(e.target.value)}>
         <option value="meeting">Meeting</option><option value="call">Call</option><option value="note">Note</option>
@@ -95,9 +101,9 @@ export function WorkForm({kind,row,day,linked,onClose,onSaved}:Props){
       {task&&writable("due_date")&&<label>Due date<input name="due_date" type="date" defaultValue={text("due_date").slice(0,10)||day||""}/></label>}
       {task&&writable("due_time")&&writable("due_date")&&<label>Due time<input name="due_time" type="time" defaultValue={text("due_time").slice(0,5)}/></label>}
       {task&&writable("remind_at")&&<label>Remind me<input name="remind_at" type="datetime-local" defaultValue={localTime(initial?.remind_at)}/></label>}
-      {task&&writable("assignee_id")&&<Lookup object="$user" label="Assignee" name="assignee_id" value={text("assignee_id")}/>}
+      {!sample&&task&&writable("assignee_id")&&<Lookup object="$user" label="Assignee" name="assignee_id" value={text("assignee_id")}/>}
       {!task&&writable("occurred_at")&&<label>When<input type="datetime-local" name="occurred_at" required
-        defaultValue={initial?localTime(initial.occurred_at):day?day+"T"+localTime(new Date()).slice(11):localTime(new Date())}/></label>}
+        defaultValue={initial?localTime(initial.occurred_at):draft?.occurred_at?localTime(draft.occurred_at):day?day+"T"+localTime(new Date()).slice(11):localTime(new Date())}/></label>}
       {!task&&writable("duration_minutes")&&type!=="note"&&<label>Duration in minutes<input name="duration_minutes" type="number" min={0} max={1440} defaultValue={text("duration_minutes")}/></label>}
       {!task&&type==="call"&&writable("direction")&&<label>Direction<select name="direction" defaultValue={text("direction")}>
         <option value="">Unspecified</option><option value="inbound">Inbound</option><option value="outbound">Outbound</option>
@@ -105,13 +111,14 @@ export function WorkForm({kind,row,day,linked,onClose,onSaved}:Props){
       {!task&&type!=="note"&&writable("outcome")&&<label>Outcome<input name="outcome" maxLength={200} defaultValue={text("outcome")}/></label>}
       {writable(body)&&<label className="full-field">{task?"Description":"Notes"}<textarea name={body} maxLength={task?10000:100000} defaultValue={text(body)}/></label>}
     </div>
-    {!initial&&!linked&&<LinkFields/>}
+    {!sample&&!initial&&!linked&&<LinkFields/>}
     {linked&&<p className="lede">This item will be visible to people with access to the linked record.</p>}
-    <RecordFields description={schema} values={(initial?.custom??{}) as Record<string,unknown>} typeId={text("record_type_id")} creating={!initial}/>
+    {!sample&&<RecordFields description={schema} values={(initial?.custom??{}) as Record<string,unknown>} typeId={text("record_type_id")} creating={!initial}/>}
     {warning&&<p role="alert">{warning}</p>}
     {feedback}
-    <div className="toolbar editor-actions"><button className="button" disabled={busy}>{initial?"Save changes":task?"Create task":"Save activity"}</button>
-      <button className="quiet" type="button" onClick={onClose} disabled={busy}>Cancel</button>
+    <div className="toolbar editor-actions">
+      {!sample&&<button className="button" disabled={busy}>{initial?"Save changes":task?"Create task":"Save activity"}</button>}
+      <button className="quiet" type="button" onClick={onClose} disabled={busy}>{sample?"Close draft":"Cancel"}</button>
     </div>
   </form>;
 }
