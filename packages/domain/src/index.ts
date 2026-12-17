@@ -14,6 +14,7 @@ import { importCommands } from "./imports.js";
 import { configCommands } from "./config.js";
 import { dsrCommands } from "./dsr.js";
 import { lookupCommands } from "./lookups.js";
+import { attachmentCommands } from "./attachments.js";
 import { reportCommands } from "./reports.js";
 import { viewCommands } from "./views.js";
 import { layoutCommands } from "./layouts.js";
@@ -63,7 +64,7 @@ export function domainRegistry(): CommandRegistry {
   const registry = new CommandRegistry();
   const defs: CommandDefinition[] = [];
   for (const spec of [accountSpec, contactSpec, dealSpec, customRecordSpec]) defs.push(...recordCommands(spec));
-  defs.push(...contactLinkCommands(), ...dealCommands(), ...pipelineCommands(), ...activityCommands(), ...taskCommands(), ...fieldCommands(), ...recordTypeCommands(), ...objectCommands(), ...recordLinkCommands(), ...languageCommands(), ...duplicateCommands(), ...importCommands(), ...semanticSearchCommands(), ...dsrCommands(), ...configCommands(), ...memberCommands(), ...accessCommands(), ...layoutCommands(), ...viewCommands(), ...reportCommands(), ...agendaCommands(), calendarFileCommand(), ...dataCommands(), ...lookupCommands(), ...proposalCommands(), ...aiPolicyCommands(), ...mcpTokenCommands(), schemaDescribeCommand());
+  defs.push(...contactLinkCommands(), ...dealCommands(), ...pipelineCommands(), ...activityCommands(), ...taskCommands(), ...fieldCommands(), ...recordTypeCommands(), ...objectCommands(), ...recordLinkCommands(), ...languageCommands(), ...duplicateCommands(), ...importCommands(), ...semanticSearchCommands(), ...dsrCommands(), ...configCommands(), ...memberCommands(), ...accessCommands(), ...layoutCommands(), ...viewCommands(), ...reportCommands(), ...attachmentCommands(), ...agendaCommands(), calendarFileCommand(), ...dataCommands(), ...lookupCommands(), ...proposalCommands(), ...aiPolicyCommands(), ...mcpTokenCommands(), schemaDescribeCommand());
   for (const obj of SHAREABLE_OBJECTS) defs.push(...sharingCommands(obj));
   defs.push(...sharingCommands("record", true));
   // MCP tools (D33) are marked here, in one list; the registry refuses any that may not be exposed.

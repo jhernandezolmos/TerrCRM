@@ -231,6 +231,7 @@ test("page layout saves field order and panel choices, renders in CRM and resets
   await page.getByRole("combobox",{name:"Add a field"}).last().selectOption("phone");
   await page.getByRole("button",{name:"Move section 2 up"}).click();
   await page.getByRole("checkbox",{name:"Tasks",exact:true}).uncheck();
+  await page.getByRole("checkbox",{name:"Files",exact:true}).uncheck();
   await page.getByRole("button",{name:"Preview layout"}).click();
   await expect(page.locator(".layout-preview h3").first()).toHaveText("Call the office");
   await page.getByRole("button",{name:"Save layout"}).click();
@@ -238,6 +239,7 @@ test("page layout saves field order and panel choices, renders in CRM and resets
   await page.goto("/accounts");
   await page.getByRole("link",{name:"Sample Reject",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Call the office"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Files"})).toHaveCount(0);
   await expect(page.getByRole("button",{name:"Add task"})).toHaveCount(0);
   await page.goto("/admin/objects/account");
   await page.getByText("Edit layout",{exact:true}).click();

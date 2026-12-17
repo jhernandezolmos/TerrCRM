@@ -461,3 +461,46 @@ describe("private dashboards and permission-aware summaries",()=>{
     expect(await result(owner,"report.run",{object,by:"owner_id",view_id})).toMatchObject({groups:[{records:4}]});
   });
 });
+
+describe("record files",()=>{
+  it("binds bytes to one readable parent, requires export scope, hides the data after deletion, and audits only identifiers and size",async()=>{
+    const owner=await actor(OWNER);
+    const {id:record_id}=await result<{id:string}>(owner,"account.create",{name:"Linden Grove"});
+    const target={object:"account",record_id};
+    const payload={...target,file_name:"draft-details.txt",base64:Buffer.from("Synthetic file for the access check").toString("base64")};
+    const {id:file}=await result<{id:string}>(owner,"attachment.add",payload);
+    const key={...target,id:file};
+    expect(await result(owner,"attachment.list",target)).toMatchObject({editable:true,downloadable:true,items:[{id:file,file_name:payload.file_name,removable:true}]});
+    expect(await result(owner,"attachment.download",key)).toMatchObject({base64:payload.base64});
+    const {user_id}=await result<{user_id:string}>(owner,"member.invite",{email:"files@example.test",display_name:"File viewer",role:"sales_rep"});
+    const rep=await actor(user_id);
+    const restricted:ActorContext={...rep,permissions:new Set(["account:read:all","account:export:own","account:update:own"])};
+    expect(await result(restricted,"attachment.list",target)).toMatchObject({downloadable:false,editable:false,items:[{removable:false}]});
+    await fails(run(restricted,"attachment.download",key),"forbidden");
+    await fails(run(restricted,"attachment.add",payload),"forbidden");
+    await fails(run(restricted,"attachment.remove",{...key,confirm:true}),"forbidden");
+    await fails(run({...rep,permissions:new Set(["account:read:all","account:update:all"])},"attachment.remove",{...key,confirm:true}),"not_found");
+    await fails(run({...owner,actorType:"agent"},"attachment.add",payload),"forbidden");
+    await fails(run({...owner,actorType:"oauth_client"},"attachment.list",target),"forbidden");
+    await fails(run({...owner,actorType:"api_token"},"attachment.download",key),"forbidden");
+    const {id:other}=await result(owner,"account.create",{name:"Linden Vista"});
+    await fails(run(owner,"attachment.download",{...key,record_id:other}),"not_found");
+    expect((await app.query("select id from record_attachments")).rows).toHaveLength(0);
+    expect((await withActor(app,{...owner,actorType:"oauth_client"},db=>db.query("select id from record_attachments"))).rows).toHaveLength(0);
+    await expect(withActor(app,owner,db=>db.query(`insert into record_attachments(tenant_id,id,object_type,record_id,file_name,media_type,content,uploaded_by)
+      values($1,$2,'account',$3,'secret.txt','text/plain','a',app.user_id())`,[id(0x99b),id(0x99c),record_id]))).rejects.toMatchObject({code:"42501"});
+    await result(owner,"account.delete",{id:record_id,version:1});
+    await fails(run(owner,"attachment.download",key),"not_found");
+    expect((await withActor(app,owner,db=>db.query("select id from record_attachments where id=$1",[file]))).rows).toHaveLength(0);
+    await result(owner,"account.restore",{id:record_id,version:2});
+    await fails(run(owner,"attachment.remove",key),"validation_failed");
+    await result(owner,"attachment.remove",{...key,confirm:true});
+    await fails(run(owner,"attachment.download",key),"not_found");
+    for(const sql of ["select data from audit_log where command like 'attachment.%'","select payload from outbox where type like 'attachment.%'"]){
+      const logged=JSON.stringify((await su.query(sql)).rows);
+      expect(logged).toContain(file);
+      expect(logged).not.toContain(payload.file_name);
+      expect(logged).not.toContain(payload.base64);
+    }
+  });
+});

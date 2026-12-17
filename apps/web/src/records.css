@@ -420,3 +420,20 @@
 .record-editor .record-fields label > span > span[aria-hidden] { color: var(--violet); }
 .record-editor .record-fields :is(label,.lookup) { min-width: 0; }
 .record-editor .record-fields .lookup { align-self: start; }
+
+.record-files .file-row { border-top: 1px solid var(--line); padding-top: var(--terr-space-4); overflow-wrap: anywhere; }
+.record-files :is(.file-row,.file-pick) { gap: var(--terr-space-2); }
+.record-files small { color: var(--muted); }
+.record-files .file-row > strong { overflow-wrap: anywhere; }
+.record-detail .record-files .quiet.danger:has(.visually-hidden) { width: var(--control); padding-inline: var(--terr-space-2); }
+.record-detail .record-jumps { flex-wrap: wrap; column-gap: var(--terr-space-4); row-gap: 0; }
+@media (min-width: 700px) { .record-detail .record-jumps { column-gap: var(--terr-space-6); } }
+@media (max-width: 470px) {
+  .record-detail .record-jumps:has(a:nth-child(5)) {
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    column-gap: var(--terr-space-1);
+    padding-inline: var(--terr-space-2);
+  }
+  .record-detail .record-jumps a { justify-content: center; }
+}

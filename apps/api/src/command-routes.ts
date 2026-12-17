@@ -120,7 +120,8 @@ export async function commandRoutes(app: FastifyInstance, { config, auth, pool, 
 
   const handler = (req: FastifyRequest<{Params:{name?:string}}>,reply:FastifyReply) =>
     run(req,reply,req.params?.name ?? "import.preview",req.body ?? {});
-  // The import upload is the one large body; every other command keeps the 1 MiB limit.
+  // Only a CSV preview and a single file upload need larger bodies. A 5 MiB file is base64 in JSON.
+  app.post("/commands/attachment.add", {bodyLimit:7*1024*1024}, (req,reply)=>run(req,reply,"attachment.add",req.body??{}));
   app.post("/commands/import.preview", { bodyLimit: IMPORT_BODY_LIMIT }, handler);
   app.post<{ Params: { name?: string } }>("/commands/:name", { bodyLimit: BODY_LIMIT }, handler);
 }

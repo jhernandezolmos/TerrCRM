@@ -961,3 +961,11 @@ export const dashboards=pgTable("dashboards",{
   tenantId:uuid("tenant_id").notNull(),id:uuid("id").notNull(),settings:jsonb("settings").notNull(),
   version:integer("version").notNull().default(1),updatedAt:ts("updated_at").notNull().defaultNow()
 }, t=>[primaryKey({columns:[t.tenantId,t.id]})]);
+
+// 0032 Parent-bound files. The four reference columns are generated in SQL.
+export const recordAttachments=pgTable("record_attachments",{
+  tenantId:uuid("tenant_id").notNull(),id:uuid("id").notNull(),objectType:text("object_type").notNull(),recordId:uuid("record_id").notNull(),
+  fileName:text("file_name").notNull(),mediaType:text("media_type").notNull(),content:bytea("content").notNull(),
+  uploadedBy:uuid("uploaded_by").notNull(),createdAt:ts("created_at").notNull().defaultNow(),
+  accountRef:uuid("account_ref"),contactRef:uuid("contact_ref"),dealRef:uuid("deal_ref"),customRef:uuid("custom_ref")
+}, t=>[primaryKey({columns:[t.tenantId,t.id]})]);

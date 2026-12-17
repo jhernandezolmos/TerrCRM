@@ -1,3 +1,4 @@
+import { RecordFiles } from "./RecordFiles.js";
 import { RecordIcon } from "../ui/RecordIcon.js";
 import { useAccess } from "../session.js";
 import { StandardFields, standardPatch } from "./StandardFields.js";
@@ -223,7 +224,7 @@ export function RecordPage(props: Context & { id:string; rows:Row[] }) {
   const recordType=result.data?.record_type_id;
   const layout=useLayout(object??kind,typeof recordType==="string"?recordType:undefined,!!result.data);
   const page=layout.data?.layout;
-  const panels=page?.panels??["activities","tasks","related"];
+  const panels=page?.panels??["activities","tasks","related","files"];
   const back = base+query;
   const areas=panels.filter(p=>p==="activities"&&allowedAction(permissions,"activity","read")||p==="tasks"&&allowedAction(permissions,"task","read"));
   const source=(state as {fromRecord?:{path:string;state:unknown}}|null)?.fromRecord;
@@ -237,7 +238,7 @@ export function RecordPage(props: Context & { id:string; rows:Row[] }) {
   const index = rows.findIndex(r => r.id===id);
   const row = result.data;
   const target = { object_type: object ?? kind, record_id:id };
-  const labels:Record<string,string>={activities:"Activity",tasks:"Tasks",related:"Related",access:"Access",properties:"Properties"};
+  const labels:Record<string,string>={activities:"Activity",tasks:"Tasks",related:"Related",files:"Files",access:"Access",properties:"Properties"};
   const navigation=<nav className="record-nav" aria-label="Record navigation">
     {from?<Link state={from.state} to={from.path}>← Back to record</Link>:<Link state={state} to={back}>← Back to list</Link>}
     {id!=="new"&&index>=0&&!edit&&<div className="record-pager">
@@ -269,7 +270,7 @@ export function RecordPage(props: Context & { id:string; rows:Row[] }) {
           {feedback}
         </div>
         {!layout.isPending&&!edit&&<nav className="record-jumps" aria-label="Record sections">
-          {["properties",...areas,...(panels.includes("related")?["related"]:[]),"access"].map(section=>
+          {["properties",...areas,...(panels.includes("related")?["related"]:[]),...(panels.includes("files")?["files"]:[]),"access"].map(section=>
             <Link key={section} state={state} replace to={base+"/"+id+query+"#"+section}
               aria-current={hash==="#"+section?"location":undefined}
               onClick={()=>{if(hash==="#"+section)document.getElementById(section)?.scrollIntoView();}}>{labels[section]}</Link>)}
@@ -286,6 +287,7 @@ export function RecordPage(props: Context & { id:string; rows:Row[] }) {
           <Timeline key={p} type={p==="tasks"?"task":"activity"} target={target} permissions={permissions}/>)}</div>}
         <div className="stack record-context">
           {panels.includes("related") && <Related row={row} kind={kind} permissions={permissions}/>}
+          {panels.includes("files")&&<RecordFiles object={object??kind} recordId={id}/>}
           <section className="panel record-access" id="access" tabIndex={-1}>
             <h2><RecordIcon name="lock"/>Access</h2>
             {typeof row.owner_id==="string"&&<p><small>Owner</small><ReferenceValue object="$user" id={row.owner_id}/></p>}

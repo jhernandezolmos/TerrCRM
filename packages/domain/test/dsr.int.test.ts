@@ -106,9 +106,11 @@ afterAll(async () => {
 
 describe("GDPR (B9)", () => {
   it("exports what Terr holds about a contact; audited with counts only, no event", async () => {
+    await result(OWNER,"attachment.add",{object:"contact",record_id:r.ana.id,file_name:"portrait-note.txt",base64:Buffer.from("Synthetic").toString("base64")});
     const outbox = await count("outbox");
     const out = await result<{ format: string; sections: Record<string, Rec[]> }>(OWNER, "dsr.export", { contact_id: r.ana.id });
     expect(out.format).toBe("terr.dsr.v1");
+    expect(out.sections.attachments).toEqual([expect.objectContaining({file_name:"portrait-note.txt",bytes:9})]);
     expect(out.sections.contact![0]).toMatchObject({ email: "ana.ruiz@acme.example", lawful_basis: "contract" });
     expect(out.sections.contact![0]).not.toHaveProperty("search");
     expect(out.sections.accounts).toEqual([expect.objectContaining({ account_name: "Acme", is_primary: true })]);
@@ -141,6 +143,7 @@ describe("GDPR (B9)", () => {
     const before = (await su.query("select count(*)::int as n from audit_log where data::text like '%ana.ruiz%' or data::text like '%private phone%'")).rows[0].n;
     expect(before).toBeGreaterThan(0);
     const out = await result<Record<string, unknown>>(OWNER, "dsr.erase", { contact_id: r.ana.id, confirm: true });
+    expect(await count("record_attachments where record_id = $1",[r.ana.id])).toBe(0);
     expect(out).toMatchObject({ erased: true, activities_deleted: 1, activities_unlinked: 2, tasks_deleted: 1, tasks_unlinked: 0, audit_entries_not_redactable: 0 });
     expect(out.audit_entries_redacted as number).toBeGreaterThanOrEqual(before);
 

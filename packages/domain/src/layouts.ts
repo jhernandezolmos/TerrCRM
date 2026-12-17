@@ -7,7 +7,7 @@ import { sensitivities } from "./records.js";
 
 const target={object:objectName,record_type_id:z.uuid().nullable().default(null)};
 const section=z.object({title:z.string().trim().min(1).max(80),fields:z.array(objectName).min(1).max(300)}).strict();
-const panels=z.array(z.enum(["activities","tasks","related"])).max(4);
+const panels=z.array(z.enum(["activities","tasks","related","files"])).max(4);
 const common={humanOnly:true,defaultPolicy:"auto",objectType:"schema"} as const;
 type Layout = {id:string;version:number;record_type_id:string|null;sections:z.infer<typeof section>[];panels:string[]}
 

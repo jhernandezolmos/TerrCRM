@@ -11,7 +11,7 @@ interface Layout {id:string;version:number;sections:Section[];panels:string[]}
 interface Result {layout:Layout|null; inherited:boolean}
 interface Field {api_name:string;display_label?:string}
 const fixed=new Set(["id","tenant_id","version","object_type","search","custom","deleted_at","created_by","updated_by","created_at","updated_at"]);
-const defaults=["activities","tasks","related"];
+const defaults=["activities","tasks","related","files"];
 export function useLayout(object:string,record_type_id?:string,enabled=true){
   return useQuery({queryKey:["layout",object,record_type_id||null],enabled,
     queryFn:()=>read<Result>("layout.get",{object,record_type_id:record_type_id||null})});
