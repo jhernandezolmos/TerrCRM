@@ -476,3 +476,6 @@ input[type=checkbox] { width: 18px; min-height: 18px; vertical-align: middle; ac
 .checks { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,210px),1fr)); gap: var(--terr-space-3); padding-block: var(--terr-space-3); }
 .admin-page summary { cursor:pointer; font-weight:var(--terr-weight-medium); }
 .admin-page .admin-links { grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); }
+
+.access-member { border-top: 1px solid var(--line,#e1e4ee); padding-block-start: 12px; }
+.access-member button { margin-inline-start: auto; }

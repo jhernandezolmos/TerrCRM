@@ -10,6 +10,7 @@ function affects(commandName: string, key: string) {
   if (action === "share" || action === "unshare") return key === "sharing";
   if (object === "task") return ["task","reminders","home-tasks"].includes(key);
   if (object === "activity") return key === "activity";
+  if (object === "access") return key !== "session";
   if (object === "member") return ["members","sharing","me"].includes(key);
   if (object === "pipeline") return ["pipelines","column","history","record-types"].includes(key);
   if (object === "record_type") return ["record-types","description"].includes(key);

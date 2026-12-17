@@ -33,6 +33,8 @@ export default defineConfig({
           environment: "node",
           include: ["{packages,apps}/*/test/**/*.int.test.ts"],
           fileParallelism: false,
+          // Each suite creates a database and applies every migration before testing.
+          hookTimeout: 45_000,
           testTimeout: 30_000,
         },
       },

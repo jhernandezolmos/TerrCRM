@@ -140,3 +140,36 @@ test("configure a pipeline and assign a deal type",async({page})=>{
   await expect(page.getByRole("combobox",{name:"Pipeline",exact:true}).locator("option").filter({hasText:"Partnerships"})).toHaveCount(1);
   await expect(page.getByRole("combobox",{name:"Record type"}).locator("option").filter({hasText:"Partner deal"})).toHaveCount(1);
 });
+
+test("configure a role, grant a permission set and manage team membership",async({page,browser})=>{
+  await page.goto("/admin/access");
+  const create=async(kind:string,name:string)=>{
+    await page.getByRole("button",{name:"New role, set or team"}).click();
+    await page.getByRole("combobox",{name:"Kind",exact:true}).selectOption(kind);
+    await page.getByLabel("Display label",{exact:true}).fill(name);
+    await page.getByLabel("API name",{exact:true}).fill(name);
+    await page.getByRole("button",{name:"Create",exact:true}).click();
+    await expect(page.getByRole("combobox",{name:"Role, permission set or team",exact:true}).locator("option:checked")).toHaveText(name);
+  };
+  await create("role","test_access_role");
+  await page.getByRole("combobox",{name:"Read",exact:true}).selectOption("team");
+  await page.getByRole("combobox",{name:"Phone",exact:true}).selectOption("hidden");
+  await page.getByRole("button",{name:"Save permissions"}).click();
+  await expect(page.getByText("Permissions saved.")).toBeVisible();
+  await page.reload();
+  await page.getByRole("combobox",{name:"Role, permission set or team",exact:true}).selectOption({label:"test_access_role"});
+  await expect(page.getByRole("combobox",{name:"Phone",exact:true})).toHaveValue("hidden");
+  await create("set","test_access_set");
+  const member=page.locator(".access-member").filter({hasText:state().rep.name});
+  await member.getByText("Grant set").click();
+  await member.getByText("Revoke set").click();
+  await expect(member.getByText("Grant set")).toBeVisible();
+  await create("team","test_access_team");
+  await member.getByText("Add to team").click();
+  await member.getByText("Remove from team").click();
+  await expect(member.getByText("Add to team")).toBeVisible();
+  const rep=await browser.newPage({storageState:storageFor("rep")});
+  await rep.goto("/admin/access");
+  await expect(rep.getByRole("button",{name:"New role, set or team"})).toHaveCount(0);
+  await rep.close();
+});

@@ -104,7 +104,7 @@ export function memberCommands(): CommandDefinition[] {
     humanOnly: true,
     defaultPolicy: "auto",
     input: z
-      .object({ user_id: z.uuid(), role: z.string().regex(/^[a-z][a-z0-9_]*$/).optional(), team_ids: z.array(z.uuid()).max(20).optional() })
+      .object({ user_id: z.uuid(), role: z.string().regex(/^[a-z][a-z0-9_]*$/).optional(), team_ids: z.array(z.uuid()).max(20).optional(), previous_team_ids: z.array(z.uuid()).max(20).optional() })
       .strict()
       .refine((v) => v.role !== undefined || v.team_ids !== undefined, "nothing to change"),
     event: "member.changed",
@@ -114,6 +114,10 @@ export function memberCommands(): CommandDefinition[] {
         await assertRole(db, i.role);
         assertOwnerChange(actor, from, i.role);
         if (from === "owner") await assertNotLastOwner(db, i.user_id);
+      }
+      if (i.previous_team_ids) {
+        const { rows } = await db.query("select 1 from memberships where user_id=$1 and team_ids=$2::uuid[]", [i.user_id, i.previous_team_ids]);
+        if (!rows[0]) throw new TerrError("conflict", "team membership changed");
       }
       if (i.team_ids) await assertTeams(db, i.team_ids);
       const { rows } = await db.query(

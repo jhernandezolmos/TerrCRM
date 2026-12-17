@@ -1,3 +1,5 @@
+import { useAccess } from "../session.js";
+import { useProfiles } from "./AdminAccess.js";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { read } from "../api.js";
@@ -21,6 +23,8 @@ function TypePipeline({initial}:{initial?:string|null}) {
   </select></label>;
 }
 function Assignments({item}:{item:Type}) {
+  const access=useAccess();
+  const profiles=useProfiles(access.state==="ready" && access.me.permissions.includes("*:admin:all"));
   const {busy,feedback,save}=useWrite();
   return <details>
     <summary>Assignments ({item.assignments.length})</summary>
@@ -34,7 +38,7 @@ function Assignments({item}:{item:Type}) {
       const data=new FormData(form);
       void save("record_type.assign",{record_type_id:item.id,permission_set:data.get("permission_set"),is_default:data.has("default")},()=>form.reset());
     }}>
-      <label>Role or permission set API name<input required name="permission_set" pattern="[a-z][a-z0-9_]*"/></label>
+      <label>Role or permission set API name<input required name="permission_set" list={"roles-"+item.id} pattern="[a-z][a-z0-9_]*"/><datalist id={"roles-"+item.id}>{profiles.data?.profiles.map(p=><option key={p.id} value={p.api_name}>{p.display_label}</option>)}</datalist></label>
       <label><input type="checkbox" name="default"/> Make default</label>
       <button className="button" disabled={busy}>Assign</button>
     </form>{feedback}

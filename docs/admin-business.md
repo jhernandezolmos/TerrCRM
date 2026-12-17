@@ -14,3 +14,8 @@ Record evidence as each workflow is verified. A page alone does not demonstrate 
 - Business work — global search, cross-page filtering and sorting, saved views, bulk changes, useful record lookups.
 - Daily use — calendar, configurable dashboard and reporting, file attachments, email and calendar integration.
 - Release — test permissions, keyboard, mobile and desktop, existing flows, installed build and public routes.
+
+## Local verification
+
+- Object definitions, custom field creation and editing, pipeline and record type setup are covered by `apps/web/e2e/admin.spec.ts`. Deal creation with pipeline selection is covered by the records suite.
+- Access configuration uses the existing permission tables. The member integration suite checks effective field visibility across grants and revocation, conflicts, team changes and admin boundaries. The browser suite exercises the Access page.

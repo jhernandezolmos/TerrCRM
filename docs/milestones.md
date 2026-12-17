@@ -24,3 +24,5 @@ D2 follow-up (2026-12-16) — Authenticator enrollment renders a QR code locally
 | S Sandboxes + change sets (D11) | ⬜ | Configuration-only sandboxes, three-way change sets with conflicts and rollback, tenant switcher; design in [tenancy-and-sandboxes.md](tenancy-and-sandboxes.md). Config bundles, templates and the platform operator land in B. |
 
 Pipeline and type configuration (2026-12-16) — Admin can configure pipelines, stages, required fields and record types with permission set assignments. New deals can select a pipeline.
+
+Access management (2026-12-17) — Full workspace administrators can create roles, teams and permission sets, assign teams and sets, and configure record scopes and field rules in Admin. Owner, administrator and agent profiles are protected.

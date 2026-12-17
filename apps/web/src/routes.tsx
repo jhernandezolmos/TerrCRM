@@ -1,5 +1,6 @@
 import { adminAccess } from "./ui/adminAccess.js";
 import { AdminPipelines } from "./pages/AdminPipelines.js";
+import { AdminAccess } from "./pages/AdminAccess.js";
 import { AdminObjects } from "./pages/AdminObjects.js";
 import { WorkspaceSettings, Members } from "./pages/Admin.js";
 import { Connections } from "./pages/Connections.js";
@@ -30,11 +31,12 @@ function RequireWorkspace() {
   );
 }
 
-function AdminSection({ section }: { section: "workspace" | "members" | "connections" | "objects" | "pipelines" | "legacy" }) {
+function AdminSection({ section }: { section: "workspace" | "access" | "members" | "connections" | "objects" | "pipelines" | "legacy" }) {
   const access = useAccess();
   if (access.state !== "ready") return <Loading/>;
   const rights = adminAccess(access.me);
   if (section === "legacy") return rights.workspace ? <Navigate replace to="/admin/connections"/> : <Connections/>;
+  if (section === "access") return rights.access ? <AdminAccess/> : <NotFoundPage/>;
   if (section === "pipelines") return rights.pipelines ? <AdminPipelines/> : <NotFoundPage/>;
   if (section === "objects") return rights.objects ? <AdminObjects/> : <NotFoundPage/>;
   if (!rights.workspace) return section === "workspace" && rights.start ? <Navigate replace to={rights.start}/> : <NotFoundPage/>;
@@ -67,6 +69,7 @@ export const routes: RouteObject[] = [
       { path: "approvals", element: <Approvals /> },
       { path: "connections", element: <AdminSection section="legacy" /> },
       { path: "admin", element: <AdminSection section="workspace" /> },
+      { path: "admin/access", element: <AdminSection section="access" /> },
       { path: "admin/members", element: <AdminSection section="members" /> },
       { path: "admin/objects/:object?", element: <AdminSection section="objects" /> },
       { path: "admin/pipelines", element: <AdminSection section="pipelines" /> },

@@ -144,3 +144,38 @@ describe("members (D12)", () => {
     expect((await su.query("select count(*)::int as n from audit_log where command like 'member.%'")).rows[0].n).toBeGreaterThanOrEqual(7);
   });
 });
+
+describe("access administration",()=>{
+  it("applies roles, teams, additive sets and field rules to a fresh actor, and rejects stale or unsafe edits",async()=>{
+    const owner=await actor(OWNER);
+    const make=(kind:string,api_name:string)=>result<{id:string}>(owner,"access.create",{kind,api_name,label:{en:api_name}});
+    const role=await make("role","inside_sales");
+    const team=await make("team","west");
+    const set=await make("set","view_phone");
+    const {user_id}=await result<{user_id:string}>(owner,"member.invite",{email:"access@example.test",display_name:"Test access",role:"inside_sales"});
+    const record=await result<{id:string}>(owner,"account.create",{name:"Access test",phone:"000"});
+    await fails(run(await actor(user_id),"account.get",{id:record.id}),"forbidden");
+    const base={id:role.id,object:"account",permissions:[{action:"read",previous:null,scope:"all"}],fields:[{field:"phone",access:"hidden",previous:null}]};
+    await result(owner,"access.configure",base);
+    await fails(run(owner,"access.configure",base),"conflict");
+    await fails(run(owner,"access.configure",{...base,object:"tenant"}),"validation_failed");
+    await fails(run(owner,"access.configure",{id:role.id,object:"account",fields:[{field:"id",access:"hidden",previous:null}]}),"validation_failed");
+    await fails(run(owner,"access.configure",{...base,permissions:[{action:"admin",previous:null,scope:"all"}]}),"validation_failed");
+    await result(owner,"member.set_role",{user_id,team_ids:[team.id],previous_team_ids:[]});
+    await fails(run(owner,"member.set_role",{user_id,team_ids:[],previous_team_ids:[]}),"conflict");
+    expect((await actor(user_id)).teamIds).toContain(team.id);
+    const get=async()=>result(await actor(user_id),"account.get",{id:record.id});
+    expect(await get()).not.toHaveProperty("phone");
+    await result(owner,"access.configure",{id:set.id,object:"account",fields:[{field:"phone",access:"read",previous:null}]});
+    await result(owner,"access.assign",{id:set.id,user_id,granted:true});
+    expect(await get()).toMatchObject({phone:"000"});
+    await result(owner,"access.assign",{id:set.id,user_id,granted:false});
+    expect(await get()).not.toHaveProperty("phone");
+    await fails(run(await actor(user_id),"access.assign",{id:set.id,user_id,granted:true}),"forbidden");
+    await fails(run({...owner,actorType:"agent",agentId:"omy"},"access.list",{}),"forbidden");
+    const {profiles}=await result<{profiles:{api_name:string;id:string}[]}>(owner,"access.list",{});
+    expect(profiles.some(p=>p.api_name.startsWith("agent_"))).toBe(false);
+    await fails(run(owner,"access.configure",{...base,id:profiles.find(p=>p.api_name==="admin")!.id}),"forbidden");
+    await fails(run(owner,"access.assign",{id:role.id,user_id,granted:true}),"validation_failed");
+  });
+});

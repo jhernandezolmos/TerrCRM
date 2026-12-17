@@ -67,6 +67,8 @@ export function WorkspaceSettings({connections=false}:{connections?:boolean}) {
   return connections ? form : <section className="stack"><h1>Workspace settings</h1>
     <div className="form-grid admin-links">
       <Link to="/admin/members" className="panel"><strong>Manage members</strong><span>Invite people and assign roles.</span></Link>
+      {access.state==="ready" && adminAccess(access.me).access &&
+        <Link to="/admin/access" className="panel"><strong>Manage access</strong><span>Configure teams, roles and field permissions.</span></Link>}
       {access.state==="ready" && adminAccess(access.me).objects &&
         <Link to="/admin/objects" className="panel"><strong>Configure objects</strong><span>Browse fields and extend your CRM.</span></Link>}
       {access.state==="ready" && adminAccess(access.me).pipelines &&
