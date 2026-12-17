@@ -486,3 +486,12 @@ input[type=checkbox] { width: 18px; min-height: 18px; vertical-align: middle; ac
 .order-buttons { display: inline-flex; gap: 3px; }
 .order-buttons .quiet { padding-inline: 8px; min-width: 32px; }
 .layout-preview .form-grid span { padding-block: 8px; border-bottom: 1px solid var(--line,#e1e4ee); }
+
+.view-editor { padding-block: 16px; border-block: 1px solid var(--line,#e1e4ee); }
+.view-editor summary { cursor: pointer; font-weight: 600; }
+.view-editor summary + p { margin-block: 12px; }
+.form-grid .check-row { display: flex; align-items: center; min-height: 36px; }
+.view-controls select { max-width: min(100%,340px); }
+@media (max-width: 600px) {
+  .view-editor .toolbar > select, .view-editor .toolbar > input { width: 100%; }
+}

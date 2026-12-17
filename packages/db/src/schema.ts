@@ -948,3 +948,10 @@ export const recordLayouts = pgTable("record_layouts",{
   recordTypeId:uuid("record_type_id"),sections:jsonb("sections").notNull(),panels:text("panels").array().notNull(),
   version:integer("version").notNull().default(1),updatedAt:ts("updated_at").notNull().defaultNow()
 }, t=>[primaryKey({columns:[t.tenantId,t.id]})]);
+
+// 0030 Named list views
+export const savedViews=pgTable("saved_views",{
+  tenantId:uuid("tenant_id").notNull(),id:uuid("id").notNull(),userId:uuid("user_id").notNull(),objectType:text("object_type").notNull(),
+  name:text("name").notNull(),criteria:jsonb("criteria").notNull(),version:integer("version").notNull().default(1),
+  updatedAt:ts("updated_at").notNull().defaultNow()
+}, t=>[primaryKey({columns:[t.tenantId,t.id]})]);

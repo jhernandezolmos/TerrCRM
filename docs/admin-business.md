@@ -23,3 +23,5 @@ Record evidence as each workflow is verified. A page alone does not demonstrate 
 - Standard-object defaults have optimistic locking. AI policy controls apply to workspace access, object permissions, individual fields, record types and individual records. Audit filters and verification return metadata and chain integrity only. Browser and member tests exercise these controls.
 
 - Layout editor and rendering are exercised by the browser suite. Member tests check the fallback for a record type, optimistic version checks, field restrictions, absent context and cross-tenant access. A layout controls presentation. Field rules enforce access.
+
+- The records suite exercises a 28-row filtered view over two pages, record navigation, columns, save, reload and removal. Database tests cover stable ties, null values, hidden fields, query parameters, stale edits, private ownership and tenant isolation.

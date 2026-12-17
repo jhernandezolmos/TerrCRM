@@ -6,7 +6,7 @@ import { useWrite } from "../write.js";
 import { StageHistory, NewDealPipeline } from "./Pipeline.js";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { ApiError, describeError, read } from "../api.js";
 import { ErrorState, Loading } from "../ui/states.js";
 import { labelOf, show, titleOf, type Kind, type List, type Row } from "./record-data.js";
@@ -37,6 +37,7 @@ interface Context { kind: Kind; object: string | undefined; base: string; query:
 function Editor({ kind, object, base, query, row, close }: Context & { row?: Row; close: () => void }) {
   const { busy, save, feedback, failure } = useWrite();
   const navigate = useNavigate();
+  const {state}=useLocation();
   const [original] = useState(row);
   const [hint,setHint] = useState("");
   const description = useDescription(object ?? kind);
@@ -67,7 +68,7 @@ function Editor({ kind, object, base, query, row, close }: Context & { row?: Row
     setHint("");
     void save(kind + (original ? ".update" : ".create"), {
       ...changes, object, ...(original ? { id: original.id, version: original.version } : {}),
-    }, saved => original ? close() : navigate(base + "/" + saved.id + query, { replace: true }));
+    }, saved => original ? close() : navigate(base + "/" + saved.id + query, { replace: true,state }));
   }
   return <form className="panel stack" onSubmit={submit} onChange={event => {
     const name = event.target.getAttribute("name");
@@ -158,6 +159,7 @@ function Related({ row, kind }: { row: Row; kind: Kind }) {
 
 export function RecordPage(props: Context & { id:string; rows:Row[] }) {
   const { kind,object,id,base,query,rows } = props;
+  const {state}=useLocation();
   const [edit,setEdit] = useState(false);
   const [confirm,setConfirm] = useState(false);
   const navigate = useNavigate();
@@ -168,21 +170,21 @@ export function RecordPage(props: Context & { id:string; rows:Row[] }) {
   const page=layout.data?.layout;
   const panels=page?.panels??["activities","tasks","related"];
   const back = base+query;
-  if (id==="new") return <Editor {...props} close={() => navigate(back)} />;
+  if (id==="new") return <Editor {...props} close={() => navigate(back,{state})} />;
   const index = rows.findIndex(r => r.id===id);
   const row = result.data;
   const target = { object_type: object ?? kind, record_id:id };
   return <section className="stack">
-    <div className="toolbar"><Link to={back}>← Back to list</Link>
-      {index>0 && <Link to={base+"/"+rows[index-1]!.id+query}>Previous</Link>}
-      {index>=0 && rows[index+1] && <Link to={base+"/"+rows[index+1]!.id+query}>Next</Link>}
+    <div className="toolbar"><Link state={state} to={back}>← Back to list</Link>
+      {index>0 && <Link state={state} to={base+"/"+rows[index-1]!.id+query}>Previous</Link>}
+      {index>=0 && rows[index+1] && <Link state={state} to={base+"/"+rows[index+1]!.id+query}>Next</Link>}
     </div>
     {result.isError ? <ErrorState error={result.error} /> : !row ? <Loading /> : <>
       <header className="panel toolbar"><h1>{titleOf(row)}</h1>
         {!edit && !confirm && <><button className="button" onClick={() => setEdit(true)}>Edit details</button>
           <button className="quiet" onClick={() => setConfirm(true)}>Delete</button></>}
         {confirm && <><span>Move to deleted records?</span>
-          <button className="button" disabled={busy} onClick={() => void save(kind+".delete",{ object,id,version:row.version },() => navigate(back))}>Confirm delete</button>
+          <button className="button" disabled={busy} onClick={() => void save(kind+".delete",{ object,id,version:row.version },() => navigate(back,{state}))}>Confirm delete</button>
           <button className="quiet" onClick={() => setConfirm(false)}>Cancel</button></>}
         {feedback}
       </header>

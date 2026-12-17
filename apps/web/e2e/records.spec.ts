@@ -16,7 +16,7 @@ test("lists, finds and filters live accounts with URL state", async ({ page }) =
   await page.getByLabel("Search records").fill("River");
   await page.getByRole("button", { name: "Search" }).click();
   await expect(page).toHaveURL(/q=River/);
-  await page.getByLabel("Sort this page").selectOption("asc");
+  await page.getByLabel("Sort all records").selectOption("asc");
   await expect(page).toHaveURL(/q=River.*sort=asc/);
   await page.reload();
   await expect(page.locator("tbody tr").first()).toContainText("River Alpha");
@@ -101,3 +101,40 @@ for (const width of [390,768,1440]) {
     }
   });
 }
+
+test("sort a filtered list across pages, customize columns and reopen a private view",async({page})=>{
+  const origin=state().origin;
+  for(let n=28;n>=1;n--){
+    const res=await page.request.post("/api/commands/account.create",{headers:{origin},data:{name:"Season "+String(n).padStart(2,"0"),industry:"Seasonal",employee_count:n}});
+    expect(res.ok()).toBe(true);
+  }
+  await page.goto("/accounts");
+  await page.getByRole("button",{name:"Filters and columns"}).click();
+  await page.getByRole("button",{name:"Add filter"}).click();
+  await page.getByLabel("Filter field 1").selectOption("industry");
+  await page.getByLabel("Value 1").fill("Seasonal");
+  await page.getByRole("combobox",{name:"Order by"}).selectOption("employee_count");
+  await page.getByText("Columns · Default").click();
+  await page.getByRole("checkbox",{name:"Employee count"}).check();
+  await page.getByRole("button",{name:"Apply filters"}).click();
+  await expect(page.getByRole("columnheader",{name:"Employee count"})).toBeVisible();
+  await expect(page.locator("tbody tr").first()).toContainText("Season 01");
+  await page.getByRole("button",{name:"Next page"}).click();
+  await expect(page.locator("tbody tr").first()).toContainText("Season 26");
+  await page.getByRole("link",{name:"Season 27"}).click();
+  await page.getByText("← Back to list").click();
+  await expect(page.locator("tbody tr").first()).toContainText("Season 26");
+  await page.getByRole("button",{name:"Save view",exact:true}).click();
+  await page.getByLabel("Private view name").fill("My seasonal accounts");
+  await page.getByRole("button",{name:"Save private view"}).click();
+  await expect(page).toHaveURL(/view=/);
+  expect(page.url()).not.toContain("Seasonal");
+  await page.reload();
+  await expect(page.locator("tbody tr").first()).toContainText("Season 01");
+  await page.getByRole("button",{name:"Reset",exact:true}).click();
+  await page.getByLabel("Saved views").selectOption({label:"My seasonal accounts"});
+  await expect(page.locator("tbody tr").first()).toContainText("Season 01");
+  await page.getByRole("button",{name:"Delete view"}).click();
+  await page.getByRole("button",{name:"Confirm removal"}).click();
+  await expect(page.getByLabel("Saved views").locator("option")).toHaveCount(1);
+});

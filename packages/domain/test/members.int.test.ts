@@ -239,3 +239,47 @@ describe("record layouts",()=>{
     expect(await result(owner,"layout.get",{object:"account"})).toMatchObject({layout:null});
   });
 });
+
+describe("private list views and server queries",()=>{
+  it("orders the complete result, paginates ties and empty values, and combines scopes, text and typed filters",async()=>{
+    const owner=await actor(OWNER);
+    const object="account";
+    const query=(criteria:object,after?:string)=>result<{items:{name:string}[];next?:string}>(owner,"view.query",{object,criteria,limit:2,after});
+    for(const [suffix,employee_count] of [["First",50],["Third",2],["Second",2],["Last",undefined]] as const){
+      await result(owner,"account.create",{name:"Views "+suffix,industry:"Indoor",employee_count});
+    }
+    const criteria={q:"Views",scope:"mine",filters:[{field:"industry",op:"contains",value:"door"}],sort:{field:"employee_count",direction:"asc"}};
+    const page=await query(criteria);
+    expect(page.items.map(v=>v.name)).toEqual(["Views Third","Views Second"]);
+    const next=await query(criteria,page.next);
+    expect(next.items.map(v=>v.name)).toEqual(["Views First","Views Last"]);
+    expect(next.next).toBeNull();
+    expect((await query({...criteria,filters:[{field:"employee_count",op:"gt",value:"7"}]})).items.map(v=>v.name)).toEqual(["Views First"]);
+    expect((await query({...criteria,filters:[{field:"name",op:"contains",value:"%' OR 1=1 --"}]})).items).toHaveLength(0);
+    const restricted:ActorContext={...owner,fieldRules:new Map([["account.industry","hidden"],["account.name","hidden"]])};
+    await fails(run(restricted,"view.query",{object,criteria}),"validation_failed");
+    await fails(run(restricted,"view.query",{object,criteria:{sort:{field:"industry",direction:"asc"}}}),"validation_failed");
+    expect(await result(restricted,"view.query",{object,criteria:{q:"Views"}})).toMatchObject({items:[]});
+    await fails(run(owner,"view.query",{object,criteria:{sort:{field:"id, pg_sleep(1)",direction:"asc"}}}),"validation_failed");
+    await fails(run({...owner,actorType:"oauth_client"},"view.query",{object,criteria}),"forbidden");
+    const saved=await result<{id:string;version:number}>(owner,"view.save",{object,name:"My list",criteria});
+    await fails(run(owner,"view.save",{object,name:"MY LIST",criteria}),"conflict");
+    expect(await result(owner,"view.list",{object})).toMatchObject({items:[{...saved,name:"My list",criteria}]});
+    expect(await result(restricted,"view.list",{object})).toMatchObject({items:[{criteria:null}]});
+    const {user_id}=await result<{user_id:string}>(owner,"member.invite",{email:"views@example.test",display_name:"Test viewer",role:"admin"});
+    const other=await actor(user_id);
+    expect(await result(other,"view.list",{object})).toEqual({items:[]});
+    await fails(run(other,"view.remove",{object,...saved}),"conflict");
+    expect((await app.query("select id from saved_views")).rows).toHaveLength(0);
+    await expect(withActor(app,other,db=>db.query(`insert into saved_views(tenant_id,id,user_id,object_type,name,criteria)
+        values($1,$2,$3,'account','Private','{}')`,[tenant,id(0x99a),OWNER]))).rejects.toMatchObject({code:"42501"});
+    await expect(withActor(app,owner,db=>db.query(`insert into saved_views(tenant_id,id,user_id,object_type,name,criteria)
+        values($1,$2,$3,'account','Private','{}')`,[id(0x99b),id(0x99c),OWNER]))).rejects.toMatchObject({code:"42501"});
+    const changed=await result(owner,"view.save",{...saved,object,name:"My updated list",criteria});
+    await fails(run(owner,"view.save",{...saved,object,name:"My stale list",criteria}),"conflict");
+    await result(owner,"view.remove",{object,...changed});
+    const audit=JSON.stringify((await su.query("select data from audit_log where command='view.save'")).rows);
+    expect(audit).not.toContain("door");
+    expect(audit).not.toContain("My list");
+  });
+});

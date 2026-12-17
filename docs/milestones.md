@@ -30,3 +30,5 @@ Access management (2026-12-17) — Full workspace administrators can create role
 Workspace controls (2026-12-17) — Human admins can set standard-object labels and sharing defaults, review AI object, type, field and personal data restrictions and filter the audit log. People with the appropriate record access can check and change an individual AI exclusion.
 
 Page layouts (2026-12-17, 0029) — Configure sections, ordered fields and related, activity and task panels for a workspace object or record type. Business record pages use the matching layout after field restrictions.
+
+List views (2026-12-17, 0030) — Combine search, owner, team and field filters with list-wide sort order and selected columns. Save, update and remove private views. Each page rechecks the caller's row and field permissions.

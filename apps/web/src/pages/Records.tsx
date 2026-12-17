@@ -3,9 +3,9 @@ import { useWrite } from "../write.js";
 import { RecordPage } from "./Record.js";
 import { titles, titleOf, show, labelOf, type List, type Definition, type Kind } from "./record-data.js";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { read } from "../api.js";
-import { useAccess } from "../session.js";
+import { ViewControls, emptyCriteria, columnTitle, type Criteria, type Column, type View } from "./ViewControls.js";
 import { EmptyState, ErrorState, Loading } from "../ui/states.js";
 
 export function Objects() {
@@ -23,78 +23,95 @@ export function Records({ kind }: { kind: Kind }) {
   const { object, id } = useParams();
   const base = object ? "/objects/"+object : "/"+kind+"s";
   const { save,busy,feedback } = useWrite();
-  const access = useAccess();
-  const [params, set] = useSearchParams();
-  const scope = params.get("scope") || "all";
-  const q = params.get("q")?.trim() || "";
-  const sort = params.get("sort");
-  const cursors = params.getAll("after");
-  const title = kind === "record" ? labelOf(object ?? "") : titles[kind];
-  const input = {
-    ...(object ? { object } : {}),
-    ...(q ? { q, limit: 50 } : {
-      limit: 25, after: cursors.at(-1), deleted: scope === "deleted",
-      ...(scope === "mine" && access.state === "ready" ? { owner_id: access.me.userId } : {}),
-    }),
+  const [params,set]=useSearchParams();
+  const {state}=useLocation();
+  const name=object??kind;
+  const viewId=params.get("view");
+  const board=kind==="deal"&&params.has("board");
+  const views=useQuery({queryKey:["views",name],queryFn:()=>read<{items:View[]}>("view.list",{object:name}),enabled:!board});
+  const current=views.data?.items.find(v=>v.id===viewId);
+  const titleField=kind==="contact"?"last_name":"name";
+  const direction=params.get("sort");
+  const draft=(state as {criteria?:Criteria;object?:string}|null);
+  const criteria:Criteria=draft?.object===name&&draft.criteria?draft.criteria:current?.criteria??{
+    ...emptyCriteria,scope:params.get("scope")||"all",q:params.get("q")?.trim()||"",
+    sort:direction?{field:params.get("field")||titleField,direction}:undefined
   };
-  const result = useQuery({
-    queryKey: ["records", kind, input],
-    queryFn: () => read<List>(kind + (q ? ".search" : ".list"), input),
-  });
-  const rows = [...(result.data?.items ?? [])];
-  if (sort) rows.sort((a,b) => titleOf(a).localeCompare(titleOf(b)) * (sort === "desc" ? -1 : 1));
-  const fields = kind === "contact" ? ["title","email","phone"] : kind === "account" ? ["industry","website","country"] :
-    kind === "deal" ? ["amount","close_date","next_step"] : ["updated_at"];
-  function change(key: string, value: string) {
-    const next = new URLSearchParams(window.location.search);
-    if (key !== "sort") next.delete("after");
-    if (key === "scope") next.delete("q");
-    if (key === "q" && value) next.delete("scope");
-    if (value) next.set(key,value);
-    else next.delete(key);
-    set(next);
+  const {scope,q,sort}=criteria;
+  const cursors=params.getAll("after");
+  const title=kind==="record"?labelOf(name):titles[kind];
+  const input={object:name,criteria,limit:25,after:cursors.at(-1)};
+  const result=useQuery({queryKey:["records",kind,input],queryFn:()=>read<List & {available:Column[]}>("view.query",input),
+    enabled:!board&&(!viewId||!!current?.criteria)});
+  const rows=result.data?.items??[];
+  const available=result.data?.available??[];
+  const defaults=kind==="contact"?["title","email","phone"]:kind==="account"?["industry","website","country"]:
+    kind==="deal"?["amount","close_date","next_step"]:["updated_at"];
+  const fields=(criteria.columns.length?criteria.columns:defaults).filter(f=>available.some(v=>v.field===f));
+  function apply(next:Criteria){
+    const p=new URLSearchParams();
+    if(viewId)p.set("view",viewId);
+    if(next.q)p.set("q",next.q);
+    if(next.scope!=="all")p.set("scope",next.scope);
+    if(next.sort){
+      p.set("sort",next.sort.direction);
+      if(next.sort.field!==titleField)p.set("field",next.sort.field);
+    }
+    // Keep typed filter values in history state, out of URLs and referrer headers.
+    set(p,{state:{object:name,criteria:next}});
   }
-  function page(forward: boolean) {
-    const next = new URLSearchParams(window.location.search);
+  function select(view:string){set(view?{view}:{},{state:null});}
+  function page(forward:boolean){
+    const next=new URLSearchParams(params);
     next.delete("after");
-    for (const cursor of forward ? [...cursors, result.data?.next] : cursors.slice(0,-1)) if (cursor) next.append("after",cursor);
-    set(next);
+    for(const cursor of forward?[...cursors,result.data?.next]:cursors.slice(0,-1))if(cursor)next.append("after",cursor);
+    set(next,{state});
   }
-  const query = params.size ? "?" + params.toString() : "";
-  if (id) return <RecordPage key={base+id} {...{kind,object,id,base,query,rows}} />;
-  if (kind==="deal" && params.has("board")) return <Board/>;
+  const query=params.size?"?"+params.toString():"";
+  if(id)return <RecordPage key={base+id} {...{kind,object,id,base,query,rows}}/>;
+  if(board)return <Board/>;
+  const customSort=sort&&sort.field!==titleField;
   return <section className="stack">
-    <div className="toolbar"><h1>{title}</h1>{kind==="deal" && <Link to="?board=default">Pipeline view</Link>}<Link className="button" to={base+"/new"+query}>New {object ?? kind}</Link></div>
+    <div className="toolbar"><h1>{title}</h1>{kind==="deal"&&<Link to="?board=default">Pipeline view</Link>}<Link className="button" state={state} to={base+"/new"+query}>New {name}</Link></div>
     {feedback}
     <div className="panel stack">
+      {views.isError?<ErrorState error={views.error}/>:<ViewControls key={name+(viewId??"")} object={name} views={views.data?.items??[]} current={current}
+        criteria={criteria} available={available} apply={apply} select={select}/>}
       <div className="toolbar">
-        <form className="toolbar" key={q} onSubmit={event => {
+        <form className="toolbar" key={q} onSubmit={event=>{
           event.preventDefault();
-          change("q", String(new FormData(event.currentTarget).get("q")).trim());
+          apply({...criteria,q:String(new FormData(event.currentTarget).get("q")).trim()});
         }}>
-          <input type="search" aria-label="Search records" name="q" maxLength={200} placeholder={'Search ' + title.toLowerCase()} defaultValue={q}/>
+          <input type="search" aria-label="Search records" name="q" maxLength={200} placeholder={"Search "+title.toLowerCase()} defaultValue={q}/>
           <button className="button">Search</button>
         </form>
-        <select aria-label="Show records" value={scope} onChange={e => change("scope",e.target.value)}>
-          <option value="all">All active</option><option value="mine">Owned by me</option><option value="deleted">Deleted</option>
+        <select aria-label="Show records" value={scope} onChange={e=>apply({...criteria,scope:e.target.value})}>
+          <option value="all">All active</option><option value="mine">Owned by me</option><option value="team">My teams</option><option value="deleted">Deleted</option>
         </select>
-        <select aria-label="Sort this page" value={sort ?? ""} onChange={e => change("sort",e.target.value)}>
-          <option value="">{q ? "Best match" : "Original order"}</option><option value="asc">Page A–Z</option><option value="desc">Page Z–A</option>
+        <select aria-label="Sort all records" value={customSort?"custom":sort?.direction??""} onChange={e=>{
+          const value=e.target.value;
+          apply({...criteria,sort:value?{field:titleField,direction:value}:undefined});
+        }}>
+          <option value="">{q?"Best match":"Original order"}</option>
+          <option value="asc">{kind==="contact"?"Last name":"Name"} A–Z</option><option value="desc">{kind==="contact"?"Last name":"Name"} Z–A</option>
+          {customSort&&<option value="custom">{columnTitle(available,sort.field)} · {sort.direction==="asc"?"Ascending":"Descending"}</option>}
         </select>
-        {params.size > 0 && <button className="quiet" onClick={() => set({})}>Reset</button>}
+        {(params.size>0||state)&&<button className="quiet" onClick={()=>select("")}>Reset</button>}
       </div>
-      {result.isPending ? <Loading /> : result.isError ? <ErrorState error={result.error} action={<button className="button" onClick={() => void result.refetch()}>Retry</button>} /> :
-        !rows.length ? <EmptyState title={q ? "No matches" : "No records in this view"} /> :
-        <div className="table-wrap"><table>
-          <thead><tr><th>Name</th>{fields.map(f => <th key={f}>{labelOf(f)}</th>)}</tr></thead>
-          <tbody>{rows.map(row => <tr key={row.id}><td>{scope === "deleted" ? <>{titleOf(row)} <button className="quiet" disabled={busy} onClick={() => void save(kind+".restore",{object,id:row.id,version:row.version})}>Restore</button></> :
-              <Link to={base+"/"+row.id+query}>{titleOf(row)}</Link>}</td>
-            {fields.map(f => <td key={f}>{show(row[f])}</td>)}</tr>)}</tbody>
+      {viewId&&!views.isPending&&!current?.criteria?<p role="alert">This view is unavailable. Reset the list or choose another view.</p>:
+        result.isPending?<Loading/>:result.isError?<ErrorState error={result.error} action={<button className="button" onClick={()=>void result.refetch()}>Retry</button>}/>:
+        !rows.length?<EmptyState title={q?"No matches":"No records in this view"}/>:
+        <div className="table-wrap"><table aria-label={title}>
+          <thead><tr><th>Name</th>{fields.map(f=><th key={f}>{columnTitle(available,f)}</th>)}</tr></thead>
+          <tbody>{rows.map(row=><tr key={row.id}><td>{scope==="deleted"?<>{titleOf(row)} <button className="quiet" disabled={busy} onClick={()=>void save(kind+".restore",{object,id:row.id,version:row.version})}>Restore</button></>:
+            <Link state={state} to={base+"/"+row.id+query}>{titleOf(row)}</Link>}</td>
+            {fields.map(f=><td key={f}>{show(available.find(c=>c.field===f)?.custom?(row.custom as Record<string,unknown>|null)?.[f]:row[f])}</td>)}
+          </tr>)}</tbody>
         </table></div>}
-      {result.data && <div className="toolbar">
-        <p role="status">{rows.length} shown{q && (rows.length === 50 || result.data.truncated) ? " · Refine your search to see more matches" : ""}</p>
-        {!!cursors.length && <button className="quiet" onClick={() => page(false)}>Previous page</button>}
-        {result.data.next && <button className="quiet" onClick={() => page(true)}>Next page</button>}
+      {result.data&&<div className="toolbar">
+        <p role="status">{rows.length} shown · Page {cursors.length+1}</p>
+        {!!cursors.length&&<button className="quiet" onClick={()=>page(false)}>Previous page</button>}
+        {result.data.next&&<button className="quiet" onClick={()=>page(true)}>Next page</button>}
       </div>}
     </div>
   </section>;
