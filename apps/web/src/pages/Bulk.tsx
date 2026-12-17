@@ -5,7 +5,7 @@ import { useAccess } from "../session.js";
 import { ErrorState,Loading } from "../ui/states.js";
 import { Lookup } from "./Lookup.js";
 import { CustomInput,customPatch,useDescription,type Field } from "./RecordFields.js";
-import { labelOf,titleOf,type Kind,type Row } from "./record-data.js";
+import { allowedAction,labelOf,titleOf,type Kind,type Row } from "./record-data.js";
 
 const limit=100;
 const common=["team_id","owner_id"];
@@ -24,10 +24,7 @@ export function useSelection(key:string,object:string,deleted:boolean){
   const access=useAccess();
   const [picked,setPicked]=useState<{key:string;rows:Selection}>({key,rows:new Map()});
   const rows=picked.key===key?picked.rows:new Map<string,Selected>();
-  const may=(action:string)=>access.state==="ready"&&access.me.permissions.some(value=>{
-    const [target,verb]=value.split(":");
-    return (target===object||target==="*")&&verb===action;
-  });
+  const may=(action:string)=>access.state==="ready"&&allowedAction(access.me.permissions,object,action);
   const edit=!deleted&&may("update");
   const remove=may("delete");
   const reset=()=>setPicked({key,rows:new Map()});
@@ -127,13 +124,13 @@ export function Bulk({kind,object,selection,deleted}:{kind:Kind;object:string;se
       <p>Each record is checked separately. Changed or unavailable records will be skipped. Completed changes stay in place if you stop.</p>
       {progress!==undefined?<div className="toolbar"><progress value={progress} max={plan.targets.length}/><span role="status">{progress} of {plan.targets.length}</span>
         <button className="quiet" onClick={()=>{stop.current=true;}}>Stop after current record</button></div>:
-        <div className="toolbar"><button className="button" onClick={()=>void apply(plan)}>Confirm {plan.action} · {plan.targets.length}</button>
+        <div className="toolbar"><button className={plan.action==="delete"?"button danger":"button"} onClick={()=>void apply(plan)}>Confirm {plan.action} · {plan.targets.length}</button>
           <button className="quiet" onClick={()=>setPlan(undefined)}>Cancel</button></div>}
     </div>:targets.length>0&&<>
       <div className="toolbar">
         <strong>{targets.length} selected{targets.length>=limit?" · Selection limit reached":""}</strong>
         {selection.edit&&<button className="quiet" onClick={()=>setEditing(!editing)}>Edit selected</button>}
-        {selection.remove&&<button className="quiet" onClick={()=>deleted?review("restore",{},"Restore selected records"):review("delete",{},"Move selected records to deleted records")}>
+        {selection.remove&&<button className={deleted?"quiet":"quiet danger"} onClick={()=>deleted?review("restore",{},"Restore selected records"):review("delete",{},"Move selected records to deleted records")}>
           {deleted?"Restore selected":"Delete selected"}</button>}
         <button className="quiet" onClick={()=>{selection.reset();setEditing(false);}}>Clear selection</button>
       </div>

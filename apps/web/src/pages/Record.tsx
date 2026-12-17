@@ -1,3 +1,5 @@
+import { RecordIcon } from "../ui/RecordIcon.js";
+import { useAccess } from "../session.js";
 import { customPatch, CustomProperties, RecordFields, useDescription } from "./RecordFields.js";
 import { useLayout } from "./Layouts.js";
 import { RecordExclusion } from "./AdminPolicy.js";
@@ -10,7 +12,7 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { Lookup,ReferenceValue,recordPath } from "./Lookup.js";
 import { ApiError, read } from "../api.js";
 import { ErrorState, Loading } from "../ui/states.js";
-import { labelOf, show, titleOf, type Kind, type List, type Row } from "./record-data.js";
+import { allowedAction, displayValue, formattedDate, labelOf, show, titleOf, type Kind, type List, type Row } from "./record-data.js";
 
 const fields = {
   account: ["name","website","industry","phone","country","description"],
@@ -62,15 +64,15 @@ function Editor({ kind, object, base, query, row, close }: Context & { row?: Row
       ...changes, object, ...(original ? { id: original.id, version: original.version } : {}),
     }, saved => original ? close() : navigate(base + "/" + saved.id + query, { replace: true,state }));
   }
-  return <form className="panel stack" onSubmit={submit} onChange={event => {
+  return <form className="panel stack record-editor" onSubmit={submit} onChange={event => {
     setEdited(true);
     const name = event.target.getAttribute("name");
     if (name?.startsWith("custom.")) touched.current.add(name.replace(/\.currency$/, ""));
   }}>
     <h2>{original ? "Edit details" : "New " + (object ?? kind)}</h2>
-    <div className="form-grid">{keys.map(k => k === "account_id" ?
+    <div className="form-grid record-fields">{keys.map(k => k === "account_id" ?
       <Lookup object="account" name={k} label="Account" key={k} value={initial(k)} required={kind==="deal"} /> :
-      <label key={k}>{labelOf(k)}{k === "description" ? <textarea name={k} defaultValue={initial(k)} /> :
+      <label key={k} className={k==="description"?"full-field":undefined}>{labelOf(k)}{k === "description" ? <textarea name={k} defaultValue={initial(k)} /> :
         <input name={k} type={k.endsWith("date") ? "date" : k === "email" ? "email" : "text"}
           required={k==="name" || k==="last_name"} defaultValue={initial(k)} />}</label>)}</div>
     {!original && kind==="deal" && <NewDealPipeline/>}
@@ -87,17 +89,20 @@ function Editor({ kind, object, base, query, row, close }: Context & { row?: Row
     </section>:!edited&&feedback}
     {!!invalid.length && <p role="alert">Check {invalid.map(f => f.display_label ?? labelOf(f.api_name)).join(", ")}.</p>}
     {hint && <p role="alert">{hint}</p>}
-    <div className="toolbar"><button className="button" disabled={busy||!!duplicate}>Save changes</button>
+    <div className="toolbar editor-actions"><button className="button" disabled={busy||!!duplicate}>{busy?"Saving…":"Save changes"}</button>
       <button className="quiet" type="button" disabled={busy} onClick={close}>Cancel</button></div>
   </form>;
 }
 
-function Timeline({ type, target }: { type: "task" | "activity"; target: { object_type: string; record_id: string } }) {
+function Timeline({ type, target, permissions }: {
+  type: "task" | "activity"; target: { object_type: string; record_id: string }; permissions:string[]
+}) {
   const task = type === "task";
   const { save, busy, feedback } = useWrite();
   const result = useQuery({ queryKey: [type,target], queryFn: () => read<List>(type+".for_record",target) });
-  return <section className="panel stack"><h2>{task ? "Tasks" : "Activity"}</h2>
-    <form className="stack" onSubmit={e => {
+  return <section className="panel stack timeline" id={task?"tasks":"activities"} tabIndex={-1}>
+    <h2><RecordIcon name={task?"task":"note"}/>{task ? "Tasks" : "Activity"}</h2>
+    {allowedAction(permissions,type,"create")&&<form className="composer" onSubmit={e => {
       e.preventDefault();
       const form = e.currentTarget;
       const data = new FormData(form);
@@ -105,18 +110,29 @@ function Timeline({ type, target }: { type: "task" | "activity"; target: { objec
         remind_at:data.get("remind") ? new Date(String(data.get("remind"))).toISOString() : undefined } :
         { type:"note", body:data.get("text") }) }, () => form.reset());
     }}>
-      {task ? <div className="toolbar"><input name="text" required aria-label="Task" placeholder="What needs doing?" />
-        <label>Due date<input name="due" type="date" /></label><label>Remind me<input name="remind" type="datetime-local" /></label></div> :
-        <textarea required name="text" aria-label="Note" placeholder="Write a note…" />}
-      <div><button className="button" disabled={busy}>{task ? "Add task" : "Add note"}</button></div>
-    </form>
+      {task ? <div className="task-compose">
+        <label>Task<input name="text" required maxLength={500} placeholder="What needs doing?" /></label>
+        <label>Due date<input name="due" type="date" /></label>
+        <label>Remind me<input name="remind" type="datetime-local" /></label>
+      </div> : <label><span className="visually-hidden">Note</span>
+        <textarea required name="text" maxLength={100000} placeholder="Write a note…" /></label>}
+      <button className="button" disabled={busy}><RecordIcon name="plus"/>{task ? "Add task" : "Add note"}</button>
+    </form>}
     {feedback}
     {result.isError ? <ErrorState error={result.error} /> : result.isPending ? <Loading /> :
-      result.data.items.map(item => <article className="entry" key={item.id}>
-        <Link to={recordPath(type,item.id)}><strong>{String(item.subject ?? item.type)}</strong></Link>
-        <p>{String(item.body ?? item.description ?? "")}</p>
-        <small>{task ? [item.status,item.due_date].filter(Boolean).join(" · ") : new Date(String(item.occurred_at ?? item.created_at)).toLocaleString()}</small>
-        {task && item.status !== "done" && <button className="quiet" disabled={busy} onClick={() => void save("task.set_status", { id:item.id,version:item.version,status:"done" })}>Mark done</button>}
+      result.data.items.length===0 ? <p className="lede timeline-empty">{task?"No linked tasks yet.":"No activity yet."}</p> :
+      result.data.items.map(item => <article className="record-entry" key={item.id}>
+        <div className="stack">
+          <Link to={recordPath(type,item.id)}>{String(item.subject || labelOf(String(item.type || type)))}</Link>
+          {!!(item.body||item.description) && <p>{String(item.body || item.description)}</p>}
+          <div className="entry-meta">{task ? <>
+            {item.status!=null&&<span className={"task-state "+(item.status==="done"?"complete":"")}>{String(item.status).replaceAll("_"," ")}</span>}
+            {item.due_date!=null&&<small>Due {formattedDate(item.due_date)}</small>}
+          </> : <small>{formattedDate(item.occurred_at ?? item.created_at,true)}</small>}</div>
+        </div>
+        {task && allowedAction(permissions,"task","update") && ["open","in_progress"].includes(String(item.status))&&
+          <button className="quiet" disabled={busy} onClick={() => void save("task.set_status", { id:item.id,version:item.version,status:"done" })}>
+            <RecordIcon name="check"/>Mark done</button>}
       </article>)}
   </section>;
 }
@@ -124,7 +140,10 @@ function Timeline({ type, target }: { type: "task" | "activity"; target: { objec
 function Value({name,value}:{name:string;value:unknown}){
   const targets:Record<string,string>={account_id:"account",parent_account_id:"account",owner_id:"$user",team_id:"$team",assignee_id:"$user"};
   const target=targets[name];
-  return target&&typeof value==="string"?<ReferenceValue object={target} id={value}/>:<>{show(value)}</>;
+  if(target&&typeof value==="string")return <ReferenceValue object={target} id={value}/>;
+  if((name==="website"||name==="linkedin_url")&&typeof value==="string"&&/^https?:\/\//i.test(value))
+    return <a href={value} target="_blank" rel="noopener noreferrer">{value}</a>;
+  return <>{displayValue(name,value)}</>;
 }
 
 export function Properties({ row, object, sections }: { row: Row; object: string;sections?:{title:string;fields:string[]}[] }) {
@@ -135,39 +154,48 @@ export function Properties({ row, object, sections }: { row: Row; object: string
       if(!fields.length)return null;
       return <section key={i}><h3>{s.title}</h3><dl>{fields.map(k=>Object.hasOwn(custom,k)?
         <CustomProperties key={k} object={object} values={{[k]:custom[k]}}/>:
-        <div key={k}><dt>{labelOf(k)}</dt><dd><Value name={k} value={row[k]}/></dd></div>)}</dl></section>;
+        <div key={k}><dt>{labelOf(k.replace(/_id$/,""))}</dt><dd><Value name={k} value={row[k]}/></dd></div>)}</dl></section>;
     })}</div>;
   }
-  return <dl>{Object.entries(row).filter(([k,v]) => v != null && !["custom","tenant_id","id","version","search","search_rank","created_by","updated_by","owner_id"].includes(k) && show(v)!=="{}")
-    .map(([k,v]) => <div key={k}><dt>{labelOf(k)}</dt><dd><Value name={k} value={v}/></dd></div>)}
+  return <dl>{Object.entries(row).sort(([a],[b])=>Number(a.endsWith("_at"))-Number(b.endsWith("_at"))).filter(([k,v]) => v != null && !["custom","tenant_id","id","version","search","search_rank","created_by","updated_by","owner_id","object_type"].includes(k) && show(v)!=="{}")
+    .map(([k,v]) => <div key={k}><dt>{labelOf(k.replace(/_id$/,""))}</dt><dd><Value name={k} value={v}/></dd></div>)}
     {row.custom && typeof row.custom==="object" && Object.keys(row.custom).length>0 ?
       <CustomProperties object={object} values={row.custom as Record<string,unknown>}/> : null}
   </dl>;
 }
 
-function Related({ row, kind }: { row: Row; kind: Kind }) {
+function Related({ row, kind, permissions }: { row: Row; kind: Kind; permissions:string[] }) {
+  const {pathname,search,state}=useLocation();
+  const origin=state?.fromRecord?undefined:state;
   const [peek,setPeek] = useState<{ path:string; item:Row; object:string }>();
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (peek) dialog.current?.showModal(); },[peek]);
   const result = useQuery({ queryKey:["related",kind,row.id,row.account_id], queryFn: async () => {
-    if (kind === "account") return (await Promise.all(["contact","deal"].map(async k =>
+    if (kind === "account") return (await Promise.all(["contact","deal"].filter(k=>allowedAction(permissions,k,"read")).map(async k =>
       (await read<List>(k+".list",{account_id:row.id})).items.map(item => ({ object:k, path:"/"+k+"s/"+item.id,item }))))).flat();
-    if (row.account_id) return [{object:"account",path:"/accounts/"+String(row.account_id),item:await read<Row>("account.get",{id:row.account_id})}];
+    if (row.account_id&&allowedAction(permissions,"account","read")) return [{object:"account",path:"/accounts/"+String(row.account_id),item:await read<Row>("account.get",{id:row.account_id})}];
     return [];
   }});
-  return <section className="panel stack"><h2>Related records</h2>
+  return <section className="panel stack record-related" id="related" tabIndex={-1}><h2><RecordIcon name="related"/>Related records</h2>
     {result.isError ? <ErrorState error={result.error} /> : result.isPending ? <Loading /> : result.data.length ?
-      result.data.map(r => <button className="quiet" key={r.path} onClick={() => setPeek(r)}>{titleOf(r.item)}</button>) : <p>No related accounts, contacts or deals.</p>}
+      <div>{result.data.map(r => <button className="related-row" key={r.path} onClick={() => setPeek(r)}>
+        <span className="object-symbol"><RecordIcon name={r.object==="account"?"account":r.object==="contact"?"contact":"deal"}/></span>
+        <span><strong>{titleOf(r.item)}</strong><small>{labelOf(r.object)}</small></span><RecordIcon name="next"/>
+      </button>)}</div> : <p className="lede">No related accounts, contacts or deals.</p>}
     <dialog className="peek" aria-label="Related record" ref={dialog} onClose={() => setPeek(undefined)}>
-      {peek && <><button className="quiet" onClick={() => dialog.current?.close()}>Close</button><h2>{titleOf(peek.item)}</h2>
-        <Properties row={peek.item} object={peek.object}/><Link to={peek.path}>Open full record</Link></>}
+      {peek && <div className="stack"><div className="toolbar"><strong>{labelOf(peek.object)}</strong>
+        <button className="quiet" onClick={() => dialog.current?.close()}>Close</button></div><h2>{titleOf(peek.item)}</h2>
+        <Properties row={peek.item} object={peek.object}/><Link className="button" state={{fromRecord:{path:pathname+search,state:origin}}} to={peek.path}>Open full record</Link></div>}
     </dialog>
   </section>;
 }
 
 export function RecordPage(props: Context & { id:string; rows:Row[] }) {
   const { kind,object,id,base,query,rows } = props;
-  const {state}=useLocation();
+  const {state,hash}=useLocation();
+  const access=useAccess();
+  const permissions=access.state==="ready"?access.me.permissions:[];
+  const can=(action:string)=>allowedAction(permissions,object??kind,action);
   const [edit,setEdit] = useState(false);
   const [confirm,setConfirm] = useState(false);
   const navigate = useNavigate();
@@ -178,29 +206,74 @@ export function RecordPage(props: Context & { id:string; rows:Row[] }) {
   const page=layout.data?.layout;
   const panels=page?.panels??["activities","tasks","related"];
   const back = base+query;
-  if (id==="new") return <Editor {...props} close={() => navigate(back,{state})} />;
+  const areas=panels.filter(p=>p==="activities"||p==="tasks");
+  const source=(state as {fromRecord?:{path:string;state:unknown}}|null)?.fromRecord;
+  const from=source&&typeof source.path==="string"&&/^\/(accounts|contacts|deals)\//.test(source.path)?source:undefined;
+  useEffect(()=>{
+    if(!hash||layout.isPending)return;
+    const element=document.getElementById(hash.slice(1));
+    element?.focus({preventScroll:true});
+    element?.scrollIntoView({block:"start"});
+  },[hash,layout.isPending]);
   const index = rows.findIndex(r => r.id===id);
   const row = result.data;
   const target = { object_type: object ?? kind, record_id:id };
-  return <section className="stack">
-    <div className="toolbar"><Link state={state} to={back}>← Back to list</Link>
-      {index>0 && <Link state={state} to={base+"/"+rows[index-1]!.id+query}>Previous</Link>}
-      {index>=0 && rows[index+1] && <Link state={state} to={base+"/"+rows[index+1]!.id+query}>Next</Link>}
-    </div>
+  const labels:Record<string,string>={activities:"Activity",tasks:"Tasks",related:"Related",access:"Access",properties:"Properties"};
+  const navigation=<nav className="record-nav" aria-label="Record navigation">
+    {from?<Link state={from.state} to={from.path}>← Back to record</Link>:<Link state={state} to={back}>← Back to list</Link>}
+    {id!=="new"&&index>=0&&!edit&&<div className="record-pager">
+      {index>0 && <Link state={state} to={base+"/"+rows[index-1]!.id+query}><RecordIcon name="previous"/>Previous</Link>}
+      {rows[index+1] && <Link state={state} to={base+"/"+rows[index+1]!.id+query}>Next<RecordIcon name="next"/></Link>}
+    </div>}
+  </nav>;
+  if (id==="new") return <section className="stack record-detail new-record">{navigation}
+    {can("create")?<Editor {...props} close={() => navigate(back,{state})}/>:<p role="alert">You do not have permission to create this record.</p>}
+  </section>;
+  return <section className="stack record-detail">
+    {navigation}
     {result.isError ? <ErrorState error={result.error} /> : !row ? <Loading /> : <>
-      <header className="panel toolbar"><h1>{titleOf(row)}</h1>
-        {!edit && !confirm && <><button className="button" onClick={() => setEdit(true)}>Edit details</button>
-          <button className="quiet" onClick={() => setConfirm(true)}>Delete</button></>}
-        {confirm && <><span>Move to deleted records?</span>
-          <button className="button" disabled={busy} onClick={() => void save(kind+".delete",{ object,id,version:row.version },() => navigate(back,{state}))}>Confirm delete</button>
-          <button className="quiet" onClick={() => setConfirm(false)}>Cancel</button></>}
-        {feedback}
+      <header className="panel record-heading">
+        <div className="record-intro">
+          <div className="record-identity">
+            <span className="object-symbol"><RecordIcon name={kind}/></span>
+            <div><p className="eyebrow">{labelOf(object??kind)}</p><h1>{titleOf(row)}</h1></div>
+          </div>
+          {!edit && !confirm && <div className="toolbar record-actions">
+            {can("update")&&<button className="button" onClick={() => setEdit(true)}><RecordIcon name="edit"/>Edit details</button>}
+            {can("delete")&&<button className="quiet danger" onClick={() => setConfirm(true)}><RecordIcon name="remove"/>Delete</button>}
+          </div>}
+          {confirm && <div className="toolbar record-actions" role="group" aria-label="Confirm deletion">
+            <span>Move to deleted records?</span>
+            <button className="button danger" disabled={busy} onClick={() => void save(kind+".delete",{ object,id,version:row.version },() => navigate(back,{state}))}>Confirm delete</button>
+            <button className="quiet" disabled={busy} onClick={() => setConfirm(false)}>Cancel</button>
+          </div>}
+          {feedback}
+        </div>
+        {!layout.isPending&&!edit&&<nav className="record-jumps" aria-label="Record sections">
+          {["properties",...areas,...(panels.includes("related")?["related"]:[]),"access"].map(section=>
+            <Link key={section} state={state} replace to={base+"/"+id+query+"#"+section}
+              aria-current={hash==="#"+section?"location":undefined}
+              onClick={()=>{if(hash==="#"+section)document.getElementById(section)?.scrollIntoView();}}>{labels[section]}</Link>)}
+        </nav>}
       </header>
       {edit && <Editor {...props} row={row} close={() => setEdit(false)} />}
       {layout.isError && <ErrorState error={layout.error} title="Could not load the workspace layout"/>}
-      {layout.isPending ? <Loading/> : <div className={panels.some(p=>p==="activities"||p==="tasks")?"record-grid":"stack"}>
-        <aside className="stack">{kind==="deal" && <StageHistory deal={row}/>}<section className="panel"><h2>Properties</h2><Properties row={row} object={object ?? kind} sections={page?.sections} /></section><Share kind={kind} object={object} recordId={id}/><RecordExclusion key={id} object={object??kind} id={id}/>{panels.includes("related") && <Related row={row} kind={kind}/>}</aside>
-        <div className="stack">{panels.map(p=>p==="activities"||p==="tasks"?<Timeline key={p} type={p==="tasks"?"task":"activity"} target={target}/>:null)}</div>
+      {layout.isPending ? <Loading/> : <div className={"record-grid"+(!areas.length?" no-timeline":"")}>
+        <aside className="stack record-properties" id="properties" tabIndex={-1}>
+          {kind==="deal" && <StageHistory deal={row}/>}
+          <section className="panel"><h2>Properties</h2><Properties row={row} object={object ?? kind} sections={page?.sections} /></section>
+        </aside>
+        {!!areas.length&&<div className="stack record-stream">{areas.map(p=>
+          <Timeline key={p} type={p==="tasks"?"task":"activity"} target={target} permissions={permissions}/>)}</div>}
+        <div className="stack record-context">
+          {panels.includes("related") && <Related row={row} kind={kind} permissions={permissions}/>}
+          <section className="panel record-access" id="access" tabIndex={-1}>
+            <h2><RecordIcon name="lock"/>Access</h2>
+            {typeof row.owner_id==="string"&&<p><small>Owner</small><ReferenceValue object="$user" id={row.owner_id}/></p>}
+            {can("share")&&<Share kind={kind} object={object} recordId={id}/>}
+            <RecordExclusion key={id} object={object??kind} id={id}/>
+          </section>
+        </div>
       </div>}
     </>}
   </section>;

@@ -80,7 +80,7 @@ export function RecordExclusion({object,id}:{object:string;id:string}){
   const {save,busy,feedback}=useWrite();
   const status=useQuery({queryKey:["exclusion",object,id],enabled:open,queryFn:()=>read<{excluded:boolean;editable:boolean}>("ai_exclusion.get",{object,id})});
   const data=status.data;
-  return <section className="panel stack">
+  return <section className="panel stack access-control">
     <button className="quiet" aria-expanded={open} onClick={()=>setOpen(!open)}>AI privacy</button>
     {open && (status.isError?<ErrorState error={status.error}/>:!data?<Loading/>:<>
       <p>{data.excluded?"This record is excluded from AI.":"This record follows workspace and connection policies."}</p>

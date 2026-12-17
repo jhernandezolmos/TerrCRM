@@ -5,6 +5,7 @@ import { RouterProvider } from "react-router/dom";
 import { createRouter } from "./routes.js";
 import { makeQueryClient } from "./session.js";
 import "./styles.css";
+import "./records.css";
 
 const queryClient = makeQueryClient();
 const router = createRouter();

@@ -214,3 +214,48 @@ test("show existing duplicate matches, allow correction and only create a second
   await page.getByText("Create separate account anyway").click();
   await expect(page.getByRole("heading",{name:"Willow Courts"})).toBeVisible();
 });
+
+test("record controls align and section jumps keep a draft and the related-record return path",async({page})=>{
+  const create=async(name:string,data:object)=>{
+    const response=await postCommand(page.request,name,data);
+    expect(response.status(),name).toBe(200);
+    return (await response.json() as {result:{id:string}}).result.id;
+  };
+  const id=await create("account.create",{name:"Alignment Club "+("North".repeat(12)),country:"DE"});
+  await create("contact.create",{first_name:"Taylor",last_name:"Alder",account_id:id});
+  await page.goto("/accounts?q=Alignment");
+  await expect(page.getByRole("checkbox",{name:"Select this page"})).toBeVisible();
+  expect(await page.locator("th.select-cell").evaluate(cell=>cell.clientWidth)).toBeLessThan(56);
+  await page.getByRole("link",{name:/^Alignment Club/}).click();
+  const task=page.getByLabel("Task",{exact:true});
+  await task.fill("Draft before navigating");
+  for (const width of [1440,1024,768,390,320]) {
+    await page.setViewportSize({width,height:820});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const actions=await page.locator(".record-actions button").evaluateAll(buttons=>buttons.map(b=>b.getBoundingClientRect()));
+    expect(actions).toHaveLength(2);
+    expect(actions[0]!.height).toBeGreaterThanOrEqual(44);
+    expect(actions[0]!.height).toBe(actions[1]!.height);
+    expect(actions[1]!.left-actions[0]!.right).toBeGreaterThanOrEqual(8);
+    expect(actions[0]!.top).toBe(actions[1]!.top);
+    const dates=await page.locator(".task-compose input").evaluateAll(inputs=>inputs.map(el=>el.getBoundingClientRect()));
+    if(width<=390){
+      expect(dates[0]!.width).toBe(dates[1]!.width);
+      expect(dates[1]!.top).toBeGreaterThan(dates[0]!.bottom);
+    }else expect(dates[1]!.bottom).toBe(dates[2]!.bottom);
+  }
+  await page.getByRole("navigation",{name:"Record sections"}).getByText("Tasks").click();
+  await expect(page.locator("#tasks")).toBeFocused();
+  await expect(task).toHaveValue("Draft before navigating");
+  const related=page.getByRole("button",{name:/Taylor Alder/});
+  await related.click();
+  await page.keyboard.press("Escape");
+  await expect(related).toBeFocused();
+  await related.click();
+  await page.getByRole("link",{name:"Open full record"}).click();
+  await expect(page.getByRole("heading",{name:"Taylor Alder"})).toBeVisible();
+  await page.getByRole("link",{name:/Back to record/}).click();
+  await expect(page.getByRole("heading",{name:/^Alignment Club/})).toBeVisible();
+  await page.getByText("← Back to list").click();
+  await expect(page.getByLabel("Search records")).toHaveValue("Alignment");
+});

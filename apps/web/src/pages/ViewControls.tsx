@@ -1,3 +1,4 @@
+import { RecordIcon } from "../ui/RecordIcon.js";
 import { useState } from "react";
 import { useWrite } from "../write.js";
 import { labelOf } from "./record-data.js";
@@ -75,12 +76,12 @@ export function ViewControls({object,views,current,criteria,available,apply,sele
   return <>
     <div className="toolbar view-controls">
       <select aria-label="Saved views" value={current?.id??""} onChange={e=>pick(e.target.value)}>
-        <option value="">All views · Default</option>
+        <option value="">Default view</option>
         {views.map(v=><option key={v.id} value={v.id}>{v.name}{!v.criteria?" · Unavailable":""}</option>)}
       </select>
-      <button className="quiet" aria-expanded={open==="edit"} onClick={()=>setOpen(open==="edit"?null:"edit")}>Filters and columns{criteria.filters.length?" ("+criteria.filters.length+")":""}</button>
-      <button className="quiet" onClick={()=>setOpen(open==="save"?null:"save")}>Save view</button>
-      {current&&<button className="quiet" onClick={()=>setOpen("remove")}>Delete view</button>}
+      <button className="quiet" aria-expanded={open==="edit"} onClick={()=>setOpen(open==="edit"?null:"edit")}><RecordIcon name="filter"/>Filters and columns{criteria.filters.length?" ("+criteria.filters.length+")":""}</button>
+      <button className="quiet" aria-expanded={open==="save"} onClick={()=>setOpen(open==="save"?null:"save")}><RecordIcon name="bookmark"/>Save view</button>
+      {current&&<button className="quiet danger" onClick={()=>setOpen("remove")}>Delete view</button>}
     </div>
     {open==="edit" && <FilterEditor key={JSON.stringify(criteria)} criteria={criteria} available={available} apply={c=>{setOpen(null);apply(c);}}/>}
     {open==="save" && <form className="view-editor toolbar" onSubmit={e=>{
@@ -89,7 +90,7 @@ export function ViewControls({object,views,current,criteria,available,apply,sele
       void save("view.save",{object,criteria,name:form.get("name"),...(current&&!form.has("copy")?{id:current.id,version:current.version}:{})},row=>pick(row.id));
     }}>
       <label>Private view name<input name="name" required maxLength={100} defaultValue={current?.name}/></label>
-      {current&&<label><input name="copy" type="checkbox"/> Save as a new view</label>}
+      {current&&<label className="check-row"><input name="copy" type="checkbox"/> Save as a new view</label>}
       <button className="button" disabled={busy}>Save private view</button>
       <button className="quiet" type="button" onClick={()=>setOpen(null)}>Cancel</button>
     </form>}

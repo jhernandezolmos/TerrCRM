@@ -1,8 +1,10 @@
+import { RecordIcon } from "../ui/RecordIcon.js";
+import { useAccess } from "../session.js";
 import { Bulk,useSelection } from "./Bulk.js";
 import { Board } from "./Pipeline.js";
 import { useWrite } from "../write.js";
 import { RecordPage } from "./Record.js";
-import { titles, titleOf, show, labelOf, type List, type Definition, type Kind } from "./record-data.js";
+import { titles, titleOf, displayValue, allowedAction, labelOf, type List, type Definition, type Kind } from "./record-data.js";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { read } from "../api.js";
@@ -27,6 +29,8 @@ export function Records({ kind }: { kind: Kind }) {
   const [params,set]=useSearchParams();
   const {state}=useLocation();
   const name=object??kind;
+  const access=useAccess();
+  const mayCreate=access.state==="ready"&&allowedAction(access.me.permissions,name,"create");
   const viewId=params.get("view");
   const board=kind==="deal"&&params.has("board");
   const views=useQuery({queryKey:["views",name],queryFn:()=>read<{items:View[]}>("view.list",{object:name}),enabled:!board});
@@ -74,19 +78,23 @@ export function Records({ kind }: { kind: Kind }) {
   if(id)return <RecordPage key={base+id} {...{kind,object,id,base,query,rows}}/>;
   if(board)return <Board/>;
   const customSort=sort&&sort.field!==titleField;
-  return <section className="stack">
-    <div className="toolbar"><h1>{title}</h1>{kind==="deal"&&<Link to="?board=default">Pipeline view</Link>}<Link className="button" state={state} to={base+"/new"+query}>New {name}</Link></div>
+  return <section className="stack record-list">
+    <header className="toolbar list-heading">
+      <h1><span className="object-symbol"><RecordIcon name={kind}/></span>{title}</h1>
+      {kind==="deal"&&<Link className="quiet" to="?board=default">Pipeline view</Link>}
+      {mayCreate&&<Link className="button" state={state} to={base+"/new"+query}><RecordIcon name="plus"/>New {name}</Link>}
+    </header>
     {feedback}
-    <div className="panel stack">
+    <div className="panel stack records-panel">
       {views.isError?<ErrorState error={views.error}/>:<ViewControls key={name+(viewId??"")} object={name} views={views.data?.items??[]} current={current}
         criteria={criteria} available={available} apply={apply} select={select}/>}
-      <div className="toolbar">
+      <div className="toolbar list-search">
         <form className="toolbar" key={q} onSubmit={event=>{
           event.preventDefault();
           apply({...criteria,q:String(new FormData(event.currentTarget).get("q")).trim()});
         }}>
           <input type="search" aria-label="Search records" name="q" maxLength={200} placeholder={"Search "+title.toLowerCase()} defaultValue={q}/>
-          <button className="button">Search</button>
+          <button className="quiet search-submit"><RecordIcon name="search"/>Search</button>
         </form>
         <select aria-label="Show records" value={scope} onChange={e=>apply({...criteria,scope:e.target.value})}>
           <option value="all">All active</option><option value="mine">Owned by me</option><option value="team">My teams</option><option value="deleted">Deleted</option>
@@ -105,17 +113,17 @@ export function Records({ kind }: { kind: Kind }) {
       {viewId&&!views.isPending&&!current?.criteria?<p role="alert">This view is unavailable. Reset the list or choose another view.</p>:
         result.isPending?<Loading/>:result.isError?<ErrorState error={result.error} action={<button className="button" onClick={()=>void result.refetch()}>Retry</button>}/>:
         !rows.length?<EmptyState title={q?"No matches":"No records in this view"}/>:
-        <div className="table-wrap"><table aria-label={title}>
-          <thead><tr>{selection.enabled&&<th className="select-cell"><input type="checkbox" aria-label="Select this page"
-            checked={rows.every(r=>selection.rows.has(r.id))} onChange={e=>selection.toggle(rows,e.target.checked)}/></th>}<th>Name</th>{fields.map(f=><th key={f}>{columnTitle(available,f)}</th>)}</tr></thead>
+        <div className="table-wrap" role="region" aria-label={title+" results"} tabIndex={0}><table aria-label={title}>
+          <thead><tr>{selection.enabled&&<th className="select-cell"><label><input type="checkbox" aria-label="Select this page"
+            checked={rows.every(r=>selection.rows.has(r.id))} onChange={e=>selection.toggle(rows,e.target.checked)}/></label></th>}<th className="name-cell">Name</th>{fields.map(f=><th key={f}>{columnTitle(available,f)}</th>)}</tr></thead>
           <tbody>{rows.map(row=><tr key={row.id} className={selection.rows.has(row.id)?"selected-row":undefined}>
-            {selection.enabled&&<td className="select-cell"><input type="checkbox" aria-label={"Select "+titleOf(row)}
-              checked={selection.rows.has(row.id)} onChange={e=>selection.toggle([row],e.target.checked)}/></td>}<td>{scope==="deleted"?<>{titleOf(row)} <button className="quiet" disabled={busy} onClick={()=>void save(kind+".restore",{object,id:row.id,version:row.version})}>Restore</button></>:
+            {selection.enabled&&<td className="select-cell"><label><input type="checkbox" aria-label={"Select "+titleOf(row)}
+              checked={selection.rows.has(row.id)} onChange={e=>selection.toggle([row],e.target.checked)}/></label></td>}<td className="name-cell">{scope==="deleted"?<>{titleOf(row)} <button className="quiet" disabled={busy} onClick={()=>void save(kind+".restore",{object,id:row.id,version:row.version})}>Restore</button></>:
             <Link state={state} to={base+"/"+row.id+query}>{titleOf(row)}</Link>}</td>
-            {fields.map(f=><td key={f}>{show(available.find(c=>c.field===f)?.custom?(row.custom as Record<string,unknown>|null)?.[f]:row[f])}</td>)}
+            {fields.map(f=><td key={f}>{displayValue(f,available.find(c=>c.field===f)?.custom?(row.custom as Record<string,unknown>|null)?.[f]:row[f])}</td>)}
           </tr>)}</tbody>
         </table></div>}
-      {result.data&&<div className="toolbar">
+      {result.data&&<div className="toolbar list-footer">
         <p role="status">{rows.length} shown · Page {cursors.length+1}</p>
         {!!cursors.length&&<button className="quiet" onClick={()=>page(false)}>Previous page</button>}
         {result.data.next&&<button className="quiet" onClick={()=>page(true)}>Next page</button>}

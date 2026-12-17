@@ -3,7 +3,8 @@ import { GlobalSearch } from "../pages/Lookup.js";
 import { Reminders } from "./Reminders.js";
 import { useAccess } from "../session.js";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { NavLink, useMatch } from "react-router";
+import markUrl from "../../../../design/terr-app/system/assets/terr-mark.svg";
+import { NavLink, useLocation, useMatch } from "react-router";
 import logoUrl from "../../../../design/terr-app/system/assets/terr-logo-light.svg";
 import { authPost, describeError, type Me } from "../api.js";
 import { initials } from "../text.js";
@@ -108,6 +109,17 @@ function UserMenu({ me }: { me: Me }) {
 export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
   const access = adminAccess(me);
   const admin = !!useMatch("/admin/*") && !!access.start;
+  const navigation=useRef<HTMLElement>(null);
+  const {pathname}=useLocation();
+  useEffect(()=>{
+    const nav=navigation.current;
+    const item=nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if(nav&&item&&nav.scrollWidth>nav.clientWidth) {
+      const strip=nav.getBoundingClientRect();
+      const rect=item.getBoundingClientRect();
+      if(rect.left<strip.left||rect.right>strip.right)nav.scrollLeft+=rect.left-strip.left-(strip.width-rect.width)/2;
+    }
+  },[pathname]);
   const sections = admin ? [
     ...(access.workspace ? [{to:"/admin",label:"Workspace"},{to:"/admin/members",label:"Members"}] : []),
     ...(access.access ? [{to:"/admin/access",label:"Access"}] : []),
@@ -124,9 +136,12 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
       </a>
       <header className="topbar">
         <NavLink to="/" className="brand" aria-label={`Terr: ${me.tenantName ?? "workspace"} home`}>
-          <img src={logoUrl} alt="" width={104} height={26} />
+          <picture>
+            <source media="(max-width: 385px)" srcSet={markUrl}/>
+            <img src={logoUrl} alt="" width={104} height={26} />
+          </picture>
         </NavLink>
-        <nav aria-label={admin ? "Administration" : "Workspace sections"} className="sections">
+        <nav ref={navigation} aria-label={admin ? "Administration" : "Workspace sections"} className="sections">
           {sections.map((s) => (
             <NavLink key={s.to} to={s.to} end={s.to === "/" || s.to === "/admin"} className="section-link">
               {s.label}

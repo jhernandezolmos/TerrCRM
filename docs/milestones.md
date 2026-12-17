@@ -36,3 +36,5 @@ List views (2026-12-17, 0030) — Combine search, owner, team and field filters 
 Global search (2026-12-17) — Open the CRM search with the top bar or Ctrl/Command K. Search readable records, tasks and activities. Relationship and member pickers use visible names, and tasks and activities have individual record pages.
 
 Bulk actions and duplicate checks (2026-12-17) — Review selected edits, reassignment, soft deletes and restores before applying each record through its own versioned command. Duplicate creation warnings link to matches the user can see and require explicit confirmation.
+
+Record pages (2026-12-17) — Aligned list, detail and editor controls, grouped access actions, labeled task dates, section links and a return path from related records. Tested on fictional records across phone, tablet and desktop widths.

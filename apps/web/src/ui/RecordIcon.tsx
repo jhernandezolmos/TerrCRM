@@ -1,0 +1,25 @@
+// Match the design kit's 24-unit stroke icons. Adjacent text supplies the name.
+const paths = {
+  account: "M3 21h18M5 21V4a1 1 0 0 1 1-1h9v18m0-14h4v14M8 7h1m2 0h1m-4 4h1m2 0h1m-4 4h1m3 6v-5",
+  contact: "M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2",
+  deal: "M3 12V4h10l8 8-9 9zM8 9a1 1 0 1 1 0-2 1 1 0 1 1 0 2",
+  record: "M5 3h10l4 4v14H5zM14 3v5h5M9 12h6m-6 4h4",
+  plus: "M5 12h14M12 5v14",
+  edit: "M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4M4 21h16",
+  remove: "M3 6h18M9 6V3h6v3m3 0-1 15H7L6 6m4 5v6m4-6v6",
+  filter: "M3 6h4m4 0h10M3 12h11m4 0h3M3 18h6m4 0h8M11 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM18 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM13 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z",
+  bookmark: "M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4z",
+  search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM15 15l6 6",
+  previous: "M14 6l-6 6 6 6",
+  next: "M10 6l6 6-6 6",
+  task: "M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8M8 10l5 4 8-10",
+  note: "M4 3h16v12l-6 6H4zM14 21v-6h6M8 8h8m-8 4h4",
+  related: "M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2",
+  lock: "M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 5v2",
+  check: "M4 13l5 5L20 6",
+  download: "M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4",
+};
+export function RecordIcon({name}:{name:keyof typeof paths}){
+  return <svg className="record-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]}/></svg>;
+}
