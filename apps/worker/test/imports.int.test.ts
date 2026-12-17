@@ -183,8 +183,10 @@ describe("CSV import (B7b)", () => {
     expect((await result<Job>(REP, "import.status", { object: "account", id: p.id })).has_file).toBe(false);
     await fails(run(REP, "import.run", { object: "account", preview_id: p.id }), "conflict");
     // The audit log keeps the file's fingerprint, never its rows.
-    const audit = (await su.query("select data::text from audit_log where data::text like '%import.preview%' or data::text like '%f.csv%'")).rows.map((r) => r.data as string);
+    const audit = (await su.query("select data::text from audit_log where command='import.preview'")).rows.map((r) => r.data as string);
     expect(audit.length).toBeGreaterThan(0);
+    expect(audit.join()).toContain("sha256");
+    expect(audit.join()).not.toContain("f.csv");
     expect(audit.join()).not.toContain("Gamma");
   });
 

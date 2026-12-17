@@ -38,3 +38,5 @@ Global search (2026-12-17) — Open the CRM search with the top bar or Ctrl/Comm
 Bulk actions and duplicate checks (2026-12-17) — Review selected edits, reassignment, soft deletes and restores before applying each record through its own versioned command. Duplicate creation warnings link to matches the user can see and require explicit confirmation.
 
 Record pages (2026-12-17) — Aligned list, detail and editor controls, grouped access actions, labeled task dates, section links and a return path from related records. Tested on fictional records across phone, tablet and desktop widths.
+
+Data tools (2026-12-17) — Admin Data adds CSV mapping, previews, row reports, explicit runs, file discard and duplicate comparison. List exports use the intersection of read and export permissions with field filtering, and escape spreadsheet formulas. Standard date-only values retain their calendar day in record details and exports.

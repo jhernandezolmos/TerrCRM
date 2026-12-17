@@ -31,3 +31,5 @@ Record evidence as each workflow is verified. A page alone does not demonstrate 
 - The browser suite tests reviewed batch changes against a stale version, restores a soft-deleted record and verifies the duplicate warning before a second account can be created. Bulk operations show a per-run summary and preserve completed changes if stopped.
 
 - The records suite checks touch heights and gaps, date alignment, a long title, section focus, draft preservation when jumping between sections, returning from a related record and retaining a list query at 320, 390, 768, 1024 and 1440 pixels.
+
+- The data suite runs the worker against a disposable database. It covers saved mappings, preview and discard, error downloads, import confirmation, contact basis selection, duplicate comparison and CSV export from a filtered list. Member tests exercise ownership, team bounds, hidden fields, audit redaction, external-channel denial and civil dates. Exports read live pages, so concurrent record changes can affect subsequent pages.

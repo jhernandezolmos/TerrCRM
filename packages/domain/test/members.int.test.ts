@@ -305,3 +305,61 @@ describe("global search and record lookups",()=>{
     await fails(run({...owner,actorType:"oauth_client"},"lookup.directory",{kind:"user"}),"forbidden");
   });
 });
+
+describe("browser data tools",()=>{
+  it("intersects export scope with read and field permissions, escapes formulas and audits no values",async()=>{
+    const owner=await actor(OWNER);
+    const {user_id}=await result<{user_id:string}>(owner,"member.invite",{email:"export@example.test",display_name:"Test export",role:"sales_rep"});
+    const operator=await actor(user_id);
+    const criteria={q:"Datatools"};
+    const payload={object:"account",criteria,fields:["name","industry","phone"]};
+    await result(owner,"account.create",{name:"Datatools North",industry:"Sport",phone:"12345"});
+    await result(operator,"account.create",{name:"Datatools East",industry:"=SUM(3)",phone:"+4900012"});
+    const own:ActorContext={...operator,permissions:new Set(["account:read:all","account:export:own"])};
+    const csv=await result<{count:number;content:string}>(own,"data.export_csv",payload);
+    expect(csv.count).toBe(1);
+    expect(csv.content).toBe("name,industry,phone\r\nDatatools East,'=SUM(3),'+4900012\r\n");
+    expect(await result({...own,permissions:new Set(["account:read:all","account:export:team"])},"data.export_csv",payload)).toMatchObject({count:1});
+    expect(await result(owner,"data.export_csv",payload)).toMatchObject({count:2});
+    const hidden:ActorContext={...owner,fieldRules:new Map([["account.phone","hidden"]])};
+    await fails(run(hidden,"data.export_csv",payload),"validation_failed");
+    await fails(run(operator,"data.export_csv",payload),"forbidden");
+    await fails(run({...owner,permissions:new Set(["account:export:all"])},"data.export_csv",payload),"forbidden");
+    await fails(run({...owner,actorType:"oauth_client"},"data.export_csv",payload),"forbidden");
+    const audit=JSON.stringify((await su.query("select data from audit_log where command='data.export_csv'")).rows);
+    expect(audit).toContain("count");
+    expect(audit).not.toContain("Datatools");
+    expect(audit).not.toContain("4900012");
+  });
+  it("preserves date-only values in details, lists and human exports",async()=>{
+    const owner=await actor(OWNER);
+    const object="task";
+    const {id}=await result(owner,"task.create",{subject:"Daylight boundary",due_date:"2026-03-29"});
+    expect(await result(owner,"task.get",{id})).toMatchObject({due_date:"2026-03-29"});
+    const criteria={q:"Daylight"};
+    expect(await result(owner,"view.query",{object,criteria})).toMatchObject({items:[{due_date:"2026-03-29"}]});
+    expect(await result(owner,"data.export_csv",{object,criteria,fields:["due_date"]})).toMatchObject({content:"due_date\r\n2026-03-29\r\n"});
+  });
+  it("compares visible records with field filtering and keeps import reports private",async()=>{
+    const owner=await actor(OWNER);
+    const object="account";
+    const {user_id}=await result<{user_id:string}>(owner,"member.invite",{email:"data@example.test",display_name:"Test import",role:"sales_rep"});
+    const rep=await actor(user_id);
+    const hidden:ActorContext={...owner,fieldRules:new Map([["account.phone","hidden"]])};
+    for(const name of ["Data group sample","DATA GROUP SAMPLE"])
+      await result(owner,"account.create",{name,confirm_duplicate:true,phone:"987654"});
+    const matches=await result<{items:{total:number;value:string;records:unknown[]}[]}>(hidden,"duplicate.groups",{object,field:"name"});
+    const group=matches.items.find(g=>g.value.toLowerCase().includes("data group sample"));
+    expect(group?.records).toHaveLength(2);
+    expect(JSON.stringify(group)).not.toContain("987654");
+    await fails(run({...owner,fieldRules:new Map([["account.name","hidden"]])},"duplicate.groups",{object,field:"name"}),"forbidden");
+    await fails(run({...owner,actorType:"agent",agentId:"omy"},"duplicate.groups",{object,field:"name"}),"forbidden");
+    expect((await result<{fields:string[]}>(hidden,"import.targets",{object})).fields).not.toContain("phone");
+    const job=await result(owner,"import.preview",{object,content:"private_header\nSynthetic",file_name:"private_upload.csv",mapping:{columns:{private_header:"name"}}});
+    expect(await result(owner,"import.recent",{object})).toMatchObject({items:[{id:job.id}]});
+    expect(await result(rep,"import.recent",{object})).toMatchObject({items:[]});
+    const audit=JSON.stringify((await su.query("select data from audit_log where command='import.preview'")).rows);
+    expect(audit).not.toContain("private_header");
+    expect(audit).not.toContain("private_upload");
+  });
+});

@@ -11,7 +11,7 @@ import { defineCommand, TerrError, uuidv7, type ActorContext, type CommandDefini
 import { z } from "zod";
 import { accountSpec, normaliseDomain } from "./accounts.js";
 import { contactSpec } from "./contacts.js";
-import { parseCsv, toCsv } from "./csv.js";
+import { parseCsv, spreadsheetCell, toCsv } from "./csv.js";
 import { loadFieldDefs, type FieldDef } from "./custom-fields.js";
 import { customRecordSpec } from "./custom-records.js";
 import { DUPLICATE_OBJECTS, duplicateKeys, findDuplicates, type DuplicateObject } from "./duplicates.js";
@@ -278,6 +278,9 @@ export function importCommands(): CommandDefinition[] {
   const saveMapping = defineCommand({
     ...base,
     name: "import.save_mapping",
+    auditInput: i=>({object:i.object,column_count:Object.keys(i.columns).length}),
+    auditResult: (r:{id:string;version:number})=>({id:r.id,version:r.version}),
+    eventPayload: (r:{id:string;version:number})=>({id:r.id,version:r.version}),
     kind: "create",
     rbacAction: "create",
     input: z.object({ ...objectArg, name: z.string().trim().min(1).max(100), ...importMapping.shape }).strict(),
@@ -286,7 +289,7 @@ export function importCommands(): CommandDefinition[] {
       const issues = checkMapping(t, i);
       if (issues.length > 0) throw new TerrError("validation_failed", "invalid mapping", issues);
       try {
-        const { rows } = await db.query(
+        const { rows } = await db.query<{id:string;version:number}>(
           `insert into import_mappings (tenant_id, id, object_type, name, columns, defaults, source, created_by) values ($1, $2, $3, $4, $5, $6, $7, $8)
            on conflict (tenant_id, object_type, name) do update set columns = excluded.columns, defaults = excluded.defaults, source = excluded.source,
               version = import_mappings.version + 1
@@ -328,7 +331,9 @@ export function importCommands(): CommandDefinition[] {
       .strict()
       .refine((v) => (v.mapping_id === undefined) !== (v.mapping === undefined), "mapping_id or mapping"),
     // The audit log keeps the file's fingerprint, never its contents (personal data).
-    auditInput: (i) => ({ object: i.object, file_name: i.file_name, bytes: Buffer.byteLength(i.content), sha256: sha256(i.content), mapping_id: i.mapping_id, mapping: i.mapping }),
+    auditInput: (i) => ({ object: i.object, bytes: Buffer.byteLength(i.content), sha256: sha256(i.content), mapping_id: i.mapping_id }),
+    auditResult: (r:{id:string;row_count:number;status:string})=>({id:r.id,row_count:r.row_count,status:r.status}),
+    eventPayload: (r:{id:string;row_count:number;status:string})=>({id:r.id,row_count:r.row_count,status:r.status}),
     handler: async ({ actor, db }, i) => {
       if (Buffer.byteLength(i.content) > IMPORT_MAX_BYTES) throw new TerrError("validation_failed", "the file is larger than 20 MiB");
       const csv = parseCsv(i.content, IMPORT_MAX_ROWS);
@@ -385,8 +390,9 @@ export function importCommands(): CommandDefinition[] {
     handler: async ({ db }, i) => {
       const { rows } = await db.query(
         `select id, mode, preview_id, object_type, file_name, row_count, status, counts, report, error, errors_csv is not null as has_errors_file,
-                content is not null as has_file, created_at, started_at, finished_at
-           from import_jobs where id = $1 and object_type = $2`,
+                content is not null as has_file, created_at, started_at, finished_at,
+                (select r.id from import_jobs r where r.tenant_id=j.tenant_id and r.preview_id=j.id) as run_id
+           from import_jobs j where id = $1 and object_type = $2`,
         [i.id, i.object],
       );
       if (!rows[0]) throw new TerrError("not_found", "import not found");
@@ -403,7 +409,9 @@ export function importCommands(): CommandDefinition[] {
     handler: async ({ db }, i) => {
       const { rows } = await db.query<{ errors_csv: string | null }>("select errors_csv from import_jobs where id = $1 and object_type = $2", [i.id, i.object]);
       if (!rows[0]) throw new TerrError("not_found", "import not found");
-      return { csv: rows[0].errors_csv };
+      if (!rows[0].errors_csv) return { csv: null };
+      const {headers,rows:failed,delimiter}=parseCsv(rows[0].errors_csv,IMPORT_MAX_ROWS);
+      return { csv: toCsv([headers,...failed].map(row=>row.map(spreadsheetCell)),delimiter) };
     },
   });
 

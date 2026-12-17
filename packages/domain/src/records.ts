@@ -126,6 +126,11 @@ export async function visibleFields(db: Queryable, actor: ActorContext, objectTy
     // The generated search column and the rank are not fields.
     const { search: _search, search_rank: _rank, score: _score, ...rest } = r;
     const out = filterFields(actor, objectType, rest as Row, s);
+    // node-postgres represents SQL DATE as local midnight. A civil date has no UTC offset.
+    for (const key of ["due_date","next_step_date","close_date"]) {
+      const v=out[key];
+      if(v instanceof Date)out[key]=[String(v.getFullYear()).padStart(4,"0"),String(v.getMonth()+1).padStart(2,"0"),String(v.getDate()).padStart(2,"0")].join("-");
+    }
     // Custom values follow the same field rules, key by key.
     if (out.custom && typeof out.custom === "object") {
       out.custom = Object.fromEntries(

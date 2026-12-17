@@ -14,6 +14,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { loadConfig } from "../src/config.js";
+import { processImportJobs } from "../../worker/src/imports.js";
 import { buildServer } from "../src/server.js";
 
 const adminUrl = process.env.TERR_TEST_DATABASE_URL;
@@ -117,11 +118,19 @@ const server = await buildServer({
   authRate: { perMinute: 120, burst: 60 },
   services: { inviteUser: (email: string, name: string, by: string) => auth.inviteToTenant(email, name, by) },
 });
+// Run the actual import worker against the isolated test database when the UI queues a job.
+let pending=Promise.resolve();
+server.addHook("onResponse",async(request,response)=>{
+  if(response.statusCode===200&&["/api/commands/import.preview","/api/commands/import.run"].includes(request.url)){
+    pending=pending.then(async()=>{await processImportJobs(system,app,fixtureRegistry);});
+  }
+});
 await server.listen({ port: PORT, host: "localhost" });
 process.stdout.write(`e2e api on ${ORIGIN}\n`);
 
 async function stop() {
   await server.close();
+  await pending;
   await Promise.all([app.end(), system.end(), su.end()]);
   await admin.query(`drop database if exists ${DB} with (force)`);
   await admin.end();

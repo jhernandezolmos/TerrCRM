@@ -79,3 +79,8 @@ const needsQuotes = /[",;\r\n]/;
 export function toCsv(rows: readonly (readonly string[])[], delimiter: "," | ";" = ","): string {
   return rows.map((r) => r.map((v) => (needsQuotes.test(v) || v !== v.trim() ? `"${v.replaceAll('"', '""')}"` : v)).join(delimiter)).join("\r\n") + "\r\n";
 }
+
+/** Neutralize spreadsheet formulas at the download boundary, preserving the original import data. */
+export function spreadsheetCell(text:string){
+  return /^[\s\p{Cc}]*[=+@\-＝＋＠－]/u.test(text)||/^[\t\r\n]/.test(text)?"'"+text:text;
+}

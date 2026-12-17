@@ -1,5 +1,6 @@
 import { RecordIcon } from "../ui/RecordIcon.js";
 import { useAccess } from "../session.js";
+import { ExportCsv } from "./ExportCsv.js";
 import { Bulk,useSelection } from "./Bulk.js";
 import { Board } from "./Pipeline.js";
 import { useWrite } from "../write.js";
@@ -127,6 +128,7 @@ export function Records({ kind }: { kind: Kind }) {
         <p role="status">{rows.length} shown · Page {cursors.length+1}</p>
         {!!cursors.length&&<button className="quiet" onClick={()=>page(false)}>Previous page</button>}
         {result.data.next&&<button className="quiet" onClick={()=>page(true)}>Next page</button>}
+        {!!rows.length&&<ExportCsv key={selectionKey} object={name} criteria={criteria} available={available} fields={fields}/>}
       </div>}
     </div>
   </section>;

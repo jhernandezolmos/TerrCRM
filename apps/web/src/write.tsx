@@ -12,6 +12,7 @@ function affects(commandName: string, key: string) {
   if (object === "task") return ["task","reminders","home-tasks"].includes(key);
   if (object === "activity") return key === "activity";
   if (object === "ai_policy" || object === "ai_exclusion") return ["policy","exclusion"].includes(key);
+  if (object === "import") return key.startsWith("import-");
   if (object === "view") return key==="views";
   if (object === "layout") return key==="layout";
   if (object === "access") return key !== "session";
@@ -22,7 +23,7 @@ function affects(commandName: string, key: string) {
   if (object === "tenant") return ["workspace-settings","settings","description","pipelines","objects","record-objects","admin-fields"].includes(key);
   if (object === "mcp_token" || object === "oauth_grant") return key === "connections";
   if (object === "proposal") return key !== "session";
-  return ["records","detail","related","picker","column","history"].includes(key);
+  return ["records","detail","related","picker","column","history","duplicate-groups","reports"].includes(key);
 }
 
 export function useWrite() {

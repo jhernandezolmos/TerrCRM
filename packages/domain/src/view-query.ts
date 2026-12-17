@@ -124,8 +124,11 @@ export async function viewPlan(ctx:Context,object:string,criteria:Criteria){
   return {columns,args,bind,sort,direction,from:`from "${spec.table}" r${join}`,where};
 }
 
-export async function queryView(ctx:Context,object:string,criteria:Criteria,limit:number,after?:string){
+export async function queryView(ctx:Context,object:string,criteria:Criteria,limit:number,after?:string,exportScope?:"all"|"team"|"own"){
   const {columns,args,bind,sort,direction,from,where}=await viewPlan(ctx,object,criteria);
+  // A read-all user may still only export records belonging to their team or themselves.
+  if(exportScope==="own")where.push("r.owner_id=app.user_id()");
+  if(exportScope==="team")where.push("(r.owner_id=app.user_id() or r.team_id=any(app.team_ids()))");
   const cursor=after?bind(after):"";
   const cmp=direction==="desc"?"<":">";
   const page=cursor?`cross join (select sort_key, id from matches where id=${cursor}) anchor
