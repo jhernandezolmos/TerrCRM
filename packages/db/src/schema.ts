@@ -955,3 +955,9 @@ export const savedViews=pgTable("saved_views",{
   name:text("name").notNull(),criteria:jsonb("criteria").notNull(),version:integer("version").notNull().default(1),
   updatedAt:ts("updated_at").notNull().defaultNow()
 }, t=>[primaryKey({columns:[t.tenantId,t.id]})]);
+
+// 0031 Private Home dashboards
+export const dashboards=pgTable("dashboards",{
+  tenantId:uuid("tenant_id").notNull(),id:uuid("id").notNull(),settings:jsonb("settings").notNull(),
+  version:integer("version").notNull().default(1),updatedAt:ts("updated_at").notNull().defaultNow()
+}, t=>[primaryKey({columns:[t.tenantId,t.id]})]);

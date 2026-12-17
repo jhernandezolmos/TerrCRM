@@ -28,7 +28,7 @@ const numbers=new Set(["amount","probability","annual_revenue","employee_count",
 const dates=new Set(["close_date","next_step_date","due_date"]);
 const times=new Set(["updated_at","created_at","occurred_at","consent_at","remind_at"]);
 const system=["owner_id","team_id","created_at","updated_at","record_type_id"];
-type Column={sql:string;type:string;custom:boolean;label?:string};
+type Column={sql:string;unitSql?:string;type:string;custom:boolean;label?:string};
 type Context={db:Queryable;actor:ActorContext};
 function scalar(name:string):Column{
   if(!/^[a-z][a-z0-9_]*$/.test(name))throw new TerrError("validation_failed","invalid field");
@@ -57,7 +57,8 @@ export async function viewShape({db,actor}:Context,object:string){
     const raw=field.type==="currency"?`(r.custom->'${name}'->>'amount')`:`(r.custom->>'${name}')`;
     const type=field.type==="currency"?"number":field.type;
     const sql=type==="number"?`(nullif(${raw},'')::numeric)`:type==="datetime"?`(${raw}::timestamptz)`:type==="date"?`(${raw}::date)`:raw;
-    columns.set(name,{sql,type,custom:true,label:localise(field.label,actor)});
+    const unit=field.type==="currency"?{unitSql:`(r.custom->'${name}'->>'currency')`}:{};
+    columns.set(name,{sql,...unit,type,custom:true,label:localise(field.label,actor)});
   }
   return {spec,columns,access};
 }

@@ -15,6 +15,7 @@ import { createBrowserRouter, Navigate, Outlet, useLocation, useRouteError, type
 import { useAccess } from "./session.js";
 import { AppShell } from "./ui/AppShell.js";
 import { ErrorState, Loading } from "./ui/states.js";
+import { Reports } from "./pages/Reports.js";
 import { HomePage } from "./pages/Home.js";
 import { NotFoundPage } from "./pages/NotFound.js";
 import { SignInPage } from "./pages/SignIn.js";
@@ -69,6 +70,7 @@ export const routes: RouteObject[] = [
     errorElement: <RouteError />,
     children: [
       { index: true, element: <HomePage /> },
+      { path: "reports", element: <Reports /> },
       { path: "calendar", element: <Calendar /> },
       { path: "work/task/:id", element: <WorkItem kind="task"/> },
       { path: "work/activity/:id", element: <WorkItem kind="activity"/> },

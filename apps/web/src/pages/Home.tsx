@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { defaults, PinnedReports, Preferences, useDashboard } from "./Reports.js";
+import { RecordIcon } from "../ui/RecordIcon.js";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { read } from "../api.js";
@@ -6,14 +9,16 @@ import { ErrorState, Loading } from "../ui/states.js";
 import { useWrite } from "../write.js";
 import { formattedDate,allowedAction,type List } from "./record-data.js";
 
-function WorkQueue({userId,permissions}:{userId:string;permissions:string[]}) {
+function WorkQueue({userId,permissions,settings}:{userId:string;permissions:string[];settings:typeof defaults}) {
   const may=(action:string)=>allowedAction(permissions,"task",action);
+  const showTasks=settings.show_tasks&&may("read");
   const {busy,save,feedback} = useWrite();
-  const tasks = useQuery({queryKey:["home-tasks",userId],enabled:may("read"),
+  const tasks = useQuery({queryKey:["home-tasks",userId],enabled:showTasks,
     queryFn:()=>read<{items:List["items"];next:number|null}>("task.agenda",{period:"open",scope:"mine",limit:25})});
-  const approvals = useQuery({queryKey:["proposals","pending"],queryFn:()=>read<List>("proposal.list",{status:"pending",limit:200})});
+  const approvals = useQuery({queryKey:["proposals","pending"],enabled:settings.show_approvals,queryFn:()=>read<List>("proposal.list",{status:"pending",limit:200})});
+  if(!showTasks&&!settings.show_approvals)return null;
   return <div className="work-queue">
-    {may("read")&&<section className="panel stack">
+    {showTasks&&<section className="panel stack">
       <div className="toolbar"><h2>My tasks</h2><Link to="/calendar">Open calendar</Link></div>
       {may("create")&&<form className="toolbar" onSubmit={e=>{
         e.preventDefault();
@@ -43,22 +48,26 @@ function WorkQueue({userId,permissions}:{userId:string;permissions:string[]}) {
         {tasks.data.next && <small>Showing the first 25 open tasks. <Link to="/calendar">Browse by date</Link></small>}
       </>}
     </section>}
-    <section className="panel stack"><div className="toolbar"><h2>Pending approvals</h2><Link to="/approvals">View all</Link></div>
+    {settings.show_approvals&&<section className="panel stack"><div className="toolbar"><h2>Pending approvals</h2><Link to="/approvals">View all</Link></div>
       {approvals.isPending ? <Loading/> : approvals.isError ? <ErrorState error={approvals.error}/> :
         approvals.data.items.length ? approvals.data.items.slice(0,5).map(p=>
           <Link className="review-link" key={p.id} to={"/approvals?id="+p.id}>
             <strong>{String(p.summary)}</strong><small>{String(p.agent_id ?? p.client_id ?? "Person")} · {String(p.command)}</small>
           </Link>) : <p className="lede">No proposals waiting for review.</p>}
-    </section>
+    </section>}
   </div>;
 }
 
 export function HomePage() {
   const access = useAccess();
+  const dashboard=useDashboard();
+  const [customize,setCustomize]=useState(false);
+  const settings=dashboard.data?.settings??defaults;
   if (access.state !== "ready") return null;
   const { me } = access;
   return (
-    <section className="stack" aria-labelledby="home-title">
+    <section className="stack record-list home-page" aria-labelledby="home-title">
+      <header className="toolbar home-heading">
       <div className="home">
         <p className="eyebrow">Workspace</p>
         <h1 id="home-title">{me.tenantName ?? "Your workspace"}</h1>
@@ -66,13 +75,25 @@ export function HomePage() {
           Signed in as <strong>{me.displayName ?? me.email}</strong>, {me.role.replace(/_/g, " ")}.
         </p>
       </div>
-      <div className="quick-actions">
+      <div className="toolbar">
+        <Link className="quiet" to="/reports"><RecordIcon name="plus"/>New report</Link>
+        {dashboard.data&&<button className="quiet" aria-expanded={customize} onClick={()=>setCustomize(!customize)}><RecordIcon name="filter"/>Customize</button>}
+      </div>
+      </header>
+      {dashboard.isError&&<ErrorState error={dashboard.error} title="Couldn’t load your Home settings"/>}
+      {dashboard.isPending?<Loading/>:<>
+      {customize&&dashboard.data&&<Preferences dashboard={dashboard.data} close={()=>setCustomize(false)}/>}
+      {settings.show_actions&&<div className="quick-actions">
         {allowedAction(me.permissions,"account","create")&&<Link to="/accounts/new">New account <span>+</span></Link>}
         {allowedAction(me.permissions,"contact","create")&&<Link to="/contacts/new">New contact <span>+</span></Link>}
         {allowedAction(me.permissions,"deal","create")&&<Link to="/deals/new">New deal <span>+</span></Link>}
         {allowedAction(me.permissions,"deal","read")&&<Link to="/deals?board=default">Pipeline <span>→</span></Link>}
-      </div>
-      <WorkQueue userId={me.userId} permissions={me.permissions}/>
+      </div>}
+      <PinnedReports cards={settings.cards}/>
+      <WorkQueue userId={me.userId} permissions={me.permissions} settings={settings}/>
+      {!settings.show_actions&&!settings.show_tasks&&!settings.show_approvals&&!settings.cards.length&&
+        <p className="panel">Add a report or use Customize to choose what you see here.</p>}
+      </>}
     </section>
   );
 }

@@ -401,3 +401,63 @@ describe("agenda and calendar files",()=>{
     expect(content).not.toContain("ATTENDEE");
   });
 });
+
+describe("private dashboards and permission-aware summaries",()=>{
+  it("keeps card settings private, versioned and out of the audit payload",async()=>{
+    const owner=await actor(OWNER);
+    const card={id:id(0xacc),name:"Private report title",object:"account",by:"industry",display:"bars"};
+    const settings={show_actions:false,show_tasks:true,show_approvals:true,cards:[card]};
+    expect(await result(owner,"dashboard.get",{})).toMatchObject({version:0,settings:{cards:[]}});
+    expect(await result(owner,"dashboard.save",{settings,version:0})).toMatchObject({version:1});
+    await fails(run(owner,"dashboard.save",{settings,version:0}),"conflict");
+    expect(await result(owner,"dashboard.get",{})).toEqual({version:1,settings});
+    await fails(run(owner,"dashboard.save",{settings:{...settings,cards:[card,card]},version:1}),"validation_failed");
+    expect(await result(owner,"dashboard.save",{settings,version:1})).toMatchObject({version:2});
+    const {user_id}=await result<{user_id:string}>(owner,"member.invite",{email:"charts@example.test",display_name:"Chart viewer",role:"admin"});
+    const other=await actor(user_id);
+    expect(await result(other,"dashboard.get",{})).toMatchObject({version:0,settings:{cards:[]}});
+    expect((await app.query("select id from dashboards")).rows).toHaveLength(0);
+    expect((await withActor(app,other,db=>db.query("select id from dashboards"))).rows).toHaveLength(0);
+    await expect(withActor(app,owner,db=>db.query("insert into dashboards(tenant_id,id,settings) values($1,$2,'{}')",[id(0x99b),OWNER]))).rejects.toMatchObject({code:"42501"});
+    await fails(run({...owner,actorType:"oauth_client"},"dashboard.save",{version:2,settings}),"forbidden");
+    const audit=JSON.stringify((await su.query("select data from audit_log where command='dashboard.save'")).rows);
+    expect(audit).not.toContain(card.name);
+  });
+
+  it("rechecks fields and views on each run, separates currencies and excludes inaccessible rows",async()=>{
+    const owner=await actor(OWNER);
+    const object="account";
+    const {user_id}=await result<{user_id:string}>(owner,"member.invite",{email:"reporter@example.test",display_name:"Analyst",role:"admin"});
+    const other=await actor(user_id);
+    for(const [suffix,annual_revenue,annual_revenue_currency] of [["A","18.50","EUR"],["B","12.05","EUR"],["C","8.15","USD"],["D",undefined,undefined]] as const){
+      await result(owner,"account.create",{name:"Hilltop "+suffix,industry:"Racquets",annual_revenue,annual_revenue_currency});
+    }
+    await result(other,"account.create",{name:"Hilltop E",industry:"Racquets",annual_revenue:"10.01",annual_revenue_currency:"EUR"});
+    const criteria={q:"Hilltop",scope:"mine",filters:[{field:"industry",op:"eq",value:"Racquets"}]};
+    const {id:view_id}=await result<{id:string}>(owner,"view.save",{object,criteria,name:"Report filter"});
+    const query={object,view_id,by:"industry",metric:"annual_revenue"};
+    const report=await result<{groups:{total:string|null}[]}>(owner,"report.run",query);
+    expect(report).toMatchObject({count:4,currency:true,truncated:false,groups:[
+      {label:"Racquets",records:2,total:"30.55",unit:"EUR",measured:2},
+      {label:"Racquets",records:1,total:"8.15",unit:"USD",measured:1},
+      {label:"Racquets",records:1,total:null,unit:null,measured:0}
+    ]});
+    const month=await result<{groups:{label:string}[]}>(owner,"report.run",{object,view_id,by:"created_at",interval:"month"});
+    expect(month.groups[0]?.label).toMatch(/^\d{4}-\d{2}$/);
+    await fails(run(other,"report.run",query),"not_found");
+    await fails(run(owner,"report.run",{object,metric:"industry"}),"validation_failed");
+    await fails(run(owner,"report.run",{object,by:"industry",interval:"month"}),"validation_failed");
+    await fails(run({...owner,actorType:"oauth_client"},"report.run",query),"forbidden");
+    const hidden:ActorContext={...owner,fieldRules:new Map([["account.annual_revenue_currency","hidden"]])};
+    await fails(run(hidden,"report.run",query),"validation_failed");
+    const available=await result<{items:{field:string;sum:boolean}[]}>(hidden,"report.fields",{object});
+    expect(available.items.find(f=>f.field==="annual_revenue")?.sum).toBe(false);
+    await fails(run({...owner,fieldRules:new Map([["account.industry","hidden"]])},"report.run",{object,view_id}),"validation_failed");
+    const limited:ActorContext={...other,permissions:new Set(["account:read:own"])};
+    const onlyMine=await result<{count:number}>(limited,"report.run",{object});
+    const records=await result<{items:unknown[]}>(limited,"view.query",{object,criteria:{},limit:100});
+    expect(onlyMine.count).toBe(records.items.length);
+    await fails(run(limited,"report.run",{object,by:"owner_id"}),"forbidden");
+    expect(await result(owner,"report.run",{object,by:"owner_id",view_id})).toMatchObject({groups:[{records:4}]});
+  });
+});
