@@ -73,6 +73,10 @@ export function WorkspaceSettings({connections=false}:{connections?:boolean}) {
         <Link to="/admin/objects" className="panel"><strong>Configure objects</strong><span>Browse fields and extend your CRM.</span></Link>}
       {access.state==="ready" && adminAccess(access.me).pipelines &&
         <Link to="/admin/pipelines" className="panel"><strong>Configure pipelines</strong><span>Set stages, probabilities and entry rules.</span></Link>}
+      {access.state==="ready" && adminAccess(access.me).policy &&
+        <Link to="/admin/policy" className="panel"><strong>AI policy</strong><span>Control which fields and records can reach connected apps.</span></Link>}
+      {access.state==="ready" && adminAccess(access.me).audit &&
+        <Link to="/admin/audit" className="panel"><strong>Audit log</strong><span>Track commands and verify the audit chain.</span></Link>}
       <Link to="/admin/connections" className="panel"><strong>Manage connections</strong><span>Set MCP access and review your apps.</span></Link>
     </div>
     {form}</section>;

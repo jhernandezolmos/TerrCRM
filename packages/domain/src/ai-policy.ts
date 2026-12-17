@@ -133,5 +133,19 @@ export function aiPolicyCommands(): CommandDefinition[] {
     },
   });
 
-  return [get, setObject, setField, setPersonal, setRecordType, exclude];
+  const status=defineCommand({
+    name:"ai_exclusion.get", objectType:"ai_policy",kind:"read",rbacAction:"read",humanOnly:true,authorizedInHandler:true,defaultPolicy:"auto",
+    input:z.object({object:objectName,id:z.uuid()}).strict(),
+    handler:async(ctx,i)=>{
+      const {db,actor}=ctx;
+      await requireObject(db,i.object);
+      if(!can(actor,i.object,"read"))throw new TerrError("forbidden","missing read access");
+      const rec=await ctx.readFields!(i.object,i.id,["owner_id","team_id"]);
+      const scope=can(actor,i.object,"update");
+      const editable=!!scope && (scope==="all" || rec.owner_id===actor.userId || (scope==="team" && typeof rec.team_id==="string" && actor.teamIds.includes(rec.team_id)));
+      const {rows}=await db.query("select 1 from ai_exclusions where object_type=$1 and record_id=$2",[i.object,i.id]);
+      return {excluded:rows.length>0,editable};
+    }
+  });
+  return [get, setObject, setField, setPersonal, setRecordType, exclude, status];
 }

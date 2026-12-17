@@ -19,3 +19,5 @@ Record evidence as each workflow is verified. A page alone does not demonstrate 
 
 - Object definitions, custom field creation and editing, pipeline and record type setup are covered by `apps/web/e2e/admin.spec.ts`. Deal creation with pipeline selection is covered by the records suite.
 - Access configuration uses the existing permission tables. The member integration suite checks effective field visibility across grants and revocation, conflicts, team changes and admin boundaries. The browser suite exercises the Access page.
+
+- Standard-object defaults have optimistic locking. AI policy controls apply to workspace access, object permissions, individual fields, record types and individual records. Audit filters and verification return metadata and chain integrity only. Browser and member tests exercise these controls.

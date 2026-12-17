@@ -116,5 +116,21 @@ export function objectCommands(): CommandDefinition[] {
     },
   });
 
-  return [create, update, list];
+  // Standard columns are fixed. Workspace labels and sharing defaults live in the optional definition row.
+  const standardSettings = defineCommand({
+    ...admin, name:"object.configure_standard", kind:"update", humanOnly:true,
+    input:z.object({api_name:z.enum(STANDARD_OBJECTS),version:z.int().nonnegative(),label,sharing_default:z.enum(SHARING_DEFAULTS)}).strict(),
+    handler:async({db,actor},i)=>{
+      await assertTenantLanguage(db,{label:i.label});
+      const values=[i.api_name,JSON.stringify(i.label),i.sharing_default];
+      const result=i.version===0
+        ? await db.query(`insert into object_definitions(tenant_id,id,api_name,label,is_custom,sharing_default)
+            values($4,$5,$1,$2,false,$3) on conflict(tenant_id,api_name) do nothing returning *`,[...values,actor.tenantId,uuidv7()])
+        : await db.query(`update object_definitions set label=$2, sharing_default=$3,version=version+1
+            where api_name=$1 and not is_custom and version=$4 returning *`,[...values,i.version]);
+      if(!result.rows[0]) throw new TerrError("conflict","the object changed while you were editing it");
+      return result.rows[0];
+    }
+  });
+  return [create, update, list, standardSettings];
 }

@@ -110,5 +110,24 @@ export function dsrCommands(): CommandDefinition[] {
     },
   });
 
-  return [exportContact, erase, verify];
+  // A metadata-only timeline. The audit payload may contain both old and new customer data.
+  const list = defineCommand({
+    name:"audit.list", objectType:"audit", kind:"read", rbacAction:"admin", humanOnly:true, defaultPolicy:"auto",
+    input:z.object({
+      before:z.string().regex(/^[0-9]{1,18}$/).optional(), limit:z.int().min(1).max(100).default(40),
+      command:z.string().trim().max(120).optional(), actor_type:z.enum(["user","agent","oauth_client","api_token","system"]).optional(),
+      user_id:z.uuid().optional(), since:z.iso.datetime({offset:true}).optional(), until:z.iso.datetime({offset:true}).optional()
+    }).strict(),
+    handler:async({db},i)=>{
+      const {rows}=await db.query<{seq:string}>(`select seq, at, user_id, actor_type,
+        client_id is not null as via_client, agent_id is not null as via_agent, proposal_id, command, object_type, redacted_at
+        from audit_log where tenant_id=app.tenant_id()
+        and ($1::bigint is null or seq<$1) and ($2::text is null or strpos(lower(command),lower($2))>0)
+        and ($3::text is null or actor_type=$3) and ($4::uuid is null or user_id=$4)
+        and ($5::timestamptz is null or at>=$5) and ($6::timestamptz is null or at<$6)
+        order by seq desc limit $7`,[i.before,i.command,i.actor_type,i.user_id,i.since,i.until,i.limit+1]);
+      return {items:rows.slice(0,i.limit),next:rows.length>i.limit?String(rows[i.limit-1]!.seq):null};
+    }
+  });
+  return [exportContact, erase, verify, list];
 }

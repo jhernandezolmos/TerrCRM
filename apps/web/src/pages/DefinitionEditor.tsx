@@ -57,7 +57,7 @@ export function DefinitionEditor({object,item,objects,close}:{object?:string;ite
     const text=(key:string)=>String(data.get(key)??"").trim();
     const api_name=text("api_name");
     const input:Record<string,unknown>={label:{...item?.label,[locale]:text("label")},
-      ...(item?{id:item.id,version:item.version}:{api_name,...(object?{object}:{})})};
+      ...(item&&!object&&!item.is_custom?{api_name,version:item.version??0}:item?{id:item.id,version:item.version}:{api_name,...(object?{object}:{})})};
     setIssue("");
     if (object) {
       if (!item) input.type=type;
@@ -78,7 +78,7 @@ export function DefinitionEditor({object,item,objects,close}:{object?:string;ite
       }
       if(options || Object.keys(opts).length)input.options=opts;
     } else input.sharing_default=text("sharing");
-    void save(kind+(item?".update":".create"),input,()=>{
+    void save(item&&!object&&!item.is_custom?"object.configure_standard":kind+(item?".update":".create"),input,()=>{
       close();
       if(!object&&!item)void navigate("/admin/objects/"+api_name);
     });

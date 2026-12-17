@@ -113,6 +113,8 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
     ...(access.objects ? [{to:"/admin/objects",label:"Objects"}] : []),
     ...(access.pipelines ? [{to:"/admin/pipelines",label:"Pipelines"}] : []),
     ...(access.workspace ? [{to:"/admin/connections",label:"Connections"}] : []),
+    ...(access.policy ? [{to:"/admin/policy",label:"AI policy"}] : []),
+    ...(access.audit ? [{to:"/admin/audit",label:"Audit"}] : []),
   ] : SECTIONS;
   return (
     <>

@@ -179,3 +179,33 @@ describe("access administration",()=>{
     await fails(run(owner,"access.assign",{id:role.id,user_id,granted:true}),"validation_failed");
   });
 });
+
+describe("workspace controls",()=>{
+  it("applies standard-object sharing changes with a version check and keeps audit payloads private", async()=>{
+    const owner=await actor(OWNER);
+    const list=()=>result<{items:{api_name:string;version?:number;sharing_default:string}[]}>(owner,"object.list",{});
+    const account=async()=>(await list()).items.find(o=>o.api_name==="account")!;
+    const original=await account();
+    const settings={api_name:"account",version:original.version??0,label:{en:"Organizations"},sharing_default:"team_read"};
+    await result(owner,"object.configure_standard",settings);
+    expect(await account()).toMatchObject({sharing_default:"team_read",display_label:"Organizations"});
+    await fails(run(owner,"object.configure_standard",settings),"conflict");
+    const {id}=await result<{id:string}>(owner,"account.create",{name:"Private workspace test"});
+    expect(await result(owner,"ai_exclusion.get",{object:"account",id})).toMatchObject({excluded:false,editable:true});
+    await result(owner,"ai_exclusion.set",{object:"account",id,excluded:true});
+    expect(await result(owner,"ai_exclusion.get",{object:"account",id})).toMatchObject({excluded:true});
+    const first=await result<{items:{seq:string}[];next:string}>(owner,"audit.list",{limit:1});
+    expect(first.items).toHaveLength(1);
+    expect(first.items[0]).not.toHaveProperty("data");
+    expect(first.next).toBeTruthy();
+    const older=await result<{items:{seq:string}[]}>(owner,"audit.list",{before:first.next,limit:1});
+    expect(Number(older.items[0]?.seq)).toBeLessThan(Number(first.next));
+    const matches=await result<{items:{command:string}[]}>(owner,"audit.list",{command:"object.configure"});
+    expect(matches.items.map(r=>r.command)).toEqual(["object.configure_standard"]);
+    await fails(run({...owner,actorType:"oauth_client"},"audit.list",{}),"forbidden");
+    await fails(run({...owner,actorType:"agent",agentId:"omy"},"object.configure_standard",settings),"forbidden");
+    const rep={...owner,permissions:new Set(["account:read:own"] as const)};
+    await fails(run(rep,"audit.list",{}),"forbidden");
+    await fails(run(rep,"object.configure_standard",settings),"forbidden");
+  });
+});

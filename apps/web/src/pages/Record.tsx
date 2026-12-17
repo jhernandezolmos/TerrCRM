@@ -1,4 +1,5 @@
 import { customPatch, CustomProperties, RecordFields, useDescription } from "./RecordFields.js";
+import { RecordExclusion } from "./AdminPolicy.js";
 import { Share } from "./Share.js";
 import { useWrite } from "../write.js";
 import { StageHistory, NewDealPipeline } from "./Pipeline.js";
@@ -172,7 +173,7 @@ export function RecordPage(props: Context & { id:string; rows:Row[] }) {
       </header>
       {edit && <Editor {...props} row={row} close={() => setEdit(false)} />}
       <div className="record-grid">
-        <aside className="stack">{kind==="deal" && <StageHistory deal={row}/>}<section className="panel"><h2>Properties</h2><Properties row={row} object={object ?? kind} /></section><Share kind={kind} object={object} recordId={id}/><Related row={row} kind={kind}/></aside>
+        <aside className="stack">{kind==="deal" && <StageHistory deal={row}/>}<section className="panel"><h2>Properties</h2><Properties row={row} object={object ?? kind} /></section><Share kind={kind} object={object} recordId={id}/><RecordExclusion key={id} object={object??kind} id={id}/><Related row={row} kind={kind}/></aside>
         <div className="stack"><Timeline type="activity" target={target}/><Timeline type="task" target={target}/></div>
       </div>
     </>}

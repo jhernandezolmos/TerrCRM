@@ -5,5 +5,7 @@ export function adminAccess(me: Me) {
   const workspace = has("tenant");
   const objects = has("schema");
   const pipelines = has("pipeline");
-  return { access:me.permissions.includes("*:admin:all"), workspace, objects, pipelines, start: workspace ? "/admin" : objects ? "/admin/objects" : pipelines ? "/admin/pipelines" : null };
+  const policy=has("ai_policy") && (me.permissions.includes("schema:read:all") || me.permissions.includes("*:read:all"));
+  const audit=has("audit");
+  return { policy,audit, access:me.permissions.includes("*:admin:all"), workspace, objects, pipelines, start: workspace ? "/admin" : objects ? "/admin/objects" : pipelines ? "/admin/pipelines" : policy ? "/admin/policy" : audit ? "/admin/audit" : null };
 }

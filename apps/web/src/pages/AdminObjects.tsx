@@ -17,7 +17,7 @@ function Fields({item,objects}:{item:Metadata;objects:Metadata[]}) {
   return <section className="stack">
     <Link to="/admin/objects">← All objects</Link>
     <div className="toolbar"><h1>{objectTitle(item)}</h1>
-      {item.id && <button className="quiet" disabled={!!edit} onClick={()=>setEdit(item)}>Edit object</button>}
+      <button className="quiet" disabled={!!edit} onClick={()=>setEdit(item)}>Edit object</button>
       {records && schema.data && <Link to={records}>View records in CRM</Link>}</div>
     <div className="toolbar"><h2>Fields</h2><button className="button" disabled={!!edit} onClick={()=>setEdit("new")}>New field</button></div>
     {edit && <DefinitionEditor objects={objects} object={edit==="new"||edit.type?item.api_name:undefined}
