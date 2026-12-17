@@ -941,3 +941,10 @@ export const taskNotifications = pgTable("task_notifications", {
   remindAt: ts("remind_at").notNull(),
   readAt: ts("read_at"),
 }, t => [primaryKey({ columns: [t.tenantId,t.id] })]);
+
+// 0029 Record page layouts
+export const recordLayouts = pgTable("record_layouts",{
+  tenantId:uuid("tenant_id").notNull(), id:uuid("id").notNull(), objectType:text("object_type").notNull(),
+  recordTypeId:uuid("record_type_id"),sections:jsonb("sections").notNull(),panels:text("panels").array().notNull(),
+  version:integer("version").notNull().default(1),updatedAt:ts("updated_at").notNull().defaultNow()
+}, t=>[primaryKey({columns:[t.tenantId,t.id]})]);

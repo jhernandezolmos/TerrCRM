@@ -21,3 +21,5 @@ Record evidence as each workflow is verified. A page alone does not demonstrate 
 - Access configuration uses the existing permission tables. The member integration suite checks effective field visibility across grants and revocation, conflicts, team changes and admin boundaries. The browser suite exercises the Access page.
 
 - Standard-object defaults have optimistic locking. AI policy controls apply to workspace access, object permissions, individual fields, record types and individual records. Audit filters and verification return metadata and chain integrity only. Browser and member tests exercise these controls.
+
+- Layout editor and rendering are exercised by the browser suite. Member tests check the fallback for a record type, optimistic version checks, field restrictions, absent context and cross-tenant access. A layout controls presentation. Field rules enforce access.

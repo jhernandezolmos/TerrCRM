@@ -4,7 +4,7 @@
  * password); only owners make or remove owners; a tenant always keeps one; agents and non-admins are refused.
  */
 import type { ActorContext, CommandOutcome, CommandServices } from "@terr/core";
-import { createTenant, grantPlatformAdmin, loadActor, migrate, runCommand, setTenantLimit } from "@terr/db";
+import { createTenant, grantPlatformAdmin, loadActor, migrate, withActor, runCommand, setTenantLimit } from "@terr/db";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { domainRegistry } from "../src/index.js";
@@ -207,5 +207,35 @@ describe("workspace controls",()=>{
     const rep={...owner,permissions:new Set(["account:read:own"] as const)};
     await fails(run(rep,"audit.list",{}),"forbidden");
     await fails(run(rep,"object.configure_standard",settings),"forbidden");
+  });
+});
+
+describe("record layouts",()=>{
+  it("isolates layout writes, filters field names, checks versions and falls back by record type",async()=>{
+    const owner=await actor(OWNER);
+    const input={object:"account",sections:[{title:"Overview",fields:["name","phone"]}],panels:["tasks"],version:0};
+    const layout=await result<{id:string;version:number}>(owner,"layout.save",input);
+    expect(layout.version).toBe(1);
+    await fails(run(owner,"layout.save",input),"conflict");
+    const updated=await result<{id:string;version:number}>(owner,"layout.save",{...input,...layout,panels:["activities"]});
+    await fails(run(owner,"layout.save",{...input,...layout}),"conflict");
+    await fails(run(owner,"layout.save",{...input,...updated,sections:[{title:"Bad",fields:["id"]}]}),"validation_failed");
+    const rep:ActorContext={...owner,permissions:new Set(["account:read:own"]),fieldRules:new Map([["account.phone","hidden"]])};
+    const view=await result(rep,"layout.get",{object:"account",record_type_id:id(123)});
+    expect(view).toMatchObject({inherited:true,layout:{panels:["activities"],sections:[{title:"Overview",fields:["name"]}]}});
+    await fails(run(rep,"layout.save",input),"forbidden");
+    await fails(run({...owner,actorType:"agent",agentId:"omy"},"layout.get",{object:"account"}),"forbidden");
+    expect((await app.query("select id from record_layouts")).rows).toHaveLength(0);
+    const other=await createTenant(system,OWNER,{name:"Other layouts",ownerUserId:OWNER});
+    await withActor(app,{...owner,tenantId:other},async db=>{
+      expect((await db.query("select id from record_layouts")).rows).toHaveLength(0);
+    });
+    await expect(withActor(app,owner,db=>db.query(`insert into record_layouts(tenant_id,id,object_type,sections,panels)
+      values($1,$2,'account','[]','{}')`,[other,id(123)]))).rejects.toMatchObject({code:"42501"});
+    await expect(withActor(app,rep,db=>db.query(`insert into record_layouts(tenant_id,id,object_type,sections,panels)
+      values($1,$2,'contact','[]','{}')`,[tenant,id(125)]))).rejects.toMatchObject({code:"42501"});
+    await fails(run(owner,"layout.reset",layout),"conflict");
+    await result(owner,"layout.reset",updated);
+    expect(await result(owner,"layout.get",{object:"account"})).toMatchObject({layout:null});
   });
 });

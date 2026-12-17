@@ -5,6 +5,7 @@ import { read } from "../api.js";
 import { DefinitionEditor, title as objectTitle, type Metadata } from "./DefinitionEditor.js";
 import { ErrorState, Loading } from "../ui/states.js";
 import { labelOf } from "./record-data.js";
+import { LayoutEditor } from "./Layouts.js";
 import { RecordTypes } from "./RecordTypes.js";
 import { useDescription } from "./RecordFields.js";
 
@@ -34,6 +35,7 @@ function Fields({item,objects}:{item:Metadata;objects:Metadata[]}) {
           <td>{def && <button className="quiet" disabled={!!edit} onClick={()=>setEdit(def)} aria-label={"Edit "+(f.display_label||f.api_name)}>Edit</button>}</td>
         </tr>})}</tbody>
       </table></div>}
+    <LayoutEditor object={item.api_name}/>
     <RecordTypes object={item.api_name} fields={defs.data?.items??[]}/>
   </section>;
 }

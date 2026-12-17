@@ -213,3 +213,29 @@ test("configure standard sharing and AI limits, check record privacy and audit h
   await page.getByRole("button",{name:"Verify audit chain"}).click();
   await expect(page.getByText(/Verified .* entries/)).toBeVisible();
 });
+
+test("page layout saves field order and panel choices, renders in CRM and resets",async({page})=>{
+  await page.goto("/admin/objects/account");
+  await page.getByText("Edit layout",{exact:true}).click();
+  await page.getByRole("textbox",{name:"Section title"}).fill("Company details");
+  await page.getByRole("button",{name:"Remove Phone from section",exact:true}).click();
+  await page.getByRole("button",{name:"Add section",exact:true}).click();
+  await page.getByRole("textbox",{name:"Section title"}).last().fill("Call the office");
+  await page.getByRole("combobox",{name:"Add a field"}).last().selectOption("phone");
+  await page.getByRole("button",{name:"Move section 2 up"}).click();
+  await page.getByRole("checkbox",{name:"Tasks",exact:true}).uncheck();
+  await page.getByRole("button",{name:"Preview layout"}).click();
+  await expect(page.locator(".layout-preview h3").first()).toHaveText("Call the office");
+  await page.getByRole("button",{name:"Save layout"}).click();
+  await expect(page.getByRole("button",{name:"Reset layout",exact:true})).toBeVisible();
+  await page.goto("/accounts");
+  await page.getByRole("link",{name:"Sample Reject",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Call the office"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Add task"})).toHaveCount(0);
+  await page.goto("/admin/objects/account");
+  await page.getByText("Edit layout",{exact:true}).click();
+  await page.getByRole("button",{name:"Reset layout"}).click();
+  await page.getByRole("button",{name:"Confirm reset"}).click();
+  await expect(page.getByRole("textbox",{name:"Section title"})).toHaveCount(1);
+  await expect(page.getByRole("textbox",{name:"Section title"})).toHaveValue("Details");
+});

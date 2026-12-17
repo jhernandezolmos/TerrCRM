@@ -479,3 +479,10 @@ input[type=checkbox] { width: 18px; min-height: 18px; vertical-align: middle; ac
 
 .access-member { border-top: 1px solid var(--line,#e1e4ee); padding-block-start: 12px; }
 .access-member button { margin-inline-start: auto; }
+
+.field-order { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,285px),1fr)); gap: 8px; }
+.field-order .toolbar { border: 1px solid var(--line,#e1e4ee); border-radius: 8px; padding: 6px 10px; }
+.field-order .toolbar > :first-child { flex: 1 1 95px; overflow-wrap: anywhere; }
+.order-buttons { display: inline-flex; gap: 3px; }
+.order-buttons .quiet { padding-inline: 8px; min-width: 32px; }
+.layout-preview .form-grid span { padding-block: 8px; border-bottom: 1px solid var(--line,#e1e4ee); }

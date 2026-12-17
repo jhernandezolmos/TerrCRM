@@ -1,4 +1,5 @@
 import { customPatch, CustomProperties, RecordFields, useDescription } from "./RecordFields.js";
+import { useLayout } from "./Layouts.js";
 import { RecordExclusion } from "./AdminPolicy.js";
 import { Share } from "./Share.js";
 import { useWrite } from "../write.js";
@@ -117,7 +118,17 @@ function Timeline({ type, target }: { type: "task" | "activity"; target: { objec
   </section>;
 }
 
-function Properties({ row, object }: { row: Row; object: string }) {
+export function Properties({ row, object, sections }: { row: Row; object: string;sections?:{title:string;fields:string[]}[] }) {
+  if(sections){
+    const custom=(row.custom??{}) as Record<string,unknown>;
+    return <div className="stack">{sections.map((s,i)=>{
+      const fields=s.fields.filter(k=>Object.hasOwn(row,k)||Object.hasOwn(custom,k));
+      if(!fields.length)return null;
+      return <section key={i}><h3>{s.title}</h3><dl>{fields.map(k=>Object.hasOwn(custom,k)?
+        <CustomProperties key={k} object={object} values={{[k]:custom[k]}}/>:
+        <div key={k}><dt>{labelOf(k)}</dt><dd>{show(row[k])}</dd></div>)}</dl></section>;
+    })}</div>;
+  }
   return <dl>{Object.entries(row).filter(([k,v]) => v != null && !["custom","tenant_id","id","version","search","search_rank","created_by","updated_by","owner_id"].includes(k) && show(v)!=="{}")
     .map(([k,v]) => <div key={k}><dt>{labelOf(k)}</dt><dd>{show(v)}</dd></div>)}
     {row.custom && typeof row.custom==="object" && Object.keys(row.custom).length>0 ?
@@ -152,6 +163,10 @@ export function RecordPage(props: Context & { id:string; rows:Row[] }) {
   const navigate = useNavigate();
   const { save,busy,feedback } = useWrite();
   const result = useQuery({ queryKey:["detail",kind,object,id], queryFn: () => read<Row>(kind+".get",{object,id}), enabled:id!=="new" });
+  const recordType=result.data?.record_type_id;
+  const layout=useLayout(object??kind,typeof recordType==="string"?recordType:undefined,!!result.data);
+  const page=layout.data?.layout;
+  const panels=page?.panels??["activities","tasks","related"];
   const back = base+query;
   if (id==="new") return <Editor {...props} close={() => navigate(back)} />;
   const index = rows.findIndex(r => r.id===id);
@@ -172,10 +187,11 @@ export function RecordPage(props: Context & { id:string; rows:Row[] }) {
         {feedback}
       </header>
       {edit && <Editor {...props} row={row} close={() => setEdit(false)} />}
-      <div className="record-grid">
-        <aside className="stack">{kind==="deal" && <StageHistory deal={row}/>}<section className="panel"><h2>Properties</h2><Properties row={row} object={object ?? kind} /></section><Share kind={kind} object={object} recordId={id}/><RecordExclusion key={id} object={object??kind} id={id}/><Related row={row} kind={kind}/></aside>
-        <div className="stack"><Timeline type="activity" target={target}/><Timeline type="task" target={target}/></div>
-      </div>
+      {layout.isError && <ErrorState error={layout.error} title="Could not load the workspace layout"/>}
+      {layout.isPending ? <Loading/> : <div className={panels.some(p=>p==="activities"||p==="tasks")?"record-grid":"stack"}>
+        <aside className="stack">{kind==="deal" && <StageHistory deal={row}/>}<section className="panel"><h2>Properties</h2><Properties row={row} object={object ?? kind} sections={page?.sections} /></section><Share kind={kind} object={object} recordId={id}/><RecordExclusion key={id} object={object??kind} id={id}/>{panels.includes("related") && <Related row={row} kind={kind}/>}</aside>
+        <div className="stack">{panels.map(p=>p==="activities"||p==="tasks"?<Timeline key={p} type={p==="tasks"?"task":"activity"} target={target}/>:null)}</div>
+      </div>}
     </>}
   </section>;
 }
