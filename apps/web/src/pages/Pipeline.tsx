@@ -76,3 +76,13 @@ export function Board() {
       <div className="board">{pipeline.stages.map(stage => <Column key={stage.id} stage={stage} pipeline={pipeline}/>)}</div>}
   </section>;
 }
+
+export function NewDealPipeline() {
+  const pipelines=usePipelines();
+  if(pipelines.isError)return <ErrorState error={pipelines.error}/>;
+  if(pipelines.isPending)return <Loading/>;
+  return <label>Pipeline<select name="pipeline_id" defaultValue="">
+    <option value="">Record type or workspace default</option>
+    {pipelines.data.items.map(p=><option key={p.id} value={p.id} disabled={!p.stages.some(s=>s.kind==="open")}>{p.display_label}</option>)}
+  </select></label>;
+}

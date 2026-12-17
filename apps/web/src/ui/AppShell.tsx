@@ -110,6 +110,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
   const sections = admin ? [
     ...(access.workspace ? [{to:"/admin",label:"Workspace"},{to:"/admin/members",label:"Members"}] : []),
     ...(access.objects ? [{to:"/admin/objects",label:"Objects"}] : []),
+    ...(access.pipelines ? [{to:"/admin/pipelines",label:"Pipelines"}] : []),
     ...(access.workspace ? [{to:"/admin/connections",label:"Connections"}] : []),
   ] : SECTIONS;
   return (

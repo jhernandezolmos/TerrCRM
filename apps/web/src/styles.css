@@ -471,3 +471,8 @@ input[type=checkbox] { width: 18px; min-height: 18px; vertical-align: middle; ac
 .choices { min-width: 0; border: 1px solid var(--terr-color-border-subtle); border-radius: var(--terr-radius-control); }
 .choices .toolbar > input { flex: 1 1 150px; }
 .catalog td:last-child, .catalog th:last-child { min-width: 90px; }
+.stage-line { border-top: 1px solid var(--terr-color-border-subtle); padding-top: var(--terr-space-3); }
+.stage-line strong { margin-right: auto; }
+.checks { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,210px),1fr)); gap: var(--terr-space-3); padding-block: var(--terr-space-3); }
+.admin-page summary { cursor:pointer; font-weight:var(--terr-weight-medium); }
+.admin-page .admin-links { grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); }

@@ -107,3 +107,36 @@ test("object manager preserves stored choice values and updates the business for
   await expect(page.getByLabel("Status",{exact:true}).locator('option[value="open"]')).toHaveText("Available");
   await expect(page.getByLabel("Status",{exact:true}).locator('option[value="booked"]')).toHaveText("Booked");
 });
+
+test("configure a pipeline and assign a deal type",async({page})=>{
+  await page.goto("/admin/pipelines");
+  await page.getByText("New pipeline",{exact:true}).click();
+  await page.getByLabel("Display label").fill("Partnerships");
+  await page.getByLabel("API name",{exact:true}).fill("partnerships");
+  await page.getByText("Save pipeline",{exact:true}).click();
+  const pipeline=page.locator("article").filter({hasText:"Partnerships"});
+  await pipeline.getByText("Add stage").click();
+  await pipeline.getByLabel("Display label").fill("In review");
+  await pipeline.getByLabel("API name",{exact:true}).fill("review");
+  await pipeline.getByLabel("Probability (%)").fill("30");
+  await pipeline.getByText("Save stage").click();
+  await expect(pipeline.getByText("Open · 30%")).toBeVisible();
+  await pipeline.getByText("Edit stage").click();
+  await pipeline.getByLabel("Probability (%)").fill("40");
+  await pipeline.getByText("Save stage").click();
+  await expect(pipeline.getByText("Open · 40%")).toBeVisible();
+  await page.goto("/admin/objects/deal");
+  await page.getByText("New record type").click();
+  await page.getByLabel("Type label").fill("Partner deal");
+  await page.getByLabel("API name",{exact:true}).fill("partner_deal");
+  await page.getByRole("combobox",{name:"Pipeline",exact:true}).selectOption({label:"Partnerships"});
+  await page.getByText("Save record type").click();
+  const type=page.locator("article").filter({hasText:"Partner deal"});
+  await type.getByText("Assignments (0)").click();
+  await type.getByLabel("Role or permission set API name").fill("sales_rep");
+  await type.getByText("Assign",{exact:true}).click();
+  await expect(type.getByText("Assignments (1)")).toBeVisible();
+  await page.goto("/deals/new");
+  await expect(page.getByRole("combobox",{name:"Pipeline",exact:true}).locator("option").filter({hasText:"Partnerships"})).toHaveCount(1);
+  await expect(page.getByRole("combobox",{name:"Record type"}).locator("option").filter({hasText:"Partner deal"})).toHaveCount(1);
+});

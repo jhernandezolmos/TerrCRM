@@ -1,7 +1,7 @@
 import { customPatch, CustomProperties, RecordFields, useDescription } from "./RecordFields.js";
 import { Share } from "./Share.js";
 import { useWrite } from "../write.js";
-import { StageHistory } from "./Pipeline.js";
+import { StageHistory, NewDealPipeline } from "./Pipeline.js";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
@@ -57,6 +57,7 @@ function Editor({ kind, object, base, query, row, close }: Context & { row?: Row
       const value = String(data.get(k) ?? "").trim();
       if (value !== initial(k)) changes[k] = value || null;
     }
+    if (!original && kind==="deal" && data.get("pipeline_id")) changes.pipeline_id=data.get("pipeline_id");
     const custom = customPatch(schema,data,touched.current);
     if (Object.keys(custom).length) changes.custom=custom;
     if (data.has("record_type_id") && data.get("record_type_id")!==typeId) changes.record_type_id=data.get("record_type_id") || null;
@@ -76,6 +77,7 @@ function Editor({ kind, object, base, query, row, close }: Context & { row?: Row
       <label key={k}>{labelOf(k)}{k === "description" ? <textarea name={k} defaultValue={initial(k)} /> :
         <input name={k} type={k.endsWith("date") ? "date" : k === "email" ? "email" : "text"}
           required={k==="name" || k==="last_name"} defaultValue={initial(k)} />}</label>)}</div>
+    {!original && kind==="deal" && <NewDealPipeline/>}
     <RecordFields description={schema} values={(original?.custom ?? {}) as Record<string,unknown>} typeId={typeId}/>
     {feedback}
     {!!invalid.length && <p role="alert">Check {invalid.map(f => f.display_label ?? labelOf(f.api_name)).join(", ")}.</p>}

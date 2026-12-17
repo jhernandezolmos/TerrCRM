@@ -69,6 +69,8 @@ export function WorkspaceSettings({connections=false}:{connections?:boolean}) {
       <Link to="/admin/members" className="panel"><strong>Manage members</strong><span>Invite people and assign roles.</span></Link>
       {access.state==="ready" && adminAccess(access.me).objects &&
         <Link to="/admin/objects" className="panel"><strong>Configure objects</strong><span>Browse fields and extend your CRM.</span></Link>}
+      {access.state==="ready" && adminAccess(access.me).pipelines &&
+        <Link to="/admin/pipelines" className="panel"><strong>Configure pipelines</strong><span>Set stages, probabilities and entry rules.</span></Link>}
       <Link to="/admin/connections" className="panel"><strong>Manage connections</strong><span>Set MCP access and review your apps.</span></Link>
     </div>
     {form}</section>;

@@ -22,3 +22,5 @@ D2 follow-up (2026-12-16) — Authenticator enrollment renders a QR code locally
 | E Omy + LLM routing | ⬜ | Provider, mock, budget guard, breaker, run state machine exist. |
 | P Terr Pages (D6, D8) | ⬜ | AI-drafted pages, widgets and actions with live data (D6, D8), human publish and placement; `omy-page-builder` agent; design in [pages.md](pages.md). Sandbox isolation browser tests (spike 6) block acceptance. |
 | S Sandboxes + change sets (D11) | ⬜ | Configuration-only sandboxes, three-way change sets with conflicts and rollback, tenant switcher; design in [tenancy-and-sandboxes.md](tenancy-and-sandboxes.md). Config bundles, templates and the platform operator land in B. |
+
+Pipeline and type configuration (2026-12-16) — Admin can configure pipelines, stages, required fields and record types with permission set assignments. New deals can select a pipeline.

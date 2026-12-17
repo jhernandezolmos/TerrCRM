@@ -90,7 +90,7 @@ test("create and finish a personal task at home",async({page})=>{
 for (const width of [390,768,1440]) {
   test("record layouts fit "+width+"px",async({page},testInfo)=>{
     await page.setViewportSize({width,height:900});
-    for (const url of ["/accounts","/contacts/new","/deals?board=default","/approvals","/admin","/admin/members","/admin/objects","/admin/objects/account","/connections"]) {
+    for (const url of ["/accounts","/contacts/new","/deals?board=default","/approvals","/admin","/admin/members","/admin/objects","/admin/objects/account","/admin/pipelines","/connections"]) {
       await page.goto(url);
       await expect(page.locator("main").getByRole("heading").first()).toBeVisible();
       await expect(page.locator("main [aria-busy=true]")).toHaveCount(0);
