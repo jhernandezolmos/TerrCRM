@@ -1,26 +1,20 @@
 import { RecordIcon } from "../ui/RecordIcon.js";
 import { useAccess } from "../session.js";
-import { customPatch, CustomProperties, RecordFields, useDescription } from "./RecordFields.js";
+import { StandardFields, standardPatch } from "./StandardFields.js";
+import { chosenType, TypeSelector, customPatch, CustomProperties, RecordFields, useDescription } from "./RecordFields.js";
 import { WorkForm } from "./WorkForm.js";
 import { useLayout } from "./Layouts.js";
 import { RecordExclusion } from "./AdminPolicy.js";
 import { Share } from "./Share.js";
 import { useWrite } from "../write.js";
-import { StageHistory, NewDealPipeline } from "./Pipeline.js";
+import { StageHistory, NewDealPipeline, usePipelines } from "./Pipeline.js";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { Lookup,ReferenceValue,recordPath } from "./Lookup.js";
+import { ReferenceValue,recordPath } from "./Lookup.js";
 import { ApiError, read } from "../api.js";
 import { ErrorState, Loading } from "../ui/states.js";
 import { allowedAction, displayValue, formattedDate, labelOf, show, titleOf, type Kind, type List, type Row } from "./record-data.js";
-
-const fields = {
-  account: ["name","website","industry","phone","country","description"],
-  contact: ["first_name","last_name","title","email","phone","mobile","account_id","linkedin_url"],
-  deal: ["name","account_id","amount","currency","close_date","next_step","next_step_date","description"],
-  record: ["name"],
-};
 
 interface Context { kind: Kind; object: string | undefined; base: string; query: string }
 function Editor({ kind, object, base, query, row, close }: Context & { row?: Row; close: () => void }) {
@@ -28,6 +22,9 @@ function Editor({ kind, object, base, query, row, close }: Context & { row?: Row
   const navigate = useNavigate();
   const {state}=useLocation();
   const [original] = useState(row);
+  const [pickedType,pickType]=useState(String(original?.record_type_id??""));
+  const access=useAccess();
+  const canRead=(obj:string)=>access.state==="ready"&&allowedAction(access.me.permissions,obj,"read");
   const [hint,setHint] = useState("");
   const [edited,setEdited]=useState(false);
   const confirmDuplicate=useRef(false);
@@ -38,20 +35,21 @@ function Editor({ kind, object, base, query, row, close }: Context & { row?: Row
   if (description.isPending) return <Loading label="Loading fields…" />;
   if (description.isError) return <ErrorState error={description.error} action={<button className="quiet" onClick={close}>Cancel</button>} />;
   const schema = description.data;
-  const allowed = new Set(schema.fields.filter(f => !f.custom && f.access==="edit").map(f=>f.api_name));
-  const keys = fields[kind].filter(k => allowed.has(k) && (!original || k in original));
+  const allowed = new Set(schema.fields.filter(f => !f.custom && f.access==="edit" && (!original || Object.hasOwn(original,f.api_name))).map(f=>f.api_name));
+  const type=chosenType(schema,pickedType,!original);
+  const required=type?.required_fields??[];
   const typeId = String(original?.record_type_id ?? "");
   const invalid = failure instanceof ApiError && failure.kind==="validation" && Array.isArray(failure.details)
-    ? schema.fields.filter(f => f.custom && (failure.details as unknown[]).some(issue =>
+    ? schema.fields.filter(f => (failure.details as unknown[]).some(issue =>
       typeof issue==="string" && issue.startsWith(f.api_name+":"))) : [];
-  const initial = (k: string) => String(original?.[k] ?? "").slice(0,k.endsWith("date") ? 10 : undefined);
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    const changes: Record<string,unknown> = {};
-    for (const k of keys) {
-      const value = String(data.get(k) ?? "").trim();
-      if (value !== initial(k)) changes[k] = value || null;
+    const changes=standardPatch(kind,data,allowed,touched.current,original);
+    if(changes.parent_account_id&&changes.parent_account_id===original?.id)return setHint("Choose another account as the parent.");
+    if((changes.annual_revenue??original?.annual_revenue)&&changes.annual_revenue!==null&&
+        (changes.annual_revenue_currency===null||!(changes.annual_revenue_currency||original?.annual_revenue_currency))&&allowed.has("annual_revenue_currency")){
+      return setHint("Enter the three-letter currency for annual revenue in Company details.");
     }
     if (!original && kind==="deal" && data.get("pipeline_id")) changes.pipeline_id=data.get("pipeline_id");
     const custom = customPatch(schema,data,touched.current);
@@ -67,17 +65,18 @@ function Editor({ kind, object, base, query, row, close }: Context & { row?: Row
   }
   return <form className="panel stack record-editor" onSubmit={submit} onChange={event => {
     setEdited(true);
+    setHint("");
     const name = event.target.getAttribute("name");
-    if (name?.startsWith("custom.")) touched.current.add(name.replace(/\.currency$/, ""));
+    if (name) touched.current.add(name.replace(/\.currency$/, ""));
   }}>
     <h2>{original ? "Edit details" : "New " + (object ?? kind)}</h2>
-    <div className="form-grid record-fields">{keys.map(k => k === "account_id" ?
-      <Lookup object="account" name={k} label="Account" key={k} value={initial(k)} required={kind==="deal"} /> :
-      <label key={k} className={k==="description"?"full-field":undefined}>{labelOf(k)}{k === "description" ? <textarea name={k} defaultValue={initial(k)} /> :
-        <input name={k} type={k.endsWith("date") ? "date" : k === "email" ? "email" : "text"}
-          required={k==="name" || k==="last_name"} defaultValue={initial(k)} />}</label>)}</div>
-    {!original && kind==="deal" && <NewDealPipeline/>}
-    <RecordFields description={schema} values={(original?.custom ?? {}) as Record<string,unknown>} typeId={typeId}/>
+    <div className="form-grid record-fields type-row">
+      <TypeSelector description={schema} creating={!original} typeId={pickedType} change={pickType}
+        pipelineId={typeof original?.pipeline_id==="string"?original.pipeline_id:undefined}/>
+      {!original&&kind==="deal"&&allowed.has("pipeline_id")&&canRead("pipeline")&&<NewDealPipeline fixed={type?.pipeline_id??null}/>}
+    </div>
+    <StandardFields kind={kind} original={original} allowed={allowed} required={required} directory={canRead("schema")}/>
+    <RecordFields description={schema} values={(original?.custom ?? {}) as Record<string,unknown>} typeId={pickedType} creating={!original} external/>
     {duplicate?<section className="stack duplicate-review" role="alert">
       <h3>Possible duplicate</h3>
       <p>Review existing matches before creating another {kind}.</p>
@@ -88,7 +87,7 @@ function Editor({ kind, object, base, query, row, close }: Context & { row?: Row
         try{e.currentTarget.form?.requestSubmit();}finally{confirmDuplicate.current=false;}
       }}>Create separate {kind} anyway</button></div>
     </section>:!edited&&feedback}
-    {!!invalid.length && <p role="alert">Check {invalid.map(f => f.display_label ?? labelOf(f.api_name)).join(", ")}.</p>}
+    {!!invalid.length && <p role="alert">Check {invalid.map(f => f.display_label ?? labelOf(f.api_name.replace(/_id$/,""))).join(", ")}.</p>}
     {hint && <p role="alert">{hint}</p>}
     <div className="toolbar editor-actions"><button className="button" disabled={busy||!!duplicate}>{busy?"Saving…":"Save changes"}</button>
       <button className="quiet" type="button" disabled={busy} onClick={close}>Cancel</button></div>
@@ -144,7 +143,20 @@ function Timeline({ type, target, permissions }: {
   </section>;
 }
 
-function Value({name,value}:{name:string;value:unknown}){
+function PipelineLabel({name,id}:{name:string;id:string}){
+  const pipelines=usePipelines();
+  const options=pipelines.data?.items??[];
+  const label=name==="pipeline_id"?options.find(p=>p.id===id)?.display_label:options.flatMap(p=>p.stages).find(s=>s.id===id)?.display_label;
+  return <>{label??(pipelines.isPending?"Loading…":"Unavailable")}</>;
+}
+function TypeLabel({object,id}:{object:string;id:string}){
+  const schema=useDescription(object);
+  return <>{schema.data?.record_types.find(t=>t.id===id)?.display_label??(schema.isPending?"Loading…":"Unavailable")}</>;
+}
+function Value({name,value,object}:{name:string;value:unknown;object:string}){
+  if(name==="record_type_id"&&typeof value==="string")return <TypeLabel object={object} id={value}/>;
+  if((name==="stage_id"||name==="pipeline_id")&&typeof value==="string")return <PipelineLabel name={name} id={value}/>;
+  if(name==="lawful_basis"&&typeof value==="string")return <>{labelOf(value)}</>;
   const targets:Record<string,string>={account_id:"account",parent_account_id:"account",owner_id:"$user",team_id:"$team",assignee_id:"$user"};
   const target=targets[name];
   if(target&&typeof value==="string")return <ReferenceValue object={target} id={value}/>;
@@ -161,11 +173,11 @@ export function Properties({ row, object, sections }: { row: Row; object: string
       if(!fields.length)return null;
       return <section key={i}><h3>{s.title}</h3><dl>{fields.map(k=>Object.hasOwn(custom,k)?
         <CustomProperties key={k} object={object} values={{[k]:custom[k]}}/>:
-        <div key={k}><dt>{labelOf(k.replace(/_id$/,""))}</dt><dd><Value name={k} value={row[k]}/></dd></div>)}</dl></section>;
+        <div key={k}><dt>{labelOf(k.replace(/_id$/,""))}</dt><dd><Value object={object} name={k} value={row[k]}/></dd></div>)}</dl></section>;
     })}</div>;
   }
   return <dl>{Object.entries(row).sort(([a],[b])=>Number(a.endsWith("_at"))-Number(b.endsWith("_at"))).filter(([k,v]) => v != null && !["custom","tenant_id","id","version","search","search_rank","created_by","updated_by","owner_id","object_type"].includes(k) && show(v)!=="{}")
-    .map(([k,v]) => <div key={k}><dt>{labelOf(k.replace(/_id$/,""))}</dt><dd><Value name={k} value={v}/></dd></div>)}
+    .map(([k,v]) => <div key={k}><dt>{labelOf(k.replace(/_id$/,""))}</dt><dd><Value object={object} name={k} value={v}/></dd></div>)}
     {row.custom && typeof row.custom==="object" && Object.keys(row.custom).length>0 ?
       <CustomProperties object={object} values={row.custom as Record<string,unknown>}/> : null}
   </dl>;
@@ -213,7 +225,7 @@ export function RecordPage(props: Context & { id:string; rows:Row[] }) {
   const page=layout.data?.layout;
   const panels=page?.panels??["activities","tasks","related"];
   const back = base+query;
-  const areas=panels.filter(p=>p==="activities"||p==="tasks");
+  const areas=panels.filter(p=>p==="activities"&&allowedAction(permissions,"activity","read")||p==="tasks"&&allowedAction(permissions,"task","read"));
   const source=(state as {fromRecord?:{path:string;state:unknown}}|null)?.fromRecord;
   const from=source&&typeof source.path==="string"&&/^\/(accounts|contacts|deals)\//.test(source.path)?source:undefined;
   useEffect(()=>{
@@ -236,7 +248,7 @@ export function RecordPage(props: Context & { id:string; rows:Row[] }) {
   if (id==="new") return <section className="stack record-detail new-record">{navigation}
     {can("create")?<Editor {...props} close={() => navigate(back,{state})}/>:<p role="alert">You do not have permission to create this record.</p>}
   </section>;
-  return <section className="stack record-detail">
+  return <section className={"stack record-detail"+(edit?" editing-record":"")}>
     {navigation}
     {result.isError ? <ErrorState error={result.error} /> : !row ? <Loading /> : <>
       <header className="panel record-heading">
@@ -265,9 +277,9 @@ export function RecordPage(props: Context & { id:string; rows:Row[] }) {
       </header>
       {edit && <Editor {...props} row={row} close={() => setEdit(false)} />}
       {layout.isError && <ErrorState error={layout.error} title="Could not load the workspace layout"/>}
-      {layout.isPending ? <Loading/> : <div className={"record-grid"+(!areas.length?" no-timeline":"")}>
+      {layout.isPending ? <Loading/> : <div hidden={edit} className={"record-grid"+(!areas.length?" no-timeline":"")}>
         <aside className="stack record-properties" id="properties" tabIndex={-1}>
-          {kind==="deal" && <StageHistory deal={row}/>}
+          {kind==="deal"&&allowedAction(permissions,"pipeline","read")&&<StageHistory deal={row}/>}
           <section className="panel"><h2>Properties</h2><Properties row={row} object={object ?? kind} sections={page?.sections} /></section>
         </aside>
         {!!areas.length&&<div className="stack record-stream">{areas.map(p=>

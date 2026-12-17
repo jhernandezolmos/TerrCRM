@@ -4,17 +4,20 @@ import { Link, useSearchParams } from "react-router";
 import { read } from "../api.js";
 import { EmptyState, ErrorState, Loading } from "../ui/states.js";
 import { useWrite } from "../write.js";
-import { titleOf, type List, type Row } from "./record-data.js";
+import { useAccess } from "../session.js";
+import { allowedAction, titleOf, type List, type Row } from "./record-data.js";
 
 interface Stage { id:string; display_label:string; kind:string }
 interface Pipeline { id:string; display_label:string; is_default:boolean; stages:Stage[] }
-function usePipelines() {
+export function usePipelines() {
   return useQuery({ queryKey:["pipelines"], queryFn: () => read<{ items:Pipeline[] }>("pipeline.list") });
 }
 
 function StageMenu({ deal, pipeline }: { deal:Row; pipeline:Pipeline }) {
   const [stage,setStage] = useState(String(deal.stage_id));
   const { busy,save,feedback } = useWrite();
+  const access=useAccess();
+  if(access.state!=="ready"||!allowedAction(access.me.permissions,"deal","update")||!deal.stage_id)return null;
   const lost = pipeline.stages.find(s => s.id===stage)?.kind==="lost";
   return <form className="stack" onSubmit={e => {
     e.preventDefault();
@@ -68,7 +71,7 @@ export function Board() {
   if (pipelines.isPending) return <Loading/>;
   const items = pipelines.data.items;
   const pipeline = items.find(p => p.id===params.get("board")) ?? items.find(p => p.is_default) ?? items[0];
-  return <section className="stack"><div className="toolbar"><h1>Pipeline</h1><Link to="/deals">List view</Link>
+  return <section className="stack record-list"><div className="toolbar"><h1>Pipeline</h1><Link className="quiet" to="/deals">List view</Link>
     {pipeline && <select aria-label="Pipeline" value={pipeline.id} onChange={e => set({board:e.target.value})}>
       {items.map(p => <option key={p.id} value={p.id}>{p.display_label}</option>)}
     </select>}</div>
@@ -77,12 +80,12 @@ export function Board() {
   </section>;
 }
 
-export function NewDealPipeline() {
+export function NewDealPipeline({fixed}:{fixed:string|null}) {
   const pipelines=usePipelines();
   if(pipelines.isError)return <ErrorState error={pipelines.error}/>;
   if(pipelines.isPending)return <Loading/>;
-  return <label>Pipeline<select name="pipeline_id" defaultValue="">
+  return <label>Pipeline<select aria-label="Pipeline" key={fixed??"automatic"} name="pipeline_id" defaultValue={fixed??""} disabled={!!fixed}>
     <option value="">Record type or workspace default</option>
     {pipelines.data.items.map(p=><option key={p.id} value={p.id} disabled={!p.stages.some(s=>s.kind==="open")}>{p.display_label}</option>)}
-  </select></label>;
+  </select>{fixed&&<small>Selected by the record type.</small>}</label>;
 }

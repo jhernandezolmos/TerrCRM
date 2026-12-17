@@ -44,3 +44,5 @@ Data tools (2026-12-17) — Admin Data adds CSV mapping, previews, row reports, 
 Calendar and daily work (2026-12-17) — Month and week views, overdue and undated tasks, assignment, details, priority, reminders, logged activities and record links are available to business users. A signed-in person with export permission can download a single item as an iCalendar file. No email or invitations are sent.
 
 Reports and Home (2026-12-17, 0031) — People can group records, count or sum values, use private saved views as filters, and pin a chart or table. Home preferences and card order are private per member. Reports rerun under current record and field access and keep currencies separate.
+
+Record editor (2026-12-17) — Business users can edit company, address, contact preference, ownership and forecasting fields in expandable groups. The editor uses assigned record types, required fields, allowed picklists and fixed deal pipelines. Record pages now keep their columns and spacing across screen sizes and preserve pending task or note drafts during editing.

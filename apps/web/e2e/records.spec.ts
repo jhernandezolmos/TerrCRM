@@ -232,6 +232,15 @@ test("record controls align and section jumps keep a draft and the related-recor
   for (const width of [1440,1024,768,390,320]) {
     await page.setViewportSize({width,height:820});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const [props,stream,context]=await page.locator(".record-grid > *").evaluateAll(items=>items.map(el=>el.getBoundingClientRect()));
+    if(width>768){
+      expect(stream!.left-props!.right).toBeGreaterThanOrEqual(12);
+      if(width>=1280)expect(context!.left-stream!.right).toBeGreaterThanOrEqual(12);
+      else expect(context!.top-props!.bottom).toBeGreaterThanOrEqual(12);
+    }else{
+      expect(stream!.top-props!.bottom).toBeGreaterThanOrEqual(12);
+      expect(context!.top-stream!.bottom).toBeGreaterThanOrEqual(12);
+    }
     const actions=await page.locator(".record-actions button").evaluateAll(buttons=>buttons.map(b=>b.getBoundingClientRect()));
     expect(actions).toHaveLength(2);
     expect(actions[0]!.height).toBeGreaterThanOrEqual(44);
@@ -244,6 +253,10 @@ test("record controls align and section jumps keep a draft and the related-recor
       expect(dates[1]!.top).toBeGreaterThan(dates[0]!.bottom);
     }else expect(dates[1]!.bottom).toBe(dates[2]!.bottom);
   }
+  await page.getByRole("button",{name:"Edit details"}).click();
+  await expect(page.locator(".record-grid")).toBeHidden();
+  await page.getByRole("button",{name:"Cancel",exact:true}).click();
+  await expect(task).toHaveValue("Draft before navigating");
   await page.getByRole("navigation",{name:"Record sections"}).getByText("Tasks").click();
   await expect(page.locator("#tasks")).toBeFocused();
   await expect(task).toHaveValue("Draft before navigating");

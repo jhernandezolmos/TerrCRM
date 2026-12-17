@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Lookup,ReferenceValue } from "./Lookup.js";
 import { read } from "../api.js";
@@ -13,9 +14,13 @@ export interface Field {
   required: boolean;
   options?: { max_length?: number; currency?: string; object?: string; values?: Choice[] } | null;
 }
+export interface EditorType {
+  id:string;display_label:string;can_use:boolean;is_default:boolean;required_fields:string[];
+  picklist_values:Record<string,string[]>;pipeline_id:string|null;
+}
 interface Description {
   fields: Field[];
-  record_types: { id: string; display_label: string }[];
+  record_types: EditorType[];
 }
 type Values = Record<string, unknown>;
 
@@ -46,7 +51,7 @@ export function CustomInput({ field, value }: { field: Field; value: unknown }) 
   const options = field.options;
   const initial = String(value ?? "");
   const choices = options?.values ?? [];
-  const caption = <>{title}{field.required && <span aria-hidden="true"> *</span>}</>;
+  const caption = <span>{title}{field.required && <span aria-hidden="true"> *</span>}</span>;
   if (field.type === "currency") {
     const money = value as { amount: string; currency: string } | undefined;
     return <fieldset className="money-field">
@@ -80,19 +85,42 @@ export function CustomInput({ field, value }: { field: Field; value: unknown }) 
     maxLength={options?.max_length}/></label>;
 }
 
-export function RecordFields({description, values, typeId}: {description: Description; values: Values; typeId: string}) {
-  const fields = description.fields.filter(f => f.custom && f.access === "edit");
-  const types = description.record_types;
-  const typeEditable = description.fields.some(f => f.api_name === "record_type_id" && f.access === "edit");
+export function TypeSelector({description,typeId,creating,change,pipelineId}:{
+  description:Description;typeId:string;creating:boolean;change:(id:string)=>void;pipelineId?:string|undefined
+}){
+  const types=description.record_types.filter(t=>t.can_use);
+  const preferred=creating&&types.find(t=>t.is_default);
+  if(!types.length||!description.fields.some(f=>f.api_name==="record_type_id"&&f.access==="edit"))return null;
+  return <label>Record type<select aria-label="Record type" name="record_type_id" value={typeId} onChange={e=>change(e.target.value)}>
+    <option value="">{preferred?"Default · "+preferred.display_label:creating?"Default":"No type"}</option>
+    {typeId&&!types.some(t=>t.id===typeId)&&<option value={typeId}>Current type</option>}
+    {types.map(t=><option key={t.id} value={t.id} disabled={!!(pipelineId&&t.pipeline_id&&pipelineId!==t.pipeline_id)}>{t.display_label}</option>)}
+  </select></label>;
+}
+
+export function chosenType(description:Description,id:string,creating:boolean){
+  return description.record_types.find(t=>id?t.id===id:creating&&t.is_default);
+}
+
+export function RecordFields({description,values,typeId,creating=false,external=false}:{
+  description:Description;values:Values;typeId:string;creating?:boolean;external?:boolean
+}){
+  const [picked,setPicked]=useState(typeId);
+  const selected=external?typeId:picked;
+  const type=chosenType(description,selected,creating);
+  const fields=description.fields.filter(f=>f.custom&&f.access==="edit").map(f=>{
+    const allowed=type?.picklist_values[f.api_name];
+    const options=f.options;
+    const choices=options?.values;
+    const required=f.required||!!type?.required_fields.includes(f.api_name);
+    if(!options||!choices||!allowed)return {...f,required};
+    return {...f,required,options:{...options,values:choices.filter(c=>allowed.includes(c.value))}};
+  });
   return <>
-    {!!types.length && typeEditable && <label>Record type<select name="record_type_id" defaultValue={typeId}>
-      <option value="">{typeId ? "No type" : "Default"}</option>
-      {typeId && !types.some(t => t.id===typeId) && <option value={typeId}>Current type</option>}
-      {types.map(t => <option key={t.id} value={t.id}>{t.display_label}</option>)}
-    </select></label>}
-    {!!fields.length && <section className="stack"><h3>Custom fields</h3>
-      {fields.some(f => f.required) && <small>* Required unless the workspace supplies a default.</small>}
-      <div className="form-grid">{fields.map(f => <CustomInput key={f.api_name} field={f} value={values[f.api_name]}/>)}</div>
+    {!external&&<TypeSelector description={description} typeId={picked} creating={creating} change={setPicked}/>}
+    {!!fields.length&&<section className="stack"><h3>Custom fields</h3>
+      {fields.some(f=>f.required)&&<small>* Required unless the workspace supplies a default.</small>}
+      <div className="form-grid">{fields.map(f=><CustomInput key={f.api_name} field={f} value={values[f.api_name]}/>)}</div>
     </section>}
   </>;
 }

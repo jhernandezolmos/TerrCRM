@@ -138,7 +138,14 @@ test("configure a pipeline and assign a deal type",async({page})=>{
   await expect(type.getByText("Assignments (1)")).toBeVisible();
   await page.goto("/deals/new");
   await expect(page.getByRole("combobox",{name:"Pipeline",exact:true}).locator("option").filter({hasText:"Partnerships"})).toHaveCount(1);
-  await expect(page.getByRole("combobox",{name:"Record type"}).locator("option").filter({hasText:"Partner deal"})).toHaveCount(1);
+  const recordType=page.getByRole("combobox",{name:"Record type"});
+  await expect(recordType.locator("option").filter({hasText:"Partner deal"})).toHaveCount(1);
+  await recordType.selectOption({label:"Partner deal"});
+  const fixed=page.getByRole("combobox",{name:"Pipeline",exact:true});
+  await expect(fixed).toBeDisabled();
+  await expect(fixed.locator("option:checked")).toHaveText("Partnerships");
+  await recordType.selectOption("");
+  await expect(fixed).toBeEnabled();
 });
 
 test("configure a role, grant a permission set and manage team membership",async({page,browser})=>{

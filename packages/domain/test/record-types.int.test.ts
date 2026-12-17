@@ -125,6 +125,24 @@ describe("record types (B5b)", () => {
     expect(items[1]!.assignments).toEqual([{ permission_set: "sales_rep", is_default: true }]);
   });
 
+  it("describes usable defaults, visible requirements and picklists only to the human editor",async()=>{
+    type Types={record_types:{api_name:string;can_use?:boolean;is_default?:boolean;required_fields?:string[];picklist_values?:object}[]};
+    const describe=(by:string|ActorContext)=>result<Types>(by,"schema.describe",{object:"account"});
+    const rep=await actor(REP_A);
+    const {record_types:options}=await describe(rep);
+    expect(options).toMatchObject([
+      {api_name:"enterprise",can_use:false,is_default:false},
+      {api_name:"smb",can_use:true,is_default:true,required_fields:["industry"],picklist_values:{segment:["smb"]}}
+    ]);
+    const limited=await describe({...rep,fieldRules:new Map([["account.industry","hidden"],["account.segment","hidden"]])});
+    expect(limited.record_types[1]).toMatchObject({required_fields:[],picklist_values:{}});
+    expect((await describe(REP_B)).record_types.every(t=>t.can_use)).toBe(true);
+    expect((await describe(OWNER)).record_types.every(t=>t.can_use)).toBe(true);
+    const mcp=await describe({...rep,actorType:"oauth_client"});
+    expect(mcp.record_types[1]).not.toHaveProperty("can_use");
+    expect(mcp.record_types[1]).not.toHaveProperty("picklist_values");
+  });
+
   it("gives new records the default type and enforces its picklist values and required fields", async () => {
     await fails(run(REP_A, "account.create", { name: "No industry" }), "validation_failed", { details: ["industry: required for this record type"] });
     await fails(run(REP_A, "account.create", { name: "Too big", industry: "retail", custom: { segment: "ent" } }), "validation_failed");

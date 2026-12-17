@@ -186,7 +186,10 @@
 .record-jumps a:focus-visible { outline-offset: -3px; }
 .record-jumps a[aria-current] { border-color: var(--violet); color: var(--violet); }
 .record-detail [tabindex="-1"] { scroll-margin-top: calc(var(--terr-size-topbar) + var(--terr-space-4)); }
+.record-detail .record-grid[hidden] { display: none; }
 .record-detail .record-grid {
+  display: grid;
+  min-width: 0;
   gap: var(--terr-space-4);
   grid-template-columns: minmax(0,320px) minmax(0,1fr) minmax(0,300px);
   grid-template-areas: "properties stream context";
@@ -208,7 +211,7 @@
 .record-editor .record-fields { grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--terr-space-4) var(--terr-space-6); }
 .record-editor .full-field { grid-column: 1 / -1; }
 .record-editor .editor-actions { justify-content: end; padding-top: var(--terr-space-4); border-top: 1px solid var(--line); }
-.new-record { max-width: 960px; margin-inline: auto; }
+.new-record, .editing-record { max-width: 960px; margin-inline: auto; }
 
 /* Activity, tasks and related records */
 .record-stream { container-type: inline-size; }
@@ -320,7 +323,7 @@
     grid-template-areas: "properties" "stream" "context";
     grid-template-rows: auto;
   }
-  .record-detail .record-grid.no-timeline { grid-template-areas: "properties" "context"; }
+  .record-detail .record-grid.no-timeline { grid-template-columns: minmax(0,1fr); grid-template-areas: "properties" "context"; }
   .record-properties dl { grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--terr-space-4); }
   .record-list .view-controls select { max-width: none; width: 100%; }
   .record-list .view-controls button { flex: 1 1 auto; }
@@ -343,7 +346,7 @@
   .record-detail .record-identity { gap: var(--terr-space-3); }
   .record-detail .record-identity .object-symbol { width: 44px; height: 44px; }
   .record-detail .record-identity svg { width: 22px; height: 22px; }
-  .record-pager { gap: 0; }
+  .record-pager { gap: var(--terr-space-2); }
   .record-pager a { padding-inline: var(--terr-space-1); }
   .record-jumps { gap: var(--terr-space-4); }
   .record-editor .record-fields { grid-template-columns: minmax(0,1fr); }
@@ -380,3 +383,40 @@
 @container (max-width: 620px) {
   .timeline .record-editor .record-fields { grid-template-columns: minmax(0,1fr); }
 }
+
+/* Group the less frequently edited fields while keeping each disclosure comfortably tappable. */
+.record-editor :is(.record-extras,.type-row,.record-fields):empty { display: none; }
+.record-editor .type-row { align-items: start; }
+.record-editor .extra-fields { border-block-start: 1px solid var(--line); }
+.extra-fields summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: calc(var(--control) + var(--terr-space-2));
+  color: var(--ink);
+  font-weight: var(--terr-weight-semibold);
+  list-style: none;
+  cursor: pointer;
+  gap: var(--terr-space-3);
+}
+.extra-fields summary::-webkit-details-marker { display:none; }
+.extra-fields summary::after {
+  content: "";
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border: solid var(--violet);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  margin-inline-end: var(--terr-space-2);
+}
+.extra-fields[open] summary::after { transform: rotate(225deg); }
+.extra-fields[open] summary { color: var(--violet); }
+.record-editor .extra-fields .record-fields { padding: var(--terr-space-2) 0 var(--terr-space-6); }
+.record-editor .extra-fields:last-child .record-fields { padding-block-end: 0; }
+.record-editor .record-extras:not(:empty):not(:has(.extra-fields:last-child[open])) + .editor-actions { margin-block-start: calc(-1 * var(--terr-space-5)); }
+.record-editor .record-fields :is(input,select) { min-width: 0; }
+.record-editor .record-fields label { overflow-wrap: anywhere; }
+.record-editor .record-fields label > span > span[aria-hidden] { color: var(--violet); }
+.record-editor .record-fields :is(label,.lookup) { min-width: 0; }
+.record-editor .record-fields .lookup { align-self: start; }

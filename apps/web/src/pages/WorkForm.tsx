@@ -107,7 +107,7 @@ export function WorkForm({kind,row,day,linked,onClose,onSaved}:Props){
     </div>
     {!initial&&!linked&&<LinkFields/>}
     {linked&&<p className="lede">This item will be visible to people with access to the linked record.</p>}
-    <RecordFields description={schema} values={(initial?.custom??{}) as Record<string,unknown>} typeId={text("record_type_id")}/>
+    <RecordFields description={schema} values={(initial?.custom??{}) as Record<string,unknown>} typeId={text("record_type_id")} creating={!initial}/>
     {warning&&<p role="alert">{warning}</p>}
     {feedback}
     <div className="toolbar editor-actions"><button className="button" disabled={busy}>{initial?"Save changes":task?"Create task":"Save activity"}</button>
