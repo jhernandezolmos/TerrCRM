@@ -363,3 +363,41 @@ describe("browser data tools",()=>{
     expect(audit).not.toContain("private_upload");
   });
 });
+
+describe("agenda and calendar files",()=>{
+  it("uses the current assignee, open status, date range and visible fields for the calendar",async()=>{
+    const owner=await actor(OWNER);
+    const {user_id}=await result<{user_id:string}>(owner,"member.invite",{email:"calendar@example.test",display_name:"Test calendar",role:"sales_rep"});
+    const rep=await actor(user_id);
+    const date="2030-10-27";
+    const range={period:"range",start:date,end:"2030-10-28"};
+    const {id,version}=await result(owner,"task.create",{subject:"Meeting prep",assignee_id:user_id,due_date:date,due_time:"09:30"});
+    await result(owner,"task.create",{subject:"Following day",due_date:range.end});
+    expect(await result(owner,"task.agenda",range)).toMatchObject({items:[]});
+    expect(await result(rep,"task.agenda",range)).toMatchObject({items:[{id,due_date:date}]});
+    expect(await result(owner,"task.agenda",{...range,scope:"all"})).toMatchObject({items:[{id}]});
+    const hidden:ActorContext={...owner,fieldRules:new Map([["task.subject","hidden"]])};
+    expect(JSON.stringify(await result(hidden,"task.agenda",{...range,scope:"all"}))).not.toContain("Meeting prep");
+    await fails(run({...owner,fieldRules:new Map([["task.due_date","hidden"]])},"task.agenda",range),"forbidden");
+    await fails(run(owner,"task.agenda",{...range,end:"2031-02-01"}),"validation_failed");
+    const ics={object:"task",id};
+    expect((await result<{content:string}>(owner,"calendar.export",ics)).content).toContain("DTSTART:20301027T093000");
+    expect((await result<{content:string}>(hidden,"calendar.export",ics)).content).not.toContain("Meeting prep");
+    await fails(run(rep,"calendar.export",ics),"forbidden");
+    await fails(run({...owner,actorType:"oauth_client"},"calendar.export",ics),"forbidden");
+    await fails(run({...owner,actorType:"agent",agentId:"omy"},"task.agenda",range),"forbidden");
+    await result(owner,"task.set_status",{id,version,status:"done"});
+    expect(await result(rep,"task.agenda",range)).toMatchObject({items:[]});
+    expect(await result(rep,"task.agenda",{...range,include_completed:true})).toMatchObject({items:[{status:"done"}]});
+  });
+  it("respects local day boundaries expressed as instants in activity queries",async()=>{
+    const owner=await actor(OWNER);
+    const {id}=await result(owner,"activity.create",{subject:"Club meeting",type:"meeting",occurred_at:"2032-03-01T23:15:00Z",duration_minutes:45});
+    const range={start:"2032-03-02T00:00:00+01:00",end:"2032-03-03T00:00:00+01:00"};
+    expect(await result(owner,"activity.agenda",range)).toMatchObject({items:[{id}]});
+    expect(await result(owner,"activity.agenda",{...range,start:"2032-03-01T23:16:00Z"})).toMatchObject({items:[]});
+    const {content}=await result<{content:string}>(owner,"calendar.export",{id,object:"activity"});
+    expect(content).toContain("DTEND:20320302T000000Z");
+    expect(content).not.toContain("ATTENDEE");
+  });
+});

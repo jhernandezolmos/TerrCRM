@@ -40,3 +40,5 @@ Bulk actions and duplicate checks (2026-12-17) — Review selected edits, reassi
 Record pages (2026-12-17) — Aligned list, detail and editor controls, grouped access actions, labeled task dates, section links and a return path from related records. Tested on fictional records across phone, tablet and desktop widths.
 
 Data tools (2026-12-17) — Admin Data adds CSV mapping, previews, row reports, explicit runs, file discard and duplicate comparison. List exports use the intersection of read and export permissions with field filtering, and escape spreadsheet formulas. Standard date-only values retain their calendar day in record details and exports.
+
+Calendar and daily work (2026-12-17) — Month and week views, overdue and undated tasks, assignment, details, priority, reminders, logged activities and record links are available to business users. A signed-in person with export permission can download a single item as an iCalendar file. No email or invitations are sent.

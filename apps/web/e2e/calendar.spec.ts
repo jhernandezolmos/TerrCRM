@@ -1,0 +1,74 @@
+import { expect,test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { postCommand,state,storageFor } from "./helpers.js";
+
+test.use({storageState:storageFor("owner")});
+test("schedule a linked task, edit its time, export and complete it from the calendar",async({page})=>{
+  const account=await postCommand(page.request,"account.create",{name:"Pinehouse Sports"});
+  expect(account.ok()).toBe(true);
+  const {result}=await account.json();
+  await page.goto("/calendar?day=2030-10-27");
+  await page.getByRole("button",{name:"New task"}).click();
+  await page.getByLabel("Subject",{exact:true}).fill("Book Pinehouse");
+  await expect(page.getByLabel("Due date")).toHaveValue("2030-10-27");
+  await page.getByLabel("Due time").fill("08:45");
+  await page.getByRole("combobox",{name:"Priority"}).selectOption("high");
+  await page.getByRole("combobox",{name:"Assignee",exact:true}).selectOption(state().owner.userId);
+  await page.getByRole("combobox",{name:"Link to"}).selectOption("account");
+  await page.getByLabel("Find linked record").fill("Pinehouse");
+  await page.getByRole("combobox",{name:"Linked record",exact:true}).selectOption(result.id);
+  await page.getByRole("button",{name:"Create task"}).click();
+  await expect(page.getByText("Task created.",{exact:false})).toBeVisible();
+  const day=page.getByRole("region",{name:"Selected day"});
+  await expect(day.getByText("08:45",{exact:true})).toBeVisible();
+  await page.getByRole("combobox",{name:"Calendar period"}).selectOption("week");
+  await expect(page.locator(".calendar-day")).toHaveCount(7);
+  await day.getByRole("link",{name:"Book Pinehouse"}).click();
+  await expect(page.getByRole("link",{name:"Pinehouse Sports"})).toBeVisible();
+  await page.getByText("Edit details").click();
+  await page.getByLabel("Due time").fill("09:15");
+  await page.getByText("Save changes").click();
+  await expect(page.getByText("Edit details")).toBeVisible();
+  const download=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Download .ics"}).click();
+  const file=await readFile(await (await download).path(),"utf8");
+  expect(file).toContain("DTSTART:20301027T091500");
+  expect(file).not.toContain("ATTENDEE");
+  await page.getByRole("link",{name:/Back to calendar/}).click();
+  await expect(day.getByText("09:15",{exact:true})).toBeVisible();
+  for(const width of [1440,768,390,320]){
+    await page.setViewportSize({width,height:900});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if(process.env.TERR_LAYOUT_PREVIEW)await page.screenshot({path:"/tmp/terr-calendar-"+width+".png",fullPage:true});
+  }
+  await day.getByRole("button",{name:"Complete Book Pinehouse"}).click();
+  await expect(day.getByText("Nothing scheduled for this day.")).toBeVisible();
+  await page.getByLabel("Include closed tasks").click();
+  await expect(page.getByLabel("Include closed tasks")).toBeChecked();
+  await expect(day.getByText("Done",{exact:true})).toBeVisible();
+});
+
+test("log a call, move dates and link or unlink a visible record",async({page})=>{
+  const res=await postCommand(page.request,"account.create",{name:"Telephone Club"});
+  const id=(await res.json()).result.id;
+  await page.goto("/calendar?day=2030-01-31");
+  await page.getByRole("button",{name:"Next month"}).click();
+  await expect(page).toHaveURL(/day=2030-02-28/);
+  await page.getByRole("button",{name:"Log activity"}).click();
+  await page.getByRole("combobox",{name:"Activity type"}).selectOption("call");
+  await page.getByLabel("Subject",{exact:true}).fill("Ring clubhouse");
+  await page.getByRole("combobox",{name:"Direction"}).selectOption("inbound");
+  await page.getByLabel("Duration in minutes").fill("15");
+  await page.getByRole("button",{name:"Save activity"}).click();
+  await page.getByRole("link",{name:"Ring clubhouse"}).click();
+  await expect(page.getByText("inbound",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Link record"}).click();
+  await page.getByRole("combobox",{name:"Link to"}).selectOption("account");
+  await page.getByLabel("Find linked record").fill("Telephone Club");
+  await page.getByRole("combobox",{name:"Linked record",exact:true}).selectOption(id);
+  await page.getByRole("button",{name:"Confirm link"}).click();
+  await expect(page.getByRole("link",{name:"Telephone Club"})).toBeVisible();
+  await page.getByRole("button",{name:"Unlink"}).click();
+  await page.getByRole("button",{name:"Confirm unlink"}).click();
+  await expect(page.getByText("No linked records.")).toBeVisible();
+});

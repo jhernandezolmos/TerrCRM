@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { state, storageFor } from "./helpers.js";
+import { postCommand, storageFor } from "./helpers.js";
 
 test.use({ storageState: storageFor("owner") });
 
 test("create and edit a custom record using metadata, preserving untouched values", async ({ page }) => {
   const run = async (name:string, data:object) => {
-    const res = await page.request.post("/api/commands/"+name,{headers:{origin:state().origin},data});
+    const res = await postCommand(page.request,name,data);
     expect(res.status(), name).toBe(200);
     return (await res.json() as {result:{custom:Record<string,unknown>}}).result;
   };

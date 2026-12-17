@@ -15,7 +15,7 @@ import { initials } from "../text.js";
 const SECTIONS: { to: string; label: string }[] = [{ to: "/", label: "Home" },
   { to: "/accounts", label: "Accounts" }, { to: "/contacts", label: "Contacts" },
   { to: "/deals", label: "Deals" }, { to: "/objects", label: "Custom records" },
-  { to: "/approvals", label: "Approvals" },
+  { to: "/calendar", label: "Calendar" }, { to: "/approvals", label: "Approvals" },
 
 ];
 
@@ -114,11 +114,17 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
   useEffect(()=>{
     const nav=navigation.current;
     const item=nav?.querySelector<HTMLElement>('[aria-current="page"]');
-    if(nav&&item&&nav.scrollWidth>nav.clientWidth) {
+    if(!nav||!item)return;
+    const reveal=()=>{
+      if(nav.scrollWidth<=nav.clientWidth)return;
       const strip=nav.getBoundingClientRect();
       const rect=item.getBoundingClientRect();
       if(rect.left<strip.left||rect.right>strip.right)nav.scrollLeft+=rect.left-strip.left-(strip.width-rect.width)/2;
-    }
+    };
+    const observer=new ResizeObserver(reveal);
+    observer.observe(nav);
+    reveal();
+    return ()=>observer.disconnect();
   },[pathname]);
   const sections = admin ? [
     ...(access.workspace ? [{to:"/admin",label:"Workspace"},{to:"/admin/members",label:"Members"}] : []),

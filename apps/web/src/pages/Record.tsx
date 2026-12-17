@@ -1,6 +1,7 @@
 import { RecordIcon } from "../ui/RecordIcon.js";
 import { useAccess } from "../session.js";
 import { customPatch, CustomProperties, RecordFields, useDescription } from "./RecordFields.js";
+import { WorkForm } from "./WorkForm.js";
 import { useLayout } from "./Layouts.js";
 import { RecordExclusion } from "./AdminPolicy.js";
 import { Share } from "./Share.js";
@@ -98,11 +99,17 @@ function Timeline({ type, target, permissions }: {
   type: "task" | "activity"; target: { object_type: string; record_id: string }; permissions:string[]
 }) {
   const task = type === "task";
+  const [detail,setDetail]=useState(false);
   const { save, busy, feedback } = useWrite();
   const result = useQuery({ queryKey: [type,target], queryFn: () => read<List>(type+".for_record",target) });
   return <section className="panel stack timeline" id={task?"tasks":"activities"} tabIndex={-1}>
-    <h2><RecordIcon name={task?"task":"note"}/>{task ? "Tasks" : "Activity"}</h2>
-    {allowedAction(permissions,type,"create")&&<form className="composer" onSubmit={e => {
+    <div className="toolbar timeline-title">
+      <h2><RecordIcon name={task?"task":"note"}/>{task ? "Tasks" : "Activity"}</h2>
+      {allowedAction(permissions,type,"create")&&!detail&&<button className="quiet" onClick={()=>setDetail(true)}>{task?"Task details":"Log call or meeting"}</button>}
+    </div>
+    {detail&&<WorkForm kind={type} linked={target} onClose={()=>setDetail(false)} onSaved={()=>setDetail(false)}/>}
+
+    {allowedAction(permissions,type,"create")&&<form className="composer" hidden={detail} onSubmit={e => {
       e.preventDefault();
       const form = e.currentTarget;
       const data = new FormData(form);

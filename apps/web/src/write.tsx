@@ -9,8 +9,8 @@ function affects(commandName: string, key: string) {
   const [object, action] = commandName.split(".");
   if (key==="global-search"||key==="work-item"||key==="work-links") return true;
   if (action === "share" || action === "unshare") return key === "sharing";
-  if (object === "task") return ["task","reminders","home-tasks"].includes(key);
-  if (object === "activity") return key === "activity";
+  if (object === "task") return ["task","reminders","home-tasks","agenda","reports"].includes(key);
+  if (object === "activity") return ["activity","agenda","reports"].includes(key);
   if (object === "ai_policy" || object === "ai_exclusion") return ["policy","exclusion"].includes(key);
   if (object === "import") return key.startsWith("import-");
   if (object === "view") return key==="views";

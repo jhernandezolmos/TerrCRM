@@ -371,3 +371,12 @@
   .record-detail .record-pager { gap: var(--terr-space-2); }
   .record-detail .record-actions .quiet { padding-inline: var(--terr-space-2); }
 }
+
+.timeline-title { justify-content: space-between; }
+.record-detail .timeline-title .quiet { color: var(--violet); border-color: transparent; padding: var(--terr-space-2); }
+.timeline .record-editor { padding: 0; border: 0; }
+.composer[hidden] { display: none; }
+.record-detail.work-item h2 { margin-right: auto; }
+@container (max-width: 620px) {
+  .timeline .record-editor .record-fields { grid-template-columns: minmax(0,1fr); }
+}

@@ -7,6 +7,8 @@ import { dealCommands, dealSpec } from "./deals.js";
 import { customRecordSpec } from "./custom-records.js";
 import { languageCommands } from "./languages.js";
 import { duplicateCommands } from "./duplicates.js";
+import { agendaCommands } from "./agenda.js";
+import { calendarFileCommand } from "./ical.js";
 import { dataCommands } from "./data.js";
 import { importCommands } from "./imports.js";
 import { configCommands } from "./config.js";
@@ -60,7 +62,7 @@ export function domainRegistry(): CommandRegistry {
   const registry = new CommandRegistry();
   const defs: CommandDefinition[] = [];
   for (const spec of [accountSpec, contactSpec, dealSpec, customRecordSpec]) defs.push(...recordCommands(spec));
-  defs.push(...contactLinkCommands(), ...dealCommands(), ...pipelineCommands(), ...activityCommands(), ...taskCommands(), ...fieldCommands(), ...recordTypeCommands(), ...objectCommands(), ...recordLinkCommands(), ...languageCommands(), ...duplicateCommands(), ...importCommands(), ...semanticSearchCommands(), ...dsrCommands(), ...configCommands(), ...memberCommands(), ...accessCommands(), ...layoutCommands(), ...viewCommands(), ...dataCommands(), ...lookupCommands(), ...proposalCommands(), ...aiPolicyCommands(), ...mcpTokenCommands(), schemaDescribeCommand());
+  defs.push(...contactLinkCommands(), ...dealCommands(), ...pipelineCommands(), ...activityCommands(), ...taskCommands(), ...fieldCommands(), ...recordTypeCommands(), ...objectCommands(), ...recordLinkCommands(), ...languageCommands(), ...duplicateCommands(), ...importCommands(), ...semanticSearchCommands(), ...dsrCommands(), ...configCommands(), ...memberCommands(), ...accessCommands(), ...layoutCommands(), ...viewCommands(), ...agendaCommands(), calendarFileCommand(), ...dataCommands(), ...lookupCommands(), ...proposalCommands(), ...aiPolicyCommands(), ...mcpTokenCommands(), schemaDescribeCommand());
   for (const obj of SHAREABLE_OBJECTS) defs.push(...sharingCommands(obj));
   defs.push(...sharingCommands("record", true));
   // MCP tools (D33) are marked here, in one list; the registry refuses any that may not be exposed.

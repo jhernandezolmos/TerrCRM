@@ -66,9 +66,10 @@ export function Records({ kind }: { kind: Kind }) {
       if(next.sort.field!==titleField)p.set("field",next.sort.field);
     }
     // Keep typed filter values in history state, out of URLs and referrer headers.
-    set(p,{state:{object:name,criteria:next}});
+    // Commit before the next toolbar action so rapid search, scope and sort changes compose.
+    set(p,{state:{object:name,criteria:next},flushSync:true});
   }
-  function select(view:string){set(view?{view}:{},{state:null});}
+  function select(view:string){set(view?{view}:{},{state:null,flushSync:true});}
   function page(forward:boolean){
     const next=new URLSearchParams(params);
     next.delete("after");

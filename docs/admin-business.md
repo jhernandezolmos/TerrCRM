@@ -33,3 +33,5 @@ Record evidence as each workflow is verified. A page alone does not demonstrate 
 - The records suite checks touch heights and gaps, date alignment, a long title, section focus, draft preservation when jumping between sections, returning from a related record and retaining a list query at 320, 390, 768, 1024 and 1440 pixels.
 
 - The data suite runs the worker against a disposable database. It covers saved mappings, preview and discard, error downloads, import confirmation, contact basis selection, duplicate comparison and CSV export from a filtered list. Member tests exercise ownership, team bounds, hidden fields, audit redaction, external-channel denial and civil dates. Exports read live pages, so concurrent record changes can affect subsequent pages.
+
+- Calendar tests exercise a task and a call across calendar, record links and detail pages. Checks cover time changes, short months, status, scope, field visibility, linking, unlinking and a single-item [iCalendar file](https://www.rfc-editor.org/rfc/rfc5545). Task times follow local clock time. Activity times are instants. The calendar uses the browser time zone.
