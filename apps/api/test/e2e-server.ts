@@ -92,6 +92,17 @@ for (const name of ["Edit", "Reject", "Conflict"]) {
 }
 await runCommand(app,domainRegistry(),actor,"task.create",{subject:"Confirm meeting",remind_at:"2020-01-01T10:00:00Z"});
 await system.query("select app.enqueue_task_reminders()");
+// Populate pagination fixtures with real commands, outside the browser's per-person request budget.
+const fixtureRegistry=domainRegistry();
+async function fixture(name:string,input:object){
+  const out=await runCommand(app,fixtureRegistry,actor!,name,input);
+  if(out.status!=="executed")throw new Error("Unable to create list fixture");
+}
+await fixture("object.create",{api_name:"season",label:{en:"Test seasons"}});
+await fixture("field.create",{object:"season",api_name:"industry",type:"text",label:{en:"Industry"}});
+await fixture("field.create",{object:"season",api_name:"employee_count",type:"number",label:{en:"Employee count"}});
+for(let n=28;n>=1;n--)await fixture("record.create",{object:"season",name:"Season "+String(n).padStart(2,"0"),custom:{industry:"Seasonal",employee_count:n}});
+await fixture("record.create",{object:"season",name:"Off cycle",custom:{industry:"Different",employee_count:0}});
 const statePath = resolve(webDir, "e2e/.state.json");
 mkdirSync(dirname(statePath), { recursive: true });
 writeFileSync(statePath, JSON.stringify(state, null, 2), { mode: 0o600 });

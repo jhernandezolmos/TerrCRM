@@ -7,6 +7,7 @@ import type { Row } from "./pages/record-data.js";
 // cannot change the schema, the account, its shares or its task list.
 function affects(commandName: string, key: string) {
   const [object, action] = commandName.split(".");
+  if (key==="global-search"||key==="work-item"||key==="work-links") return true;
   if (action === "share" || action === "unshare") return key === "sharing";
   if (object === "task") return ["task","reminders","home-tasks"].includes(key);
   if (object === "activity") return key === "activity";
@@ -14,7 +15,7 @@ function affects(commandName: string, key: string) {
   if (object === "view") return key==="views";
   if (object === "layout") return key==="layout";
   if (object === "access") return key !== "session";
-  if (object === "member") return ["members","sharing","me"].includes(key);
+  if (object === "member") return ["members","sharing","me","picker"].includes(key);
   if (object === "pipeline") return ["pipelines","column","history","record-types"].includes(key);
   if (object === "record_type") return ["record-types","description"].includes(key);
   if (object === "object" || object === "field") return ["objects","record-objects","description","admin-fields"].includes(key);

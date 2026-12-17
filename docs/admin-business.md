@@ -25,3 +25,5 @@ Record evidence as each workflow is verified. A page alone does not demonstrate 
 - Layout editor and rendering are exercised by the browser suite. Member tests check the fallback for a record type, optimistic version checks, field restrictions, absent context and cross-tenant access. A layout controls presentation. Field rules enforce access.
 
 - The records suite exercises a 28-row filtered view over two pages, record navigation, columns, save, reload and removal. Database tests cover stable ties, null values, hidden fields, query parameters, stale edits, private ownership and tenant isolation.
+
+- Global search, relationship and user pickers are covered by the browser records suite and member integration suite, including a restricted actor, directory privacy, keyboard navigation and a task status change.

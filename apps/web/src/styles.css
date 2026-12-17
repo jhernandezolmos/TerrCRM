@@ -495,3 +495,12 @@ input[type=checkbox] { width: 18px; min-height: 18px; vertical-align: middle; ac
 @media (max-width: 600px) {
   .view-editor .toolbar > select, .view-editor .toolbar > input { width: 100%; }
 }
+
+.lookup { display: grid; align-content: start; gap: var(--terr-space-3); min-width: 0; }
+.global-trigger { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; }
+.global-search { width: min(660px,94vw); max-height: 78dvh; margin: 10dvh auto auto; border: 1px solid var(--terr-color-border-default,#e0e3ed); color: inherit; border-radius: 16px; padding: 22px; box-shadow: 0 16px 70px #171c3926; }
+.global-search::backdrop { background: #171c3955; }
+.result-row { display: flex; padding: 14px; align-items: center; justify-content: space-between; gap: 12px; color: inherit; text-decoration: none; border-block-end: 1px solid #e0e3ed; overflow-wrap: anywhere; }
+.result-row:hover,.result-row:focus-visible { background: #f0edfc; }
+.result-row span { color: #5b627c; font-size: .88rem; }
+@media (max-width: 480px) { .global-search { padding: 14px; } .global-search input { min-width: 0; } }

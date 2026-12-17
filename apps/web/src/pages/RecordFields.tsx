@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import { Lookup,ReferenceValue } from "./Lookup.js";
 import { read } from "../api.js";
 import { labelOf, show } from "./record-data.js";
 
 interface Choice { value: string; label: Record<string, string> }
-interface Field {
+export interface Field {
   api_name: string;
   type: string;
   display_label?: string;
@@ -39,7 +40,7 @@ function optionLabel(option: Choice) {
   return option.label[document.documentElement.lang] ?? option.label.en ?? Object.values(option.label)[0] ?? option.value;
 }
 
-function CustomInput({ field, value }: { field: Field; value: unknown }) {
+export function CustomInput({ field, value }: { field: Field; value: unknown }) {
   const name = "custom."+field.api_name;
   const title = label(field);
   const options = field.options;
@@ -71,11 +72,12 @@ function CustomInput({ field, value }: { field: Field; value: unknown }) {
     return <label>{caption}<textarea name={name} aria-label={title} defaultValue={initial} maxLength={options?.max_length ?? 32000}/></label>;
   }
   const native: Record<string, string> = { phone:"tel", email:"email", date:"date", datetime:"datetime-local", number:"number", url:"url" };
-  const placeholder = field.type === "user" ? "User ID" : field.type === "reference" ? labelOf(options?.object ?? "record")+" ID" : undefined;
+  if(field.type==="user"||field.type==="reference"&&options?.object)return <Lookup
+    object={field.type==="user"?"$user":options!.object!} name={name} value={initial} label={title}/>;
   return <label>{caption}<input type={native[field.type] ?? "text"} name={name} aria-label={title}
     step={field.type==="number" ? "any" : field.type==="datetime" ? 1 : undefined}
     defaultValue={field.type==="datetime" ? localTime(value) : initial}
-    maxLength={options?.max_length} placeholder={placeholder}/></label>;
+    maxLength={options?.max_length}/></label>;
 }
 
 export function RecordFields({description, values, typeId}: {description: Description; values: Values; typeId: string}) {
@@ -125,6 +127,6 @@ export function CustomProperties({object, values}: {object: string; values: Valu
     const money = raw as { amount:string; currency:string };
     const text = f.type === "currency" ? money.amount+" "+money.currency :
       f.type==="boolean" ? (raw ? "Yes" : "No") : Array.isArray(raw) ? raw.map(choice).join(", ") : choice(raw);
-    return <div key={f.api_name}><dt>{label(f)}</dt><dd>{text}</dd></div>;
+    return <div key={f.api_name}><dt>{label(f)}</dt><dd>{(f.type==="user"||f.type==="reference"&&f.options?.object)&&typeof raw==="string"?<ReferenceValue object={f.type==="user"?"$user":f.options!.object!} id={raw}/>:text}</dd></div>;
   })}</>;
 }

@@ -32,3 +32,5 @@ Workspace controls (2026-12-17) — Human admins can set standard-object labels 
 Page layouts (2026-12-17, 0029) — Configure sections, ordered fields and related, activity and task panels for a workspace object or record type. Business record pages use the matching layout after field restrictions.
 
 List views (2026-12-17, 0030) — Combine search, owner, team and field filters with list-wide sort order and selected columns. Save, update and remove private views. Each page rechecks the caller's row and field permissions.
+
+Global search (2026-12-17) — Open the CRM search with the top bar or Ctrl/Command K. Search readable records, tasks and activities. Relationship and member pickers use visible names, and tasks and activities have individual record pages.

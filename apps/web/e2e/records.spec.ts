@@ -14,14 +14,14 @@ test("lists, finds and filters live accounts with URL state", async ({ page }) =
   await expect(page).toHaveURL(/scope=mine/);
   await expect(page.getByText("River Zeta")).toBeVisible();
   await page.getByLabel("Search records").fill("River");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search",exact:true }).click();
   await expect(page).toHaveURL(/q=River/);
   await page.getByLabel("Sort all records").selectOption("asc");
   await expect(page).toHaveURL(/q=River.*sort=asc/);
   await page.reload();
   await expect(page.locator("tbody tr").first()).toContainText("River Alpha");
   await page.getByLabel("Search records").fill("nonexistent");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search",exact:true }).click();
   await expect(page.getByText("No matches")).toBeVisible();
 });
 
@@ -103,12 +103,7 @@ for (const width of [390,768,1440]) {
 }
 
 test("sort a filtered list across pages, customize columns and reopen a private view",async({page})=>{
-  const origin=state().origin;
-  for(let n=28;n>=1;n--){
-    const res=await page.request.post("/api/commands/account.create",{headers:{origin},data:{name:"Season "+String(n).padStart(2,"0"),industry:"Seasonal",employee_count:n}});
-    expect(res.ok()).toBe(true);
-  }
-  await page.goto("/accounts");
+  await page.goto("/objects/season");
   await page.getByRole("button",{name:"Filters and columns"}).click();
   await page.getByRole("button",{name:"Add filter"}).click();
   await page.getByLabel("Filter field 1").selectOption("industry");
@@ -137,4 +132,38 @@ test("sort a filtered list across pages, customize columns and reopen a private 
   await page.getByRole("button",{name:"Delete view"}).click();
   await page.getByRole("button",{name:"Confirm removal"}).click();
   await expect(page.getByLabel("Saved views").locator("option")).toHaveCount(1);
+});
+
+test("find related records by name, follow a reference and open a task from global search",async({page})=>{
+  const run=async(name:string,data:object)=>{
+    const res=await page.request.post("/api/commands/"+name,{headers:{origin:state().origin},data});
+    expect(res.ok(),name).toBe(true);
+    return (await res.json()).result.id as string;
+  };
+  const id=await run("account.create",{name:"Juniper Place"});
+  await run("task.create",{subject:"Confirm Juniper date",links:[{object_type:"account",record_id:id}]});
+  await run("object.create",{api_name:"clinic",label:{en:"Clinics"}});
+  await run("field.create",{object:"clinic",api_name:"venue",label:{en:"Venue"},type:"reference",options:{object:"account"}});
+  await run("field.create",{object:"clinic",api_name:"coach",label:{en:"Coach"},type:"user"});
+  await page.goto("/objects/clinic/new");
+  await page.getByLabel("Name",{exact:true}).fill("Juniper Clinic");
+  await page.getByLabel("Find venue").fill("Juniper");
+  await page.getByRole("combobox",{name:"Venue",exact:true}).selectOption(id);
+  await page.getByRole("combobox",{name:"Coach",exact:true}).selectOption(state().rep.userId);
+  await page.getByText("Save changes").click();
+  await expect(page.getByText(state().rep.name,{exact:true})).toBeVisible();
+  await page.getByRole("link",{name:"Juniper Place"}).click();
+  await expect(page.getByRole("heading",{name:"Juniper Place"})).toBeVisible();
+  await page.keyboard.press("Control+k");
+  const modal=page.getByRole("dialog",{name:"Search CRM"});
+  await modal.getByRole("searchbox").fill("Juniper");
+  await expect(modal.getByText("Juniper Clinic")).toBeVisible();
+  await modal.getByText("Confirm Juniper date").click();
+  await expect(page.getByRole("heading",{name:"Confirm Juniper date"})).toBeVisible();
+  await page.getByRole("combobox",{name:"Status",exact:true}).selectOption("in_progress");
+  await page.getByRole("button",{name:"Update status"}).click();
+  await expect(page.getByText("in_progress",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Search CRM"}).click();
+  await page.keyboard.press("Escape");
+  await expect(modal).not.toBeVisible();
 });

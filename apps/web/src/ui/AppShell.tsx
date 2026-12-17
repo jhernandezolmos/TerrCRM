@@ -1,4 +1,5 @@
 import { adminAccess } from "./adminAccess.js";
+import { GlobalSearch } from "../pages/Lookup.js";
 import { Reminders } from "./Reminders.js";
 import { useAccess } from "../session.js";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -134,7 +135,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
         </nav>
         <div className="topbar-end">
           <span className="workspace-name">{me.tenantName}</span>
-          {!admin && <Reminders />}
+          {!admin && <><GlobalSearch/><Reminders /></>}
           {access.start && <NavLink className="section-link area-switch" to={admin ? "/" : access.start}>
             {admin ? "← CRM" : "Admin"}
           </NavLink>}

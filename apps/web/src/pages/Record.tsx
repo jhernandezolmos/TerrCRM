@@ -7,7 +7,8 @@ import { StageHistory, NewDealPipeline } from "./Pipeline.js";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { ApiError, describeError, read } from "../api.js";
+import { Lookup,ReferenceValue,recordPath } from "./Lookup.js";
+import { ApiError, read } from "../api.js";
 import { ErrorState, Loading } from "../ui/states.js";
 import { labelOf, show, titleOf, type Kind, type List, type Row } from "./record-data.js";
 
@@ -17,21 +18,6 @@ const fields = {
   deal: ["name","account_id","amount","currency","close_date","next_step","next_step_date","description"],
   record: ["name"],
 };
-
-function AccountPicker({ value, required }: { value: string; required: boolean }) {
-  const [q,setQ] = useState("");
-  const [id,setId] = useState(value);
-  const accounts = useQuery({ queryKey: ["picker",q], queryFn: () => read<List>(q ? "account.search" : "account.list", q ? {q} : {}) });
-  const items = accounts.data?.items ?? [];
-  return <div><label>Find account<input type="search" value={q} onChange={e => setQ(e.target.value)} /></label>
-    <label>Account<select name="account_id" value={id} onChange={e => setId(e.target.value)} required={required}>
-      <option value="">Select account</option>
-      {id && !items.some(a => a.id === id) && <option value={id}>{id}</option>}
-      {items.map(a => <option value={a.id} key={a.id}>{titleOf(a)}</option>)}
-    </select></label>
-    {accounts.isError && <p role="alert">{describeError(accounts.error)}</p>}
-  </div>;
-}
 
 interface Context { kind: Kind; object: string | undefined; base: string; query: string }
 function Editor({ kind, object, base, query, row, close }: Context & { row?: Row; close: () => void }) {
@@ -76,7 +62,7 @@ function Editor({ kind, object, base, query, row, close }: Context & { row?: Row
   }}>
     <h2>{original ? "Edit details" : "New " + (object ?? kind)}</h2>
     <div className="form-grid">{keys.map(k => k === "account_id" ?
-      <AccountPicker key={k} value={initial(k)} required={kind==="deal"} /> :
+      <Lookup object="account" name={k} label="Account" key={k} value={initial(k)} required={kind==="deal"} /> :
       <label key={k}>{labelOf(k)}{k === "description" ? <textarea name={k} defaultValue={initial(k)} /> :
         <input name={k} type={k.endsWith("date") ? "date" : k === "email" ? "email" : "text"}
           required={k==="name" || k==="last_name"} defaultValue={initial(k)} />}</label>)}</div>
@@ -111,12 +97,18 @@ function Timeline({ type, target }: { type: "task" | "activity"; target: { objec
     {feedback}
     {result.isError ? <ErrorState error={result.error} /> : result.isPending ? <Loading /> :
       result.data.items.map(item => <article className="entry" key={item.id}>
-        <strong>{String(item.subject ?? item.type)}</strong>
+        <Link to={recordPath(type,item.id)}><strong>{String(item.subject ?? item.type)}</strong></Link>
         <p>{String(item.body ?? item.description ?? "")}</p>
         <small>{task ? [item.status,item.due_date].filter(Boolean).join(" · ") : new Date(String(item.occurred_at ?? item.created_at)).toLocaleString()}</small>
         {task && item.status !== "done" && <button className="quiet" disabled={busy} onClick={() => void save("task.set_status", { id:item.id,version:item.version,status:"done" })}>Mark done</button>}
       </article>)}
   </section>;
+}
+
+function Value({name,value}:{name:string;value:unknown}){
+  const targets:Record<string,string>={account_id:"account",parent_account_id:"account",owner_id:"$user",team_id:"$team",assignee_id:"$user"};
+  const target=targets[name];
+  return target&&typeof value==="string"?<ReferenceValue object={target} id={value}/>:<>{show(value)}</>;
 }
 
 export function Properties({ row, object, sections }: { row: Row; object: string;sections?:{title:string;fields:string[]}[] }) {
@@ -127,11 +119,11 @@ export function Properties({ row, object, sections }: { row: Row; object: string
       if(!fields.length)return null;
       return <section key={i}><h3>{s.title}</h3><dl>{fields.map(k=>Object.hasOwn(custom,k)?
         <CustomProperties key={k} object={object} values={{[k]:custom[k]}}/>:
-        <div key={k}><dt>{labelOf(k)}</dt><dd>{show(row[k])}</dd></div>)}</dl></section>;
+        <div key={k}><dt>{labelOf(k)}</dt><dd><Value name={k} value={row[k]}/></dd></div>)}</dl></section>;
     })}</div>;
   }
   return <dl>{Object.entries(row).filter(([k,v]) => v != null && !["custom","tenant_id","id","version","search","search_rank","created_by","updated_by","owner_id"].includes(k) && show(v)!=="{}")
-    .map(([k,v]) => <div key={k}><dt>{labelOf(k)}</dt><dd>{show(v)}</dd></div>)}
+    .map(([k,v]) => <div key={k}><dt>{labelOf(k)}</dt><dd><Value name={k} value={v}/></dd></div>)}
     {row.custom && typeof row.custom==="object" && Object.keys(row.custom).length>0 ?
       <CustomProperties object={object} values={row.custom as Record<string,unknown>}/> : null}
   </dl>;

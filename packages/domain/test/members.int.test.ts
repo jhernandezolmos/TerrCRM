@@ -283,3 +283,25 @@ describe("private list views and server queries",()=>{
     expect(audit).not.toContain("My list");
   });
 });
+
+describe("global search and record lookups",()=>{
+  it("returns only display fields within visibility rules and never exposes the directory to agents",async()=>{
+    const owner=await actor(OWNER);
+    const {id:account}=await result(owner,"account.create",{name:"Juniper venue",website:"https://juniper.example"});
+    await result(owner,"task.create",{subject:"Prepare Juniper quote"});
+    await result(owner,"object.create",{api_name:"training_day",label:{en:"Training days"}});
+    await result(owner,"record.create",{object:"training_day",name:"Juniper intro"});
+    const q="Juniper";
+    const found=await result<{items:{name:string}[]}>(owner,"search.global",{q});
+    expect(found.items.map(r=>r.name)).toEqual(expect.arrayContaining(["Juniper venue","Prepare Juniper quote","Juniper intro"]));
+    expect(JSON.stringify(found)).not.toContain("website");
+    expect(await result(owner,"lookup.records",{object:"account",id:account})).toEqual({items:[{id:account,object:"account",name:"Juniper venue"}]});
+    const rep:ActorContext={...owner,permissions:new Set(["account:read:all"]),fieldRules:new Map([["account.name","hidden"],["account.domain","hidden"]])};
+    expect(await result(rep,"search.global",{q})).toEqual({items:[]});
+    expect(JSON.stringify(await result(rep,"lookup.records",{object:"account",id:account}))).not.toContain("Juniper");
+    await fails(run(rep,"lookup.records",{object:"task",q}),"forbidden");
+    const directory=await result(owner,"lookup.directory",{kind:"user",id:OWNER});
+    expect(JSON.stringify(directory)).not.toContain("@");
+    await fails(run({...owner,actorType:"oauth_client"},"lookup.directory",{kind:"user"}),"forbidden");
+  });
+});
