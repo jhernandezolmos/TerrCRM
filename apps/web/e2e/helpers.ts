@@ -60,3 +60,13 @@ export async function signInViaApi(request: APIRequestContext, who: E2EPerson, s
   await ok("/auth/mfa", { code: totpNow(who.totpSecret) });
   await ok("/auth/tenant", { tenantId: s.tenant.id });
 }
+
+/** Use the browser client's request budget for fixtures and respect the server's pre-execution refusal. */
+export async function postCommand(request:APIRequestContext,name:string,data:object){
+  const post=()=>request.post("/api/commands/"+name,{headers:{origin:state().origin},data});
+  const response=await post();
+  const delay=Number(response.headers()["retry-after"]);
+  if(response.status()!==429||!(delay>0&&delay<=3)||(await response.json()).error!=="rate_limited")return response;
+  await new Promise(resolve=>setTimeout(resolve,delay*1000));
+  return post();
+}

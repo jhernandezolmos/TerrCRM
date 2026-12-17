@@ -29,12 +29,12 @@ test("create and edit a custom record using metadata, preserving untouched value
   await page.getByLabel("Funded").selectOption("false");
   await page.getByLabel("Budget amount").fill("100.50");
   await page.getByText("Save changes").click();
-  await expect(page.getByText("Start",{exact:true})).toBeVisible();
+  await expect(page.getByRole("complementary").getByText("Start",{exact:true})).toBeVisible();
   await expect(page.getByText("100.50 EUR",{exact:true})).toBeVisible();
   await page.getByText("Edit details").click();
   await page.getByLabel("Phase").selectOption("finish");
   await page.getByText("Save changes").click();
-  await expect(page.getByText("Finish",{exact:true})).toBeVisible();
+  await expect(page.getByRole("complementary").getByText("Finish",{exact:true})).toBeVisible();
   const id = new URL(page.url()).pathname.split("/").pop();
   expect((await run("record.get",{id,object})).custom).toEqual({
     project_code:"Blue",phase:"finish",funded:false,budget:{amount:"100.50",currency:"EUR"},

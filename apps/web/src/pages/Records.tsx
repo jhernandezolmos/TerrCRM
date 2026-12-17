@@ -1,3 +1,4 @@
+import { Bulk,useSelection } from "./Bulk.js";
 import { Board } from "./Pipeline.js";
 import { useWrite } from "../write.js";
 import { RecordPage } from "./Record.js";
@@ -38,6 +39,8 @@ export function Records({ kind }: { kind: Kind }) {
     sort:direction?{field:params.get("field")||titleField,direction}:undefined
   };
   const {scope,q,sort}=criteria;
+  const selectionKey=JSON.stringify([name,criteria]);
+  const selection=useSelection(selectionKey,name,scope==="deleted");
   const cursors=params.getAll("after");
   const title=kind==="record"?labelOf(name):titles[kind];
   const input={object:name,criteria,limit:25,after:cursors.at(-1)};
@@ -98,12 +101,16 @@ export function Records({ kind }: { kind: Kind }) {
         </select>
         {(params.size>0||state)&&<button className="quiet" onClick={()=>select("")}>Reset</button>}
       </div>
+      {selection.enabled&&<Bulk key={selectionKey} kind={kind} object={name} selection={selection} deleted={scope==="deleted"}/>}
       {viewId&&!views.isPending&&!current?.criteria?<p role="alert">This view is unavailable. Reset the list or choose another view.</p>:
         result.isPending?<Loading/>:result.isError?<ErrorState error={result.error} action={<button className="button" onClick={()=>void result.refetch()}>Retry</button>}/>:
         !rows.length?<EmptyState title={q?"No matches":"No records in this view"}/>:
         <div className="table-wrap"><table aria-label={title}>
-          <thead><tr><th>Name</th>{fields.map(f=><th key={f}>{columnTitle(available,f)}</th>)}</tr></thead>
-          <tbody>{rows.map(row=><tr key={row.id}><td>{scope==="deleted"?<>{titleOf(row)} <button className="quiet" disabled={busy} onClick={()=>void save(kind+".restore",{object,id:row.id,version:row.version})}>Restore</button></>:
+          <thead><tr>{selection.enabled&&<th className="select-cell"><input type="checkbox" aria-label="Select this page"
+            checked={rows.every(r=>selection.rows.has(r.id))} onChange={e=>selection.toggle(rows,e.target.checked)}/></th>}<th>Name</th>{fields.map(f=><th key={f}>{columnTitle(available,f)}</th>)}</tr></thead>
+          <tbody>{rows.map(row=><tr key={row.id} className={selection.rows.has(row.id)?"selected-row":undefined}>
+            {selection.enabled&&<td className="select-cell"><input type="checkbox" aria-label={"Select "+titleOf(row)}
+              checked={selection.rows.has(row.id)} onChange={e=>selection.toggle([row],e.target.checked)}/></td>}<td>{scope==="deleted"?<>{titleOf(row)} <button className="quiet" disabled={busy} onClick={()=>void save(kind+".restore",{object,id:row.id,version:row.version})}>Restore</button></>:
             <Link state={state} to={base+"/"+row.id+query}>{titleOf(row)}</Link>}</td>
             {fields.map(f=><td key={f}>{show(available.find(c=>c.field===f)?.custom?(row.custom as Record<string,unknown>|null)?.[f]:row[f])}</td>)}
           </tr>)}</tbody>

@@ -54,3 +54,15 @@ describe("command client", () => {
     expect(describeError(e)).toContain("Check your connection");
   });
 });
+
+it("retries one explicit, short pre-execution limit but never replays an uncertain write",async()=>{
+  const f=reply(200,{status:"executed",result:{id:"a"}}).mockResolvedValueOnce(
+    new Response(JSON.stringify({error:"rate_limited"}),{status:429,headers:{"retry-after":"0.001"}}));
+  vi.stubGlobal("fetch",f);
+  await expect(command("account.update",{id:"a"})).resolves.toMatchObject({status:"executed"});
+  expect(f).toHaveBeenCalledTimes(2);
+  const uncertain=reply(503,{error:"unavailable"},{"retry-after":"1"});
+  vi.stubGlobal("fetch",uncertain);
+  await expect(command("account.update",{})).rejects.toMatchObject({kind:"unavailable"});
+  expect(uncertain).toHaveBeenCalledTimes(1);
+});

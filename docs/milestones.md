@@ -34,3 +34,5 @@ Page layouts (2026-12-17, 0029) — Configure sections, ordered fields and relat
 List views (2026-12-17, 0030) — Combine search, owner, team and field filters with list-wide sort order and selected columns. Save, update and remove private views. Each page rechecks the caller's row and field permissions.
 
 Global search (2026-12-17) — Open the CRM search with the top bar or Ctrl/Command K. Search readable records, tasks and activities. Relationship and member pickers use visible names, and tasks and activities have individual record pages.
+
+Bulk actions and duplicate checks (2026-12-17) — Review selected edits, reassignment, soft deletes and restores before applying each record through its own versioned command. Duplicate creation warnings link to matches the user can see and require explicit confirmation.

@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { state, storageFor } from "./helpers.js";
+import { postCommand,state,storageFor } from "./helpers.js";
 
 test.use({ storageState: storageFor("owner") });
 
 test("lists, finds and filters live accounts with URL state", async ({ page }) => {
   for (const name of ["River Zeta", "River Alpha"]) {
-    const res = await page.request.post("/api/commands/account.create", { headers: { origin: state().origin }, data: { name } });
+    const res = await postCommand(page.request,"account.create",{name});
     expect(res.ok()).toBe(true);
   }
   await page.goto("/");
@@ -52,7 +52,7 @@ test("create, update, note, task, delete and restore", async ({ page }) => {
 
 test("move a deal between configured stages and see history", async ({page}) => {
   const run = async (name:string, data:object) => {
-    const res = await page.request.post("/api/commands/"+name,{headers:{origin:state().origin},data});
+    const res = await postCommand(page.request,name,data);
     expect(res.ok(),name).toBe(true);
     return (await res.json() as {result:{id:string}}).result.id;
   };
@@ -136,7 +136,7 @@ test("sort a filtered list across pages, customize columns and reopen a private 
 
 test("find related records by name, follow a reference and open a task from global search",async({page})=>{
   const run=async(name:string,data:object)=>{
-    const res=await page.request.post("/api/commands/"+name,{headers:{origin:state().origin},data});
+    const res=await postCommand(page.request,name,data);
     expect(res.ok(),name).toBe(true);
     return (await res.json()).result.id as string;
   };
@@ -166,4 +166,51 @@ test("find related records by name, follow a reference and open a task from glob
   await page.getByRole("button",{name:"Search CRM"}).click();
   await page.keyboard.press("Escape");
   await expect(modal).not.toBeVisible();
+});
+
+test("review a bulk edit and report a stale record without overwriting it", async({page})=>{
+  const run=async(name:string,data:object)=>{
+    const res=await postCommand(page.request,name,data);
+    expect(res.status()).toBe(200);
+    return (await res.json()).result;
+  };
+  const first=await run("account.create",{name:"Bulk East"});
+  const second=await run("account.create",{name:"Bulk West"});
+  await page.goto("/accounts?q=Bulk");
+  await page.getByLabel("Select this page").check();
+  await page.getByText("Edit selected").click();
+  await page.getByRole("combobox",{name:"Field to update"}).selectOption("industry");
+  await page.getByLabel("New value").fill("Recreation");
+  await page.getByText("Review changes").click();
+  await expect(page.getByText("Industry → Recreation")).toBeVisible();
+  expect((await run("account.get",{id:first.id})).industry).toBeNull();
+  await run("account.update",{id:second.id,version:second.version,industry:"Already updated"});
+  await page.getByText("Confirm update · 2").click();
+  await expect(page.getByText(/1 changed .* 1 failed/)).toBeVisible();
+  expect((await run("account.get",{id:first.id})).industry).toBe("Recreation");
+  expect((await run("account.get",{id:second.id})).industry).toBe("Already updated");
+  await page.getByLabel("Select Bulk East").check();
+  await page.getByText("Delete selected").click();
+  await page.getByText("Confirm delete · 1").click();
+  await expect(page.getByRole("link",{name:"Bulk East"})).toHaveCount(0);
+  await page.getByLabel("Show records").selectOption("deleted");
+  await page.getByLabel("Select Bulk East").check();
+  await page.getByText("Restore selected").click();
+  await page.getByText("Confirm restore · 1").click();
+  await expect(page.getByLabel("Select Bulk East")).toHaveCount(0);
+});
+test("show existing duplicate matches, allow correction and only create a second record on explicit confirmation",async({page})=>{
+  const res=await postCommand(page.request,"account.create",{name:"Willow Courts"});
+  expect(res.ok()).toBe(true);
+  await page.goto("/accounts/new");
+  const name=page.getByLabel("Name",{exact:true});
+  await name.fill("Willow Courts");
+  await page.getByText("Save changes").click();
+  await expect(page.getByRole("link",{name:"Willow Courts"})).toBeVisible();
+  await name.fill("Willow Courts North");
+  await expect(page.getByText("Possible duplicate")).toHaveCount(0);
+  await name.fill("Willow Courts");
+  await page.getByText("Save changes").click();
+  await page.getByText("Create separate account anyway").click();
+  await expect(page.getByRole("heading",{name:"Willow Courts"})).toBeVisible();
 });

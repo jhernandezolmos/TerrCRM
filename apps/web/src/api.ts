@@ -90,8 +90,16 @@ async function request<T>(method: "GET" | "POST", path: string, body?: unknown):
 export type CommandResult<T> = { status: "executed"; result: T } | { status: "pending_approval"; proposalId: string };
 
 export async function command<T>(name: string, input: object = {}): Promise<CommandResult<T>> {
-  const res = await request<CommandResult<T>>("POST", `/api/commands/${encodeURIComponent(name)}`, input);
-  return res.body;
+  const path = `/api/commands/${encodeURIComponent(name)}`;
+  try {
+    return (await request<CommandResult<T>>("POST",path,input)).body;
+  } catch (error) {
+    // Terr emits this response before opening a command transaction. Never replay an ambiguous write failure.
+    if (!(error instanceof ApiError) || error.kind!=="rate_limited" || error.code!=="rate_limited" ||
+        !error.retryAfterSeconds || error.retryAfterSeconds>3) throw error;
+    await new Promise(resolve=>setTimeout(resolve,error.retryAfterSeconds!*1000));
+    return (await request<CommandResult<T>>("POST",path,input)).body;
+  }
 }
 
 /** For reads: the result, or an error if the server unexpectedly asked for approval. */

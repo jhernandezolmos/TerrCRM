@@ -27,3 +27,5 @@ Record evidence as each workflow is verified. A page alone does not demonstrate 
 - The records suite exercises a 28-row filtered view over two pages, record navigation, columns, save, reload and removal. Database tests cover stable ties, null values, hidden fields, query parameters, stale edits, private ownership and tenant isolation.
 
 - Global search, relationship and user pickers are covered by the browser records suite and member integration suite, including a restricted actor, directory privacy, keyboard navigation and a task status change.
+
+- The browser suite tests reviewed batch changes against a stale version, restores a soft-deleted record and verifies the duplicate warning before a second account can be created. Bulk operations show a per-run summary and preserve completed changes if stopped.

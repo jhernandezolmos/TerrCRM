@@ -504,3 +504,9 @@ input[type=checkbox] { width: 18px; min-height: 18px; vertical-align: middle; ac
 .result-row:hover,.result-row:focus-visible { background: #f0edfc; }
 .result-row span { color: #5b627c; font-size: .88rem; }
 @media (max-width: 480px) { .global-search { padding: 14px; } .global-search input { min-width: 0; } }
+
+.bulk-editor,.duplicate-review { background: #f3f1fe; border-radius: 12px; padding: 16px; overflow-wrap: anywhere; }
+.bulk-editor ul { max-height: 12rem; overflow: auto; }
+.select-cell { width: 42px; }
+.select-cell input { cursor: pointer; min-width: 17px; min-height: 17px; }
+.selected-row { background: #f6f4ff; }

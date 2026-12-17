@@ -26,6 +26,10 @@ function Editor({ kind, object, base, query, row, close }: Context & { row?: Row
   const {state}=useLocation();
   const [original] = useState(row);
   const [hint,setHint] = useState("");
+  const [edited,setEdited]=useState(false);
+  const confirmDuplicate=useRef(false);
+  const conflict=!original&&!edited&&failure instanceof ApiError&&failure.kind==="conflict"?failure.details as {possible_duplicates?:{id:string;matched_on:string}[];hidden?:number}|undefined:undefined;
+  const duplicate=conflict&&Array.isArray(conflict.possible_duplicates)?conflict:undefined;
   const description = useDescription(object ?? kind);
   const touched = useRef(new Set<string>());
   if (description.isPending) return <Loading label="Loading fields…" />;
@@ -51,12 +55,15 @@ function Editor({ kind, object, base, query, row, close }: Context & { row?: Row
     if (Object.keys(custom).length) changes.custom=custom;
     if (data.has("record_type_id") && data.get("record_type_id")!==typeId) changes.record_type_id=data.get("record_type_id") || null;
     if (!Object.keys(changes).length) return setHint("Change a field before saving.");
-    setHint("");
+    setHint("");setEdited(false);
+    if(duplicate&&!confirmDuplicate.current)return;
+    if(duplicate&&confirmDuplicate.current)changes.confirm_duplicate=true;
     void save(kind + (original ? ".update" : ".create"), {
       ...changes, object, ...(original ? { id: original.id, version: original.version } : {}),
     }, saved => original ? close() : navigate(base + "/" + saved.id + query, { replace: true,state }));
   }
   return <form className="panel stack" onSubmit={submit} onChange={event => {
+    setEdited(true);
     const name = event.target.getAttribute("name");
     if (name?.startsWith("custom.")) touched.current.add(name.replace(/\.currency$/, ""));
   }}>
@@ -68,10 +75,19 @@ function Editor({ kind, object, base, query, row, close }: Context & { row?: Row
           required={k==="name" || k==="last_name"} defaultValue={initial(k)} />}</label>)}</div>
     {!original && kind==="deal" && <NewDealPipeline/>}
     <RecordFields description={schema} values={(original?.custom ?? {}) as Record<string,unknown>} typeId={typeId}/>
-    {feedback}
+    {duplicate?<section className="stack duplicate-review" role="alert">
+      <h3>Possible duplicate</h3>
+      <p>Review existing matches before creating another {kind}.</p>
+      {duplicate.possible_duplicates?.map(r=><div key={r.id}>{labelOf(r.matched_on)} match · <ReferenceValue object={kind} id={r.id}/></div>)}
+      {!!duplicate.hidden&&<p>{duplicate.hidden} more matches are outside your access.</p>}
+      <div><button className="quiet" type="button" disabled={busy} onClick={e=>{
+        confirmDuplicate.current=true;
+        try{e.currentTarget.form?.requestSubmit();}finally{confirmDuplicate.current=false;}
+      }}>Create separate {kind} anyway</button></div>
+    </section>:!edited&&feedback}
     {!!invalid.length && <p role="alert">Check {invalid.map(f => f.display_label ?? labelOf(f.api_name)).join(", ")}.</p>}
     {hint && <p role="alert">{hint}</p>}
-    <div className="toolbar"><button className="button" disabled={busy}>Save changes</button>
+    <div className="toolbar"><button className="button" disabled={busy||!!duplicate}>Save changes</button>
       <button className="quiet" type="button" disabled={busy} onClick={close}>Cancel</button></div>
   </form>;
 }
