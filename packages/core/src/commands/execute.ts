@@ -1,6 +1,6 @@
-import { can, isExternalChannel, maySchemaPropose, unwritableFields, type ActorContext, type Sensitivity } from "../context.js";
+import { can, isTenantAdmin, isExternalChannel, maySchemaPropose, unwritableFields, type ActorContext, type Sensitivity } from "../context.js";
 import { TerrError } from "../errors.js";
-import { HUMAN_ONLY_ACTIONS, type CommandDefinition, type CommandRegistry, type CommandServices, type NestedActor, type Queryable, type WritePolicy } from "./registry.js";
+import { HUMAN_ONLY_ACTIONS, type CommandContext, type CommandDefinition, type CommandRegistry, type CommandServices, type NestedActor, type Queryable, type WritePolicy } from "./registry.js";
 
 export interface ProposalDraft {
   command: string;
@@ -19,6 +19,7 @@ export interface ProposalDraft {
 export interface CommandPorts {
   /** The transaction handlers run in. */
   db: Queryable;
+  previewMember?<T>(tenantId: string, userId: string, work: (actor: ActorContext) => Promise<T>): Promise<T>;
   resolvePolicy(def: CommandDefinition, actor: ActorContext): Promise<WritePolicy>;
   readFields(objectType: string, targetId: string, fields: string[]): Promise<Record<string, unknown>>;
   createProposal(actor: ActorContext, draft: ProposalDraft): Promise<{ proposalId: string }>;
@@ -50,6 +51,13 @@ export async function executeCommand(
   const def = registry.get(name);
   if (!def) throw new TerrError("unknown_command", `unknown command: ${name}`);
 
+  // Even an owner acting through an automation cannot broaden its action vocabulary.
+  if ((actor.workflow || actor.integration) &&
+      !/^(?:account|contact|deal|record|activity|task)\.(?:get|create|update)$/.test(name) &&
+      !(actor.workflow && ["workflow.advance", "deal.change_stage"].includes(name)) &&
+      !(actor.integration && ["integration.advance","duplicate.find"].includes(name))) {
+    throw new TerrError("forbidden", "Unavailable in automations.");
+  }
   if (actor.agentId === "omy-page-builder" && actor.actorType !== "user" &&
       !["schema.describe", "page.get", "page.validate", "page.describe_kit", "page.create_draft", "page.update_draft"].includes(name)) {
     throw new TerrError("forbidden", "the page builder may only use schema and draft tools");
@@ -115,7 +123,21 @@ export async function executeCommand(
     ? { pageCall: (pageId: string, command: string, args: unknown, options: ExecuteOptions) =>
         executeCommand(registry, ports, { ...actor, pageId }, command, args, options) }
     : {};
-  const result = await def.handler({ actor, db: ports.db, ...bridge, run, readFields, ...(ports.services ? { services: ports.services } : {}) }, input);
+  const previewMember = ports.previewMember && actor.actorType === "user" && !actor.limit && !actor.pageId &&
+    isTenantAdmin(actor) && /^(workflow|integration)\./.test(name)
+    ? <T>(userId: string, work: (context: CommandContext) => Promise<T>) =>
+      ports.previewMember!(actor.tenantId, userId, member => work({
+        actor: member, db: ports.db,
+        async run(nested, args) {
+          if (!/^(?:account|contact|deal|record|task|activity)\.(?:get|create|update)$/.test(nested) && nested !== "deal.change_stage") {
+            throw new TerrError("forbidden","Unsupported test action.");
+          }
+          const out = await executeCommand(registry, ports, member, nested, args);
+          if (out.status !== "executed") throw new TerrError("forbidden","Approval required.");
+          return out.result;
+        },
+      })) : undefined;
+  const result = await def.handler({ actor, db: ports.db, ...bridge, ...(previewMember ? {previewMember} : {}), run, readFields, ...(ports.services ? { services: ports.services } : {}) }, input);
   if (def.kind !== "read" || def.auditRead) {
     await ports.appendAudit(actor, {
       command: def.name,

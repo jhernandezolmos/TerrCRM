@@ -1,4 +1,5 @@
 import { CommandRegistry, type CommandDefinition } from "@terr/core";
+import { workflowCommands } from "./workflows/commands.js";
 import { placementCommands } from "./pages/placements.js";
 import { runtimeCommands } from "./pages/runtime.js";
 import { pageCommands } from "./pages/commands.js";
@@ -69,6 +70,7 @@ export function domainRegistry(): CommandRegistry {
   const defs: CommandDefinition[] = [];
   for (const spec of [accountSpec, contactSpec, dealSpec, customRecordSpec]) defs.push(...recordCommands(spec));
   defs.push(...contactLinkCommands(), ...dealCommands(), ...pipelineCommands(), ...activityCommands(), ...taskCommands(), ...fieldCommands(), ...recordTypeCommands(), ...objectCommands(), ...recordLinkCommands(), ...languageCommands(), ...duplicateCommands(), ...importCommands(), ...semanticSearchCommands(), ...dsrCommands(), ...configCommands(), ...memberCommands(), ...accessCommands(), ...layoutCommands(), ...viewCommands(), ...reportCommands(), ...mailCalendarCommands(), ...attachmentCommands(), ...agendaCommands(), calendarFileCommand(), ...dataCommands(), ...lookupCommands(), ...proposalCommands(), ...aiPolicyCommands(), ...mcpTokenCommands(), schemaDescribeCommand());
+  defs.push(...workflowCommands());
   defs.push(...pageCommands(), ...placementCommands(), ...runtimeCommands());
   for (const obj of SHAREABLE_OBJECTS) defs.push(...sharingCommands(obj));
   defs.push(...sharingCommands("record", true));

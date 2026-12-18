@@ -11,7 +11,8 @@ export interface AuditBody {
   tenantId: string;
   seq: number;
   at: string;
-  actor: { userId: string | null; actorType: string; clientId?: string; agentId?: string; proposalId?: string };
+  actor: { userId: string | null; actorType: string; clientId?: string; agentId?: string; proposalId?: string;
+    workflowId?: string; workflowVersion?: number; workflowRunId?: string; integrationId?: string; integrationRunId?: string };
   command: string;
   objectType: string;
   /** null only on a redacted version 2 entry. */
@@ -94,6 +95,11 @@ export function auditEntryFromRow(r: Record<string, unknown>): AuditEntry {
       clientId: (r.client_id as string | null) ?? undefined,
       agentId: (r.agent_id as string | null) ?? undefined,
       proposalId: (r.proposal_id as string | null) ?? undefined,
+      workflowId: (r.workflow_id as string | null) ?? undefined,
+      workflowVersion: (r.workflow_version as number | null) ?? undefined,
+      workflowRunId: (r.workflow_run_id as string | null) ?? undefined,
+      integrationId: (r.integration_id as string | null) ?? undefined,
+      integrationRunId: (r.integration_run_id as string | null) ?? undefined,
     },
     command: r.command as string,
     objectType: r.object_type as string,

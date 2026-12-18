@@ -194,6 +194,8 @@ export const auditLog = pgTable(
     clientId: text("client_id"),
     agentId: text("agent_id"),
     proposalId: uuid("proposal_id"),
+    workflowId: uuid("workflow_id"), workflowVersion: integer("workflow_version"), workflowRunId: uuid("workflow_run_id"),
+    integrationId: uuid("integration_id"), integrationRunId: uuid("integration_run_id"),
     command: text("command").notNull(),
     objectType: text("object_type").notNull(),
     data: jsonb("data"), // null once redacted (0017)
@@ -1001,4 +1003,27 @@ export const pageData = pgTable("page_data", {
   key: text("key").notNull(), value: jsonb("value").notNull(), version: integer("version").notNull().default(1),
   updatedAt: ts("updated_at").notNull().defaultNow(), updatedBy: uuid("updated_by").notNull(),
   accountRef: uuid("account_ref"), contactRef: uuid("contact_ref"), dealRef: uuid("deal_ref"), customRef: uuid("custom_ref"),
+}, t => [primaryKey({ columns: [t.tenantId, t.id] })]);
+
+/** W1: immutable definitions, independent live/draft pointers and resumable steps. */
+export const workflows = pgTable("workflows", {
+  tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull(), apiName: text("api_name").notNull(),
+  objectType: text("object_type").notNull(), status: text("status").notNull().default("draft"),
+  latest: integer("latest").notNull().default(1), active: integer("active"), version: integer("version").notNull().default(1),
+  checkedHash: text("checked_hash"), reason: text("reason"), nextAt: ts("next_at"),
+  createdBy: uuid("created_by").notNull(), updatedAt: ts("updated_at").notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.tenantId, t.id] })]);
+export const workflowVersions = pgTable("workflow_versions", {
+  tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull(), workflowId: uuid("workflow_id").notNull(),
+  number: integer("number").notNull(), label: jsonb("label").notNull(), runAs: uuid("run_as").notNull(),
+  definition: jsonb("definition").notNull(), createdBy: uuid("created_by").notNull(), createdAt: ts("created_at").notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.tenantId, t.id] })]);
+export const workflowRuns = pgTable("workflow_runs", {
+  tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull(), workflowId: uuid("workflow_id").notNull(),
+  number: integer("number").notNull(), runAs: uuid("run_as").notNull(), recordId: uuid("record_id").notNull(),
+  recordVersion: integer("record_version").notNull(), sourceKey: text("source_key").notNull(),
+  path: jsonb("path").notNull().default([]), prior: jsonb("prior").notNull().default({}),
+  status: text("status").notNull().default("queued"), step: integer("step").notNull().default(0),
+  attempts: integer("attempts").notNull().default(0), results: jsonb("results").notNull().default([]), error: text("error"),
+  dueAt: ts("due_at").notNull().defaultNow(), createdAt: ts("created_at").notNull().defaultNow(), updatedAt: ts("updated_at").notNull().defaultNow(),
 }, t => [primaryKey({ columns: [t.tenantId, t.id] })]);

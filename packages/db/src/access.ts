@@ -81,7 +81,10 @@ export async function loadActor(pool: Pool, req: ActorRequest): Promise<ActorCon
     teamIds: [],
     permissions: new Set(),
   };
-  return withActor(pool, base, async (db) => {
+  return withActor(pool, base, db => actorInTransaction(db,req,base));
+}
+
+export async function actorInTransaction(db: Queryable, req: ActorRequest, base: ActorContext): Promise<ActorContext | null> {
     const o = orm(db);
     const [m] = await o.select({ role: memberships.role, teamIds: memberships.teamIds }).from(memberships).where(eq(memberships.userId, req.userId));
     if (!m) return null;
@@ -132,7 +135,6 @@ export async function loadActor(pool: Pool, req: ActorRequest): Promise<ActorCon
       return null; // an AI caller without a limit would get the user's full rights (§2.7)
     }
     return actor;
-  });
 }
 
 /** The tenant's AI egress policy (D31), read in the caller's tenant (RLS). */

@@ -18,8 +18,8 @@ import {
   type WritePolicy,
 } from "@terr/core";
 import type { Pool } from "pg";
-import { loadFieldSensitivities } from "./access.js";
-import { withActor } from "./context.js";
+import { actorInTransaction, loadFieldSensitivities } from "./access.js";
+import { setActorContext, withActor } from "./context.js";
 
 /** Object type (as in command definitions) -> table. Grows with milestone B's objects. */
 export const OBJECT_TABLES: Readonly<Record<string, string>> = { account: "accounts", contact: "contacts", deal: "deals", activity: "activities", task: "tasks", page: "pages" };
@@ -54,6 +54,20 @@ export function pgCommandPorts(db: Queryable, opts: PgPortsOptions = {}): Comman
     db,
     ...(opts.services ? { services: opts.services } : {}),
 
+    async previewMember(tenantId, userId, work) {
+      await db.query("savepoint member_preview");
+      try {
+        const base: ActorContext = { tenantId, userId, actorType: "user", teamIds: [], permissions: new Set() };
+        await setActorContext(db, base);
+        const actor = await actorInTransaction(db, {tenantId, userId}, base);
+        if (!actor || actor.readOnly) throw new TerrError("forbidden", "Choose an active member of this workspace.");
+        await setActorContext(db, actor);
+        return await work(actor);
+      } finally {
+        await db.query("rollback to savepoint member_preview");
+        await db.query("release savepoint member_preview");
+      }
+    },
     fieldSensitivities: (objectType) => loadFieldSensitivities(db, objectType),
 
     async resolvePolicy(def: CommandDefinition, actor: ActorContext): Promise<WritePolicy> {
@@ -147,6 +161,8 @@ export function pgCommandPorts(db: Queryable, opts: PgPortsOptions = {}): Comman
           clientId: actor.clientId,
           agentId: actor.agentId,
           proposalId: actor.proposalId,
+          workflowId: actor.workflow?.id, workflowVersion: actor.workflow?.version, workflowRunId: actor.workflow?.runId,
+          integrationId: actor.integration?.id, integrationRunId: actor.integration?.runId,
         },
         command: entry.command,
         objectType: entry.objectType,
@@ -154,8 +170,9 @@ export function pgCommandPorts(db: Queryable, opts: PgPortsOptions = {}): Comman
       });
       await db.query(
         `insert into audit_log (tenant_id, seq, at, user_id, actor_type, client_id, agent_id, proposal_id,
-           command, object_type, data, prev_hash, hash, hash_version, data_sha256)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+           command, object_type, data, prev_hash, hash, hash_version, data_sha256,
+           workflow_id, workflow_version, workflow_run_id, integration_id, integration_run_id)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
         [
           next.tenantId,
           next.seq,
@@ -172,6 +189,8 @@ export function pgCommandPorts(db: Queryable, opts: PgPortsOptions = {}): Comman
           next.hash,
           next.version,
           next.dataSha256,
+          next.actor.workflowId, next.actor.workflowVersion, next.actor.workflowRunId,
+          next.actor.integrationId, next.actor.integrationRunId,
         ],
       );
     },

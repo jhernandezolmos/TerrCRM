@@ -110,6 +110,9 @@ export interface ActorContext {
   limit?: ReadonlySet<Permission>;
   /** Only the verified Pages bridge can set this. Even an admin sees no restricted fields in an item. */
   pageId?: string;
+  /** Set internally by the worker, never from a command input or request header. */
+  workflow?: { id: string; version: number; runId: string };
+  integration?: { id: string; runId: string };
   /** "object.field" -> most permissive access across role and sets. Absent = default (see fieldAccess). */
   fieldRules?: ReadonlyMap<string, FieldAccess>;
   /** The tenant is suspended by the platform operator (D27): reads only. */

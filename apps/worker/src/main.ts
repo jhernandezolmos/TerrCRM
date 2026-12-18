@@ -3,6 +3,7 @@ import pg from "pg";
 import { domainRegistry } from "@terr/domain";
 import { embedderFromEnv } from "@terr/llm";
 import { embedPending } from "./embeddings.js";
+import { processWorkflowRuns } from "./workflows.js";
 import { processImportJobs } from "./imports.js";
 import { deleteExpiredShares } from "./shares.js";
 import { dispatchOutbox, expireProposals, sendDueDeliveries } from "./webhooks.js";
@@ -40,9 +41,10 @@ async function tick(): Promise<void> {
   const expired = await expireProposals(pool);
   const sharesRemoved = await deleteExpiredShares(pool);
   const imports = appPool ? await processImportJobs(pool, appPool, registry) : 0;
+  const workflows = appPool ? await processWorkflowRuns(pool, appPool, registry) : 0;
   const embedded = embedder ? (await embedPending(pool, embedder)).embedded : 0;
-  if (dispatched.events + sent.delivered + sent.failed + sent.dead + expired + sharesRemoved + imports + embedded > 0) {
-    log.info("tick", { events: dispatched.events, deliveries: dispatched.deliveries, ...sent, expired, sharesRemoved, imports, embedded });
+  if (dispatched.events + sent.delivered + sent.failed + sent.dead + expired + sharesRemoved + imports + workflows + embedded > 0) {
+    log.info("tick", { events: dispatched.events, deliveries: dispatched.deliveries, ...sent, expired, sharesRemoved, imports, workflows, embedded });
   }
 }
 

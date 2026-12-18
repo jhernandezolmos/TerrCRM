@@ -690,6 +690,14 @@ Open questions sit in the table at the end, with the milestone they block. Style
 - The web app uses **React Router and TanStack Query** (MIT; licence gate applies).
 - **Playwright** browser tests (Apache-2.0) run in CI against the api and Postgres.
 
+## D42 — 2026-12-18 — Workflows, inbound integrations and mapping checks
+Juan requested workflow creation, inbound connections and mapping checks on 2026-12-17.
+On 2026-12-18 he chose [W](workflows-and-integrations.md) before S. An admin chooses a named workspace
+member whose permissions apply on every run. Agents may propose drafts or mappings for a human to review.
+Only a person may activate. Start with CSV uploads and HTTPS CSV and REST/JSON feeds.
+Keep sync one-way and inbound, leave email off, and test conservative limits on the mini PC.
+Use synthetic records. Live access to customer data or named vendors still requires Juan's approval.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

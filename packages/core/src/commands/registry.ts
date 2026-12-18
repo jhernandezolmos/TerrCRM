@@ -43,6 +43,8 @@ export interface NestedActor {
 
 export interface CommandContext {
   actor: ActorContext;
+  /** Admin-only rollback scope. Bound only to the workflow and import builders. */
+  previewMember?<T>(userId: string, work: (context: CommandContext) => Promise<T>): Promise<T>;
   services?: CommandServices;
   /**
    * Runs another command in the same transaction as the same actor, with all its checks, audit and events (e.g.
