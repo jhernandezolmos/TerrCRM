@@ -126,6 +126,7 @@ export async function commandRoutes(app: FastifyInstance, { config, auth, pool, 
   }
   // A 5 MiB attachment is base64 in JSON.
   app.post("/commands/attachment.add", {bodyLimit:7*1024*1024}, (req,reply)=>run(req,reply,"attachment.add",req.body??{}));
+  app.post("/commands/import.check", {bodyLimit:IMPORT_BODY_LIMIT},(req,reply)=>run(req,reply,"import.check",req.body??{}));
   app.post("/commands/import.preview", { bodyLimit: IMPORT_BODY_LIMIT }, handler);
   app.post<{ Params: { name?: string } }>("/commands/:name", { bodyLimit: BODY_LIMIT }, handler);
 }

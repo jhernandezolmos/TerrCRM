@@ -9,6 +9,7 @@
 import { createHash } from "node:crypto";
 import { defineCommand, TerrError, uuidv7, type ActorContext, type CommandDefinition, type CommandOutcome, type Queryable } from "@terr/core";
 import { z } from "zod";
+import { assertReview, inspectMapping, requireAcknowledgement, storedReview, type MappingReview } from "./mapping.js";
 import { accountSpec, normaliseDomain } from "./accounts.js";
 import { contactSpec } from "./contacts.js";
 import { parseCsv, spreadsheetCell, toCsv } from "./csv.js";
@@ -29,6 +30,11 @@ export const importMapping = z
   .object({
     columns: z.record(z.string().trim().min(1).max(200), z.union([z.string().regex(TARGET), z.literal("")])),
     defaults: z.record(z.string().regex(TARGET), z.union([z.string().max(1000), z.number(), z.boolean()])).default({}),
+    transforms: z.record(z.string().regex(TARGET),z.object({
+      format:z.enum(["iso","dmy","mdy"]).optional(),
+      separator:z.enum([",",";","|"]).optional(),
+      choices:z.record(z.string().min(1).max(200),z.string().min(1).max(100)).optional(),
+    }).strict()).optional(),
     source: z.string().regex(SOURCE).default("csv"),
   })
   .strict();
@@ -67,8 +73,8 @@ export function checkMapping(t: ImportTargets, m: ImportMapping, headers?: reado
     if (target === "account_external_id") return t.objectType === "contact";
     if (target.startsWith("custom.")) return t.customDefs.has(target.slice(7));
     const [col, sub] = target.split(".") as [string, string | undefined];
-    if (!(col in t.spec.fields)) return false;
-    return sub === undefined ? !t.spec.json?.includes(col) : !!t.spec.json?.includes(col);
+    if (!Object.hasOwn(t.spec.fields,col)) return false;
+    return sub === undefined ? !t.spec.json?.includes(col) : !!t.spec.json?.includes(col)&&["street","city","region","country","postal_code"].includes(sub);
   };
   const targets = Object.values(m.columns).filter((v) => v !== "");
   for (const target of [...targets, ...Object.keys(m.defaults)]) if (!known(target)) issues.push(`${target}: not a field of ${t.objectType} that can be imported`);
@@ -124,19 +130,38 @@ export function rowValues(t: ImportTargets, m: ImportMapping, headers: readonly 
     else if (target.startsWith("custom.")) {
       const key = target.slice(7);
       const custom = (out.values.custom ??= {}) as Record<string, unknown>;
-      custom[key] = coerceCustom(t.customDefs.get(key)!, raw);
+      const def=t.customDefs.get(key)!;
+      const transform=m.transforms?.[target];
+      let value=coerceCustom(def,raw);
+      if(transform?.format&&transform.format!=="iso"&&def.type==="date"){
+        const parts=/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(raw);
+        if(parts){
+          const [,a,b,y]=parts;
+          const [month,day]=transform.format==="dmy"?[b,a]:[a,b];
+          value=y+"-"+month!.padStart(2,"0")+"-"+day!.padStart(2,"0");
+        }
+      }
+      if(def.type==="multi_picklist"&&transform?.separator)value=raw.split(transform.separator).map(v=>v.trim()).filter(Boolean);
+      if(transform?.choices){
+        const choices=transform.choices;
+        const select=(v:string)=>Object.hasOwn(choices,v)?choices[v]!:v;
+        value=Array.isArray(value)?value.map(select):select(raw);
+      }
+      custom[key]=value;
     } else if (target.includes(".")) {
       const [col, sub] = target.split(".") as [string, string];
       ((out.values[col] ??= {}) as Record<string, unknown>)[sub] = raw;
     } else out.values[target] = coerce(t.spec.fields[target], raw);
   };
   headers.forEach((h, i) => {
-    const target = m.columns[h];
+    const target = Object.hasOwn(m.columns,h)?m.columns[h]:undefined;
     const raw = (row[i] ?? "").trim();
     if (target && raw !== "") put(target, raw);
   });
   for (const [target, v] of Object.entries(m.defaults)) {
-    const present = target.startsWith("custom.") ? (out.values.custom as Record<string, unknown> | undefined)?.[target.slice(7)] !== undefined : out.values[target] !== undefined;
+    const [main,part]=target.split(".") as [string,string|undefined];
+    const present=target==="external_id"?!!out.externalId:target==="account_external_id"?!!out.accountExternalId:
+      part?(out.values[main] as Record<string,unknown>|undefined)?.[part]!==undefined:out.values[main]!==undefined;
     if (!present) put(target, String(v));
   }
   return out;
@@ -262,13 +287,35 @@ export function errorsCsv(headers: readonly string[], rows: readonly (readonly s
   return toCsv([[...headers, "terr_error"], ...failed.map((e) => [...rows[e.row - 1]!, e.message ?? "error"])], delimiter);
 }
 
-async function loadMapping(db: Queryable, objectType: string, id: string): Promise<ImportMapping> {
-  const { rows } = await db.query<{ columns: ImportMapping["columns"]; defaults: ImportMapping["defaults"]; source: string }>(
-    "select columns, defaults, source from import_mappings where id = $1 and object_type = $2",
+async function loadMapping(db: Queryable, objectType: string, id: string) {
+  const { rows } = await db.query<{columns:unknown;defaults:unknown;source:string;transforms:unknown;version:number;sensitive_hash:string|null}>(
+    "select columns, defaults, source, transforms, version,sensitive_hash from import_mappings where id = $1 and object_type = $2",
     [id, objectType],
   );
   if (!rows[0]) throw new TerrError("not_found", "mapping not found");
-  return { columns: rows[0].columns, defaults: rows[0].defaults, source: rows[0].source };
+  const {version,sensitive_hash,...definition}=rows[0];
+  return {version,sensitive_hash,mapping:importMapping.parse(definition)};
+}
+
+export async function saveImportMapping(db:Queryable,actor:ActorContext,object:string,name:string,m:ImportMapping,acknowledge=false){
+  const mapping={...m,transforms:m.transforms??{}};
+  const t=await importTargets(db,object);
+  const review=await inspectMapping({db,actor},t,mapping);
+  if(review.issues.length)throw new TerrError("validation_failed","invalid mapping",review.issues);
+  if(acknowledge)requireAcknowledgement(actor,review,true);
+  try{
+    const {rows}=await db.query<{id:string;version:number}>(`insert into import_mappings
+      (tenant_id,id,object_type,name,columns,defaults,source,created_by,transforms,sensitive_hash)
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+      on conflict (tenant_id,object_type,name) do update set columns=excluded.columns,defaults=excluded.defaults,
+      source=excluded.source,transforms=excluded.transforms,sensitive_hash=excluded.sensitive_hash,
+      version=import_mappings.version+1,source_hash=null,target_hash=null,reviewed_version=null,checked_at=null
+      returning id,object_type,name,columns,defaults,source,transforms,version`,
+      [actor.tenantId,uuidv7(),object,name,JSON.stringify(mapping.columns),JSON.stringify(mapping.defaults),mapping.source,actor.userId,
+        JSON.stringify(mapping.transforms),acknowledge&&review.sensitive.length?review.sensitive_hash:null]);
+    if(!rows[0])throw new TerrError("forbidden","only its author changes a saved mapping");
+    return rows[0];
+  }catch(err){mapDbError(err,"mapping");}
 }
 
 export function importCommands(): CommandDefinition[] {
@@ -278,29 +325,23 @@ export function importCommands(): CommandDefinition[] {
   const saveMapping = defineCommand({
     ...base,
     name: "import.save_mapping",
-    auditInput: i=>({object:i.object,column_count:Object.keys(i.columns).length}),
+    auditInput: i=>({object:i.object,column_count:Object.keys(i.columns).length,sensitive_acknowledged:i.acknowledge===true}),
     auditResult: (r:{id:string;version:number})=>({id:r.id,version:r.version}),
     eventPayload: (r:{id:string;version:number})=>({id:r.id,version:r.version}),
     kind: "create",
     rbacAction: "create",
-    input: z.object({ ...objectArg, name: z.string().trim().min(1).max(100), ...importMapping.shape }).strict(),
-    handler: async ({ actor, db }, i) => {
-      const t = await importTargets(db, i.object);
-      const issues = checkMapping(t, i);
-      if (issues.length > 0) throw new TerrError("validation_failed", "invalid mapping", issues);
-      try {
-        const { rows } = await db.query<{id:string;version:number}>(
-          `insert into import_mappings (tenant_id, id, object_type, name, columns, defaults, source, created_by) values ($1, $2, $3, $4, $5, $6, $7, $8)
-           on conflict (tenant_id, object_type, name) do update set columns = excluded.columns, defaults = excluded.defaults, source = excluded.source,
-              version = import_mappings.version + 1
-           returning id, object_type, name, columns, defaults, source, version`,
-          [actor.tenantId, uuidv7(), i.object, i.name, JSON.stringify(i.columns), JSON.stringify(i.defaults), i.source, actor.userId],
-        );
-        if (!rows[0]) throw new TerrError("forbidden", "only its author changes a saved mapping");
-        return rows[0];
-      } catch (err) {
-        mapDbError(err, "mapping");
-      }
+    input: z.object({ ...objectArg, name: z.string().trim().min(1).max(100), acknowledge:z.boolean().optional(), ...importMapping.shape }).strict(),
+    handler:async({db,actor},{object,name,acknowledge,...mapping})=>saveImportMapping(db,actor,object,name,mapping,acknowledge),
+  });
+
+  const check=defineCommand({
+    ...base,name:"import.check",kind:"read",rbacAction:"create",
+    input:z.object({...objectArg,mapping:importMapping,content:z.string().max(IMPORT_MAX_BYTES).optional()}).strict(),
+    handler:async({db,actor},i)=>{
+      if(i.content&&Buffer.byteLength(i.content)>IMPORT_MAX_BYTES)throw new TerrError("validation_failed","Choose a file up to 20 MiB.");
+      const t=await importTargets(db,i.object);
+      const table=i.content===undefined?undefined:parseCsv(i.content,IMPORT_MAX_ROWS);
+      return inspectMapping({db,actor},t,i.mapping,table);
     },
   });
 
@@ -311,7 +352,7 @@ export function importCommands(): CommandDefinition[] {
     rbacAction: "create",
     input: z.object(objectArg).strict(),
     handler: async ({ db }, i) => ({
-      items: (await db.query("select id, name, columns, defaults, source, created_by, version from import_mappings where object_type = $1 order by name", [i.object])).rows,
+      items: (await db.query("select id, name, columns, defaults, source, transforms, created_by, version, reviewed_version,checked_at from import_mappings where object_type = $1 order by name", [i.object])).rows,
     }),
   });
 
@@ -326,6 +367,7 @@ export function importCommands(): CommandDefinition[] {
         file_name: z.string().trim().min(1).max(255),
         content: z.string().max(IMPORT_MAX_BYTES),
         mapping_id: z.uuid().optional(),
+        mapping_version:z.int().positive().optional(),
         mapping: importMapping.optional(),
       })
       .strict()
@@ -338,14 +380,17 @@ export function importCommands(): CommandDefinition[] {
       if (Buffer.byteLength(i.content) > IMPORT_MAX_BYTES) throw new TerrError("validation_failed", "the file is larger than 20 MiB");
       const csv = parseCsv(i.content, IMPORT_MAX_ROWS);
       const t = await importTargets(db, i.object);
-      const mapping = i.mapping ?? (await loadMapping(db, i.object, i.mapping_id!));
-      const issues = checkMapping(t, mapping, csv.headers);
-      if (issues.length > 0) throw new TerrError("validation_failed", "the mapping does not fit the file", issues);
+      const saved=i.mapping_id?await loadMapping(db,i.object,i.mapping_id):null;
+      if(i.mapping_version!==undefined&&saved?.version!==i.mapping_version)throw new TerrError("conflict","Reload the saved mapping and preview again.");
+      const mapping=i.mapping??saved!.mapping;
+      const plan=await inspectMapping({db,actor},t,mapping,csv,false,false);
+      if(plan.issues.length)throw new TerrError("validation_failed","the mapping does not fit the file",plan.issues);
+      const review=storedReview(await inspectMapping({db,actor},t,mapping,csv));
       const id = uuidv7();
       await db.query(
-        `insert into import_jobs (tenant_id, id, mode, object_type, file_name, file_sha256, content, row_count, mapping, created_by)
-         values ($1, $2, 'preview', $3, $4, $5, $6, $7, $8, $9)`,
-        [actor.tenantId, id, i.object, i.file_name, sha256(i.content), i.content, csv.rows.length, JSON.stringify(mapping), actor.userId],
+        `insert into import_jobs (tenant_id, id, mode, object_type, file_name, file_sha256, content, row_count, mapping, created_by, mapping_id,mapping_version,review)
+         values ($1, $2, 'preview', $3, $4, $5, $6, $7, $8, $9,$10,$11,$12)`,
+        [actor.tenantId, id, i.object, i.file_name, sha256(i.content), i.content, csv.rows.length, JSON.stringify(mapping), actor.userId, i.mapping_id,saved?.version,JSON.stringify(review)],
       );
       return { id, status: "queued", row_count: csv.rows.length, headers: csv.headers };
     },
@@ -356,22 +401,36 @@ export function importCommands(): CommandDefinition[] {
     name: "import.run",
     kind: "create",
     rbacAction: "create",
-    input: z.object({ ...objectArg, preview_id: z.uuid() }).strict(),
+    input: z.object({ ...objectArg, preview_id: z.uuid(), acknowledge:z.boolean().optional(), reviewed_hash:z.string().length(64).optional() }).strict(),
+    auditInput:i=>({object:i.object,preview_id:i.preview_id,acknowledged:i.acknowledge===true}),
     handler: async ({ actor, db }, i) => {
-      const { rows } = await db.query<{ status: string; mode: string; content: string | null; file_name: string; file_sha256: string; row_count: number; mapping: unknown }>(
-        "select status, mode, content, file_name, file_sha256, row_count, mapping from import_jobs where id = $1 and object_type = $2",
+      const { rows } = await db.query<{ status: string; mode: string; content: string | null; file_name: string; file_sha256: string; row_count: number; mapping: unknown;
+        mapping_id:string|null;mapping_version:number|null;review:MappingReview|null }>(
+        "select status, mode, content, file_name, file_sha256, row_count, mapping,mapping_id,mapping_version,review from import_jobs where id = $1 and object_type = $2 for update",
         [i.preview_id, i.object],
       );
       const p = rows[0];
       if (!p || p.mode !== "preview") throw new TerrError("not_found", "preview not found");
       if (p.status !== "done") throw new TerrError("conflict", "the preview has not finished");
       if (p.content === null) throw new TerrError("conflict", "the preview's file was discarded");
+      const review=p.review;
+      if(!review||sha256(p.content)!==p.file_sha256||i.reviewed_hash&&review.hash!==i.reviewed_hash)
+        throw new TerrError("conflict","The preview has changed. Preview the file again.");
+      const t=await importTargets(db,i.object);
+      const mapping=importMapping.parse(p.mapping);
+      await assertReview({db,actor},t,mapping,parseCsv(p.content,IMPORT_MAX_ROWS),review,p);
+      const saved=p.mapping_id?await loadMapping(db,i.object,p.mapping_id):null;
+      if(saved?.sensitive_hash!==review.sensitive_hash)requireAcknowledgement(actor,review,i.acknowledge);
+      if(p.mapping_id){
+        await db.query(`update import_mappings set reviewed_version=version,source_hash=$3,target_hash=$4,checked_at=now()
+          where id=$1 and version=$2 and created_by=$5`,[p.mapping_id,p.mapping_version,review.source_hash,review.target_hash,actor.userId]);
+      }
       const id = uuidv7();
       try {
         await db.query(
-          `insert into import_jobs (tenant_id, id, mode, preview_id, object_type, file_name, file_sha256, row_count, mapping, created_by)
-           values ($1, $2, 'run', $3, $4, $5, $6, $7, $8, $9)`,
-          [actor.tenantId, id, i.preview_id, i.object, p.file_name, p.file_sha256, p.row_count, JSON.stringify(p.mapping), actor.userId],
+          `insert into import_jobs (tenant_id, id, mode, preview_id, object_type, file_name, file_sha256, row_count, mapping, created_by,mapping_id,mapping_version,review)
+           values ($1, $2, 'run', $3, $4, $5, $6, $7, $8, $9,$10,$11,$12)`,
+          [actor.tenantId, id, i.preview_id, i.object, p.file_name, p.file_sha256, p.row_count, JSON.stringify(p.mapping), actor.userId,p.mapping_id,p.mapping_version,JSON.stringify(review)],
         );
       } catch (err) {
         if ((err as { code?: string }).code === "23505") throw new TerrError("conflict", "this preview has already been run");
@@ -389,7 +448,7 @@ export function importCommands(): CommandDefinition[] {
     input: z.object({ ...objectArg, id: z.uuid() }).strict(),
     handler: async ({ db }, i) => {
       const { rows } = await db.query(
-        `select id, mode, preview_id, object_type, file_name, row_count, status, counts, report, error, errors_csv is not null as has_errors_file,
+        `select id, mode, preview_id, object_type, file_name, row_count, status, counts, report, review, next_row, error, errors_csv is not null as has_errors_file,
                 content is not null as has_file, created_at, started_at, finished_at,
                 (select r.id from import_jobs r where r.tenant_id=j.tenant_id and r.preview_id=j.id) as run_id
            from import_jobs j where id = $1 and object_type = $2`,
@@ -434,7 +493,7 @@ export function importCommands(): CommandDefinition[] {
     },
   });
 
-  return [saveMapping, mappings, preview, run, status, errorsFile, discard];
+  return [check,saveMapping, mappings, preview, run, status, errorsFile, discard];
 }
 
 function sha256(s: string): string {

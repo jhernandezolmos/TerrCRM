@@ -48,6 +48,7 @@ export * from "./csv.js";
 export * from "./dsr.js";
 export * from "./duplicates.js";
 export * from "./imports.js";
+export * from "./mapping.js";
 export * from "./labels.js";
 export * from "./languages.js";
 export * from "./links.js";

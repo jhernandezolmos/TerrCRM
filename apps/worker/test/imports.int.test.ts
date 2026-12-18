@@ -154,7 +154,11 @@ describe("CSV import (B7b)", () => {
     // Row 2 repeats row 1's email: the preview sees row 1's create (same transaction), so it is a skip, not a second create.
     expect(preview.report.map((e) => e.action)).toEqual(["create", "skip", "error"]);
     expect(await count("contacts")).toBe(0);
-    const job = await ran(REP, "contact", preview.id);
+    await fails(run(REP,"import.run",{object:"contact",preview_id:preview.id,acknowledge:true}),"forbidden");
+    const approved=await result<{id:string}>(OWNER,"import.save_mapping",{object:"contact",name:"Approved contact fields",...mapping,acknowledge:true});
+    const p=await result<{id:string}>(REP,"import.preview",{object:"contact",file_name:"approved.csv",content:file,mapping_id:approved.id});
+    await processImportJobs(system,app,registry);
+    const job = await ran(REP, "contact", p.id);
     expect(job.counts).toEqual({ create: 1, update: 0, skip: 1, error: 1 });
     const ana = (await su.query("select c.lawful_basis, a.external_id from contacts c join accounts a on a.id = c.account_id where c.email = 'ana@acme.example'")).rows[0];
     expect(ana).toEqual({ lawful_basis: "contract", external_id: "A1" });
@@ -198,4 +202,79 @@ describe("CSV import (B7b)", () => {
     await processImportJobs(system, app, registry);
     expect((await result<Job>(OWNER, "import.status", { object: "account", id: p.id })).counts).toMatchObject({ create: 1 });
   });
+});
+
+describe("mapping review and recovery (W3)",()=>{
+  it("counts empty cells, conversion failures and every repeated external id without logging values",async()=>{
+    const mapping={columns:{Key:"external_id",Name:"name",Country:"country",Extra:""}};
+    const content="Key,Name,Country,Extra\nAI,Quartz,DE,drop\nAI,,bad,ignore\n,Feldspar,,extra\n";
+    const p=await previewed(OWNER,"account",content,mapping);
+    const resultSet=await result<{review:{duplicates:number[];missing:number[];columns:unknown[];extra:number}}>(OWNER,
+      "import.status",{id:p.id,object:"account"});
+    expect(resultSet.review).toMatchObject({duplicates:[1,2],missing:[3],extra:1});
+    expect(resultSet.review.columns).toContainEqual(expect.objectContaining({target:"country",empty:1,invalid:1,invalidRows:[2]}));
+    expect(JSON.stringify(resultSet.review)).not.toContain("Feldspar");
+    await fails(run(OWNER,"import.run",{object:"account",preview_id:p.id}),"conflict");
+    const bad=await result<{issues:string[]}>(OWNER,"import.check",{object:"account",mapping:{columns:{a:"name",b:"name",c:"missing"}}});
+    expect(bad.issues.length).toBeGreaterThanOrEqual(2);
+  });
+  it("invalidates both a changed saved version and a field access change before the first write",async()=>{
+    const mapping={object:"account",name:"Changed before start",...accountMap};
+    const saved=await result<{id:string}>(OWNER,"import.save_mapping",mapping);
+    const p=await result<{id:string}>(OWNER,"import.preview",{object:"account",file_name:"sample.csv",
+      content:accounts(["Changed-1;Only a preview;;;"]),mapping_id:saved.id});
+    await processImportJobs(system,app,registry);
+    await result(OWNER,"import.save_mapping",mapping);
+    await fails(run(OWNER,"import.run",{object:"account",preview_id:p.id}),"conflict");
+    const previous=await previewed(REP,"account",accounts(["Changed-2;Only a preview;;;"]),accountMap);
+    const other={...await actor(REP),fieldRules:new Map([["account.name","read" as const]])};
+    await fails(run(other,"import.run",{object:"account",preview_id:previous.id}),"conflict");
+    expect((await su.query("select id from accounts where external_id like 'Changed-%'")).rows).toHaveLength(0);
+  });
+  it("rejects conversion options on incompatible fields and a missing lookup policy target",async()=>{
+    const check=async(columns:Record<string,string>,transforms:object={})=>result<{issues:string[]}>(OWNER,"import.check",{
+      object:"contact",mapping:{columns,transforms,defaults:{lawful_basis:"contract"}}});
+    expect((await check({Person:"last_name"},{last_name:{format:"dmy"}})).issues.join()).toMatch(/date format/i);
+    expect((await check({Person:"last_name",Team:"account_external_id",Org:"account_id"})).issues.join()).toMatch(/only once/i);
+    expect((await check({Person:"last_name",Bad:"mailing_address.unknown"})).issues.join()).toMatch(/not a field/);
+  });
+  it("recovers a stopped worker from the last committed checkpoint without a second create",async()=>{
+    const p=await previewed(OWNER,"account",accounts(["Resume-1;Checkpoint One;;;","Resume-2;Checkpoint Two;;;"]),accountMap);
+    const job=await result<{id:string}>(OWNER,"import.run",{object:"account",preview_id:p.id});
+    // A test-only fault in the checkpoint rolls back the second batch exactly as a disconnect would.
+    await su.query(`create function deny_checkpoint() returns trigger language plpgsql as $$
+      begin if new.next_row=2 and old.next_row=1 then raise exception 'test fault'; end if; return new; end $$;
+      create trigger test_interruption before update of next_row on import_jobs for each row execute function deny_checkpoint()`);
+    try{
+      await expect(processImportJobs(system,app,registry,{batchRows:1})).rejects.toThrow("test fault");
+      expect((await su.query("select next_row,status from import_jobs where id=$1",[job.id])).rows[0]).toEqual({next_row:1,status:"running"});
+      expect((await su.query("select id from accounts where external_id like 'Resume-%'")).rowCount).toBe(1);
+    }finally{await su.query("drop trigger test_interruption on import_jobs; drop function deny_checkpoint()");}
+    await Promise.all([processImportJobs(system,app,registry),processImportJobs(system,app,registry)]);
+    const done=await result<Job>(OWNER,"import.status",{object:"account",id:job.id});
+    expect(done).toMatchObject({status:"done",counts:{create:2,skip:0}});
+    expect(done.report.map(r=>r.row)).toEqual([1,2]);
+    expect((await su.query("select id from accounts where external_id like 'Resume-%'")).rowCount).toBe(2);
+  });
+});
+
+it("applies explicit date and multi-select conversions and detects option drift at run time",async()=>{
+  const vals=["one","two"].map(value=>({value,label:{en:value}}));
+  await result(OWNER,"field.create",{object:"account",api_name:"joining",label:{en:"Joining"},type:"date"});
+  const list=await result<{id:string;version:number}>(OWNER,"field.create",{object:"account",api_name:"facilities",label:{en:"Facilities"},
+    type:"multi_picklist",options:{values:vals}});
+  const mapping={source:"options",columns:{Name:"name",Joined:"custom.joining",Tags:"custom.facilities"},
+    transforms:{"custom.joining":{format:"dmy"},"custom.facilities":{separator:",",choices:{A:"one",B:"two"}}}};
+  const input="Name;Joined;Tags\nSeason Club;23/07/2026;A,B\n";
+  const bad=await result<{issues:string[];columns:{target:string;unmapped:string[]}[]}>(OWNER,"import.check",{object:"account",
+    content:input.replace("A,B","A,C"),mapping});
+  expect(bad.issues.length).toBeGreaterThan(0);
+  expect(bad.columns.find(c=>c.target==="custom.facilities")?.unmapped).toEqual(["C"]);
+  const p=await previewed(OWNER,"account",input,mapping);
+  expect(p.counts.create).toBe(1);
+  const started=await result<{id:string}>(OWNER,"import.run",{object:"account",preview_id:p.id});
+  await result(OWNER,"field.update",{id:list.id,version:list.version,options:{values:[vals[0]]}});
+  await processImportJobs(system,app,registry);
+  expect(await result(OWNER,"import.status",{id:started.id,object:"account"})).toMatchObject({status:"failed",error:"mapping_out_of_date"});
+  expect((await su.query("select id from accounts where name='Season Club'")).rows).toHaveLength(0);
 });

@@ -16,9 +16,9 @@ test("preview a mapped file, correct errors, confirm a single import and export 
   await expect(page.getByText("Mapping saved.")).toBeVisible();
   await page.getByRole("button",{name:"Preview import"}).click();
   await expect(report.getByText("Done",{exact:true})).toBeVisible();
-  await expect(report.locator("tbody tr")).toHaveCount(2);
+  await expect(report.getByRole("region",{name:"Import rows"}).locator("tbody tr")).toHaveCount(2);
   await report.getByLabel("Errors only").check();
-  await expect(report.locator("tbody tr")).toHaveCount(1);
+  await expect(report.getByRole("region",{name:"Import rows"}).locator("tbody tr")).toHaveCount(1);
   const download=page.waitForEvent("download");
   await report.getByRole("button",{name:"Download errors"}).click();
   const file=await download;
@@ -79,4 +79,29 @@ test.describe("limited user",()=>{
     await expect(page.getByRole("button",{name:"Export CSV"})).toHaveCount(0);
     expect((await postCommand(page.request,"data.export_csv",{object:"account",criteria:{},fields:["name"]})).status()).toBe(403);
   });
+});
+
+test("mapping check flags duplicate keys and protects sensitive columns on confirmation",async({page})=>{
+  await page.goto("/admin/data");
+  const file=page.getByLabel("CSV file");
+  await file.setInputFiles({name:"repeated.csv",mimeType:"text/csv",buffer:Buffer.from("external_id,name,country\ndup,Demo Alpha,ES\ndup,Demo Beta,invalid\n")});
+  await page.getByRole("button",{name:"Check mapping"}).click();
+  const review=page.getByRole("region",{name:"Mapping review"});
+  await expect(review.getByText("Repeated IDs on rows 1, 2")).toBeVisible();
+  await review.locator("summary").click();
+  await expect(review.getByRole("row",{name:/Country/})).toContainText("Rows 2");
+  await page.getByRole("button",{name:"Preview import"}).click();
+  await expect(page.getByRole("region",{name:"Import report"}).getByText("Done",{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Run import"})).toHaveCount(0);
+  await page.goto("/admin/data?object=contact");
+  await file.setInputFiles({name:"sensitive.csv",mimeType:"text/csv",buffer:Buffer.from("last_name,email\nBirch,birch@example.test")});
+  await page.getByLabel("Lawful basis for all contacts").selectOption("contract");
+  await page.getByRole("button",{name:"Preview import"}).click();
+  await page.getByRole("button",{name:"Run import"}).click();
+  await expect(page.getByRole("button",{name:"Confirm import"})).toBeDisabled();
+  await page.getByRole("checkbox",{name:/I reviewed the use/}).check();
+  await page.getByRole("button",{name:"Confirm import"}).click();
+  await expect(page.getByRole("link",{name:"Open record"})).toBeVisible();
+  await page.setViewportSize({width:320,height:820});
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

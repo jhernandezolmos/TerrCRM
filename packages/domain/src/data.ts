@@ -49,6 +49,10 @@ export function dataCommands():CommandDefinition[]{
         ["street","city","region","country","postal_code"].map(part=>k+"."+part):[k]);
       const custom=[...t.customDefs.keys()].filter(writable).map(k=>"custom."+k);
       return {fields:[...names,...custom,"external_id",...(i.object==="contact"&&writable("account_id")?["account_external_id"]:[])],
+        conversions:Object.fromEntries(custom.map(k=>{
+          const def=t.customDefs.get(k.slice(7))!;
+          return [k,{type:def.type,options:def.options?.values?.map(o=>o.value)}];
+        })),
         required:[...t.spec.required,...(i.object==="contact"?["lawful_basis"]:[])]};
     }
   });

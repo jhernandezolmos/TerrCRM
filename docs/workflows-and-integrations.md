@@ -5,6 +5,14 @@ The plan below includes later phases. The delivery log distinguishes implemented
 
 ### Delivery log
 
+- W3 adds **Admin → Data → Check mapping**. Conversion rules support date order, multi-select separators and
+  explicit option translations. An unknown reference fails its row. One-off CSV files may omit the external ID
+  under D23. When mapped it must be unique and present on every row. Recurring sources require it.
+  A human admin acknowledges sensitive columns at import or explicitly reviews a reusable mapping.
+  Field metadata, access and saved mapping versions are checked again at confirmation and each batch.
+  The worker resumes from a transactional checkpoint. Re-preview files created before migration 0035.
+  Direct checks show up to 100 unmatched option names per field. Stored reports omit those values.
+
 - W2 adds **Admin → Workflows**. Start from a template or a blank workflow. Save a draft, check it,
   test it against a record and explicitly activate it. Test mode assumes the trigger happened,
   evaluates conditions and simulates steps without waiting. Open Run history for outcomes and retries.

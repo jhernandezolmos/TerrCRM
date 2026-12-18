@@ -10,12 +10,14 @@ import { title as objectTitle,type Metadata } from "./DefinitionEditor.js";
 import { csvFile } from "./ExportCsv.js";
 import { csvHeader,matchColumns } from "./csv-header.js";
 
-interface Targets {fields:string[];required:string[]}
-interface Mapping {id:string;name:string;source:string;columns:Record<string,string>;defaults:Record<string,string|number|boolean>}
+import { ConversionFields, ReviewReport, SensitiveAck, type Conversions, type MappingReport, type Transforms } from "./MappingReview.js";
+interface Targets {fields:string[];required:string[];conversions:Conversions}
+interface Mapping {id:string;transforms?:Transforms;version:number;reviewed_version?:number;name:string;source:string;columns:Record<string,string>;defaults:Record<string,string|number|boolean>}
 interface Upload {name:string;headers:string[];content:string}
 interface ImportJob {id:string;mode:"preview"|"run";status:string;row_count:number;file_name:string;created_at:string;preview_id?:string}
 interface Report extends ImportJob {
   counts:Record<string,number>;report:{row:number;action:string;message?:string;id?:string}[];
+  review?:MappingReport;next_row?:number;
   has_file:boolean;has_errors_file:boolean;error?:string;run_id?:string;
 }
 type SelectJob=(id:string)=>void;
@@ -27,6 +29,12 @@ const listPath=(object:string)=>["account","contact","deal"].includes(object)?"/
 function MapFile({object,file,targets,mappings,onJob}:{object:string;file:Upload;targets:Targets;mappings:Mapping[];onJob:SelectJob}){
   const [columns,setColumns]=useState<Record<string,string>>(()=>matchColumns(file.headers,targets.fields));
   const [basis,setBasis]=useState("");
+  const [transforms,setTransforms]=useState<Transforms>({});
+  const [check,setCheck]=useState<MappingReport>();
+  const [checking,setChecking]=useState(false);
+  const [confirmed,setConfirmed]=useState(false);
+  const [checkError,setCheckError]=useState("");
+  const checkingRef=useRef(0);
   const [name,setName]=useState("");
   const [source,setSource]=useState("csv");
   const [defaults,setDefaults]=useState<Mapping["defaults"]>({});
@@ -36,25 +44,40 @@ function MapFile({object,file,targets,mappings,onJob}:{object:string;file:Upload
   const {busy,feedback,failure,save}=useWrite();
   const used=Object.values(columns).filter(Boolean);
   const defaultBasis=object==="contact"&&!used.includes("lawful_basis")&&targets.fields.includes("lawful_basis");
-  const mapping={columns,source,defaults:{...defaults,...(defaultBasis&&basis?{lawful_basis:basis}:{})}};
+  const mapping={columns,source,transforms:Object.fromEntries(Object.entries(transforms).filter(([k])=>used.includes(k))),defaults:{...defaults,...(defaultBasis&&basis?{lawful_basis:basis}:{})}};
   const missing=targets.required.filter(k=>!used.includes(k)&&!(k in mapping.defaults));
   const duplicate=used.find((k,i)=>used.indexOf(k)!==i);
   const issues=failure instanceof ApiError&&Array.isArray(failure.details)?failure.details.filter((issue):issue is string=>typeof issue==="string"):[];
   function load(id:string){
     const rule=mappings.find(m=>m.id===id);
     setColumns(matchColumns(file.headers,targets.fields,rule?.columns));
-    setSource(rule?.source??"csv");
+    setSource(rule?.source??"csv");setTransforms(rule?.transforms??{});
     const {lawful_basis,...rest}=rule?.defaults??{};
     setBasis(String(lawful_basis??""));
     setDefaults(Object.fromEntries(Object.entries(rest).filter(([k])=>targets.fields.includes(k))));
     setName(rule?.name??"");setMappingId(id);
   }
+  const selected=mappings.find(m=>m.id===mappingId);
+  function key(data:Record<string,unknown>){return JSON.stringify(Object.entries(data).filter(([,v])=>v!=="").sort(([a],[b])=>a.localeCompare(b)));}
+  const exact=selected&&selected.source===source&&key(selected.columns)===key(columns)&&key(selected.defaults)===key(mapping.defaults)&&key(selected.transforms??{})===key(mapping.transforms);
+  async function review(){
+    const n=++checkingRef.current;
+    setCheck(undefined);setChecking(true);setCheckError("");setConfirmed(false);
+    try{
+      const answer=await read<MappingReport>("import.check",{object,content:file.content,mapping});
+      if(n===checkingRef.current)setCheck(answer);
+    }catch(error){if(n===checkingRef.current)setCheckError(describeError(error));}
+    finally{if(n===checkingRef.current)setChecking(false);}
+  }
   const overwrite=mappings.some(m=>m.name===name.trim());
   const invalid=!!missing.length||!!duplicate||!used.length||!/^[a-z0-9][a-z0-9_.:-]{0,62}$/.test(source);
-  return <form className="stack" onChange={()=>{setSaved("");setAck(false);}} onSubmit={e=>{
+  return <form className="stack" onChange={e=>{
+    if((e.target as HTMLElement).closest(".mapping-confirm,.mapping-name"))return;
+    checkingRef.current++;setCheck(undefined);setCheckError("");setChecking(false);setSaved("");setAck(false);setConfirmed(false);
+  }} onSubmit={e=>{
     e.preventDefault();
     if(invalid)return;
-    void save("import.preview",{object,file_name:file.name,content:file.content,mapping},row=>onJob(row.id));
+    void save("import.preview",{object,file_name:file.name,content:file.content,...(exact?{mapping_id:selected.id,mapping_version:selected.version}:{mapping})},row=>onJob(row.id));
   }}>
     <div className="form-grid">
       <label>Saved mapping<select value={mappingId} onChange={e=>load(e.target.value)}>
@@ -77,16 +100,26 @@ function MapFile({object,file,targets,mappings,onJob}:{object:string;file:Upload
     </select></label>}
     {Object.keys(defaults).length>0&&<div className="stack"><p>Saved defaults fill blank cells.</p>
       {Object.entries(defaults).map(([k,v])=><div className="toolbar" key={k}>{fieldLabel(k)} · {String(v)}
-        <button type="button" className="quiet" onClick={()=>setDefaults(Object.fromEntries(Object.entries(defaults).filter(([key])=>key!==k)))}>Remove default</button>
+        <button type="button" className="quiet" onClick={()=>{checkingRef.current++;setCheck(undefined);setChecking(false);setConfirmed(false);setDefaults(Object.fromEntries(Object.entries(defaults).filter(([key])=>key!==k)));}}>Remove default</button>
       </div>)}</div>}
     {missing.length>0&&<p role="status">Required fields still missing — {missing.map(fieldLabel).join(", ")}.</p>}
     {duplicate&&<p role="alert">Map {fieldLabel(duplicate)} only once.</p>}
     {!/^[a-z0-9][a-z0-9_.:-]{0,62}$/.test(source)&&<p role="alert">Start the source key with a lowercase letter or number.</p>}
+    <ConversionFields available={targets.conversions} used={used} value={transforms} set={v=>{setTransforms(v);setCheck(undefined);setConfirmed(false);}}/>
+    {selected&&<p className="lede">Version {selected.version} · {exact?selected.reviewed_version===selected.version?"Previously reviewed":"Needs review":
+      "Columns or settings changed. This preview will use a separate mapping."}</p>}
+    <div className="toolbar">
+      <button type="button" className="quiet" disabled={checking||busy||invalid} onClick={()=>void review()}>{checking?"Checking…":"Check mapping"}</button>
+      <p className="lede">Check columns, IDs and conversions without saving this file.</p>
+    </div>
+    {checkError&&<p role="alert">{checkError}</p>}
+    {check&&<ReviewReport report={check}/>}
     <details className="mapping-options"><summary>Save this mapping for reuse</summary>
-      <div className="toolbar"><label>Mapping name<input value={name} maxLength={100} onChange={e=>setName(e.target.value)}/></label>
+      {check&&!!check.sensitive.length&&<div className="mapping-confirm"><SensitiveAck report={check} value={confirmed} set={setConfirmed}/></div>}
+      <div className="toolbar"><label className="mapping-name">Mapping name<input value={name} maxLength={100} onChange={e=>setName(e.target.value)}/></label>
         {overwrite&&<button type="button" className="quiet" aria-pressed={ack} onClick={()=>setAck(!ack)}>{ack?"Replacement confirmed":"Confirm replacement"}</button>}
         <button type="button" className="quiet" disabled={!name.trim()||busy||invalid||(overwrite&&!ack)} onClick={()=>{
-          void save("import.save_mapping",{object,name,...mapping},row=>{setSaved("Mapping saved.");setMappingId(row.id);setAck(false);});
+          void save("import.save_mapping",{object,name,...mapping,acknowledge:!!check&&confirmed},row=>{setSaved("Mapping saved.");setMappingId(row.id);setAck(false);});
         }}>{overwrite?"Replace mapping":"Save mapping"}</button>
       </div>
       {saved&&<p role="status">{saved}</p>}
@@ -103,6 +136,7 @@ function MapFile({object,file,targets,mappings,onJob}:{object:string;file:Upload
 
 function Job({id,object,onJob}:{id:string;object:string;onJob:SelectJob}){
   const [confirm,setConfirm]=useState<"run"|"discard">();
+  const [ack,setAck]=useState(false);
   const [offset,setOffset]=useState(0);
   const [errorsOnly,setErrorsOnly]=useState(false);
   const [downloadError,setDownloadError]=useState("");
@@ -121,7 +155,7 @@ function Job({id,object,onJob}:{id:string;object:string;onJob:SelectJob}){
   const preview=data.mode==="preview";
   const report=errorsOnly?data.report.filter(r=>r.action==="error"):data.report;
   const count=(k:string)=>data.counts[k]??0;
-  const mayRun=preview&&data.status==="done"&&data.has_file&&!data.run_id&&(count("create")+count("update"))>0;
+  const mayRun=preview&&data.review&&!data.review.issues.length&&data.status==="done"&&data.has_file&&!data.run_id&&(count("create")+count("update"))>0;
   async function download(){
     setDownloadError("");
     try{
@@ -133,10 +167,11 @@ function Job({id,object,onJob}:{id:string;object:string;onJob:SelectJob}){
     <div className="toolbar"><h3>{preview?"Preview":"Import"} · {data.file_name}</h3>
       <span className="job-status" role="status">{labelOf(data.status)}</span>
     </div>
-    {running(data)?<p>Processing {data.row_count} rows. You can return from Recent imports.</p>:<>
-      {data.status==="failed"&&<p role="alert">{data.error||"The job failed. Check the file before trying again."}</p>}
+    {running(data)?<p>Processing {data.row_count} rows. {data.next_row?data.next_row+" rows committed.":""} You can return from Recent imports.</p>:<>
+      {data.status==="failed"&&<p role="alert">{data.error==="mapping_out_of_date"?"The mapping or access changed. Check the fields and preview again.":data.error||"The job failed. Check the file before trying again."}</p>}
       {data.status==="done"&&<>
         {preview&&<p>Preview only. The import will check permissions and matches again when it runs.</p>}
+        {preview&&(data.review?<ReviewReport report={data.review}/>:<p role="alert">Preview this file again to check the mapping.</p>)}
         <dl className="report-counts">{["create","update","skip","error"].map(k=><div key={k}>
           <dt>{labelOf(k)}</dt><dd>{count(k)}</dd></div>)}</dl>
         {count("error")>0&&<label><input type="checkbox" checked={errorsOnly} onChange={e=>{setErrorsOnly(e.target.checked);setOffset(0);}}/> Errors only</label>}
@@ -158,7 +193,8 @@ function Job({id,object,onJob}:{id:string;object:string;onJob:SelectJob}){
       {confirm==="run"?<section className="stack review-callout">
         <p>Run this file now? The preview found {count("create")} new records and {count("update")} updates.
           Existing external IDs can replace values. Failed rows will be skipped. Successful changes are kept.</p>
-        <div className="toolbar"><button className="button" disabled={busy} onClick={()=>void save("import.run",{object,preview_id:id},job=>onJob(job.id))}>Confirm import</button>
+        {data.review&&<SensitiveAck report={data.review} value={ack} set={setAck}/>}
+        <div className="toolbar"><button className="button" disabled={busy||!!data.review?.sensitive.length&&!ack} onClick={()=>void save("import.run",{object,preview_id:id,reviewed_hash:data.review?.hash,acknowledge:ack},job=>onJob(job.id))}>Confirm import</button>
           <button className="quiet" disabled={busy} onClick={()=>setConfirm(undefined)}>Cancel</button></div>
       </section>:confirm==="discard"?<div className="toolbar">
         <p>Remove the stored files for this job? Records and the report stay in place.</p>
