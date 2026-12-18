@@ -5,6 +5,11 @@ The plan below includes later phases. The delivery log distinguishes implemented
 
 ### Delivery log
 
+- W2 adds **Admin → Workflows**. Start from a template or a blank workflow. Save a draft, check it,
+  test it against a record and explicitly activate it. Test mode assumes the trigger happened,
+  evaluates conditions and simulates steps without waiting. Open Run history for outcomes and retries.
+  Deactivation cancels pending steps and leaves completed actions in place. The workspace switch
+  stops all active workflows. Draft and live versions are shown separately.
 - W1 stores immutable versions. A draft can coexist with a live version. An administrator chooses
   a member and reviews a check tied to that definition, the member's access and field metadata.
   The admin preview uses the same commands inside a savepoint that always rolls back.

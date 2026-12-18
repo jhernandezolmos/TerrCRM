@@ -36,6 +36,7 @@ test("admin navigation separates schema from business records",async({page})=>{
   await page.getByRole("link",{name:"Admin",exact:true}).click();
   const admin = page.getByRole("navigation",{name:"Administration"});
   await expect(admin.getByText("Accounts")).toHaveCount(0);
+  if(!await admin.getByText("Connections").isVisible())await admin.getByRole("button",{name:"More"}).click();
   await admin.getByText("Connections").click();
   await expect(page.getByText("Enable MCP connections")).toBeVisible();
   await admin.getByText("Objects").click();
@@ -191,7 +192,9 @@ test("configure standard sharing and AI limits, check record privacy and audit h
   await page.getByRole("combobox",{name:"Default sharing"}).selectOption("private");
   await page.getByRole("button",{name:"Save object"}).click();
   await expect(page.getByRole("button",{name:"Save object"})).toHaveCount(0);
-  await page.getByRole("link",{name:"AI policy",exact:true}).click();
+  const policy=page.getByRole("link",{name:"AI policy",exact:true});
+  if(!await policy.isVisible())await page.getByRole("navigation",{name:"Administration"}).getByRole("button",{name:"More"}).click();
+  await policy.click();
   await page.getByRole("combobox",{name:"AI access"}).selectOption("read");
   await page.getByRole("button",{name:"Save object policy"}).click();
   await expect(page.getByText("Object policy saved.")).toBeVisible();

@@ -71,6 +71,8 @@ export function WorkspaceSettings({connections=false}:{connections?:boolean}) {
         <Link to="/admin/access" className="panel"><strong>Manage access</strong><span>Configure teams, roles and field permissions.</span></Link>}
       {access.state==="ready" && adminAccess(access.me).access &&
         <Link to="/admin/data" className="panel"><strong>Data management</strong><span>Preview CSV imports, export a view and review duplicates.</span></Link>}
+      {access.state==="ready" && adminAccess(access.me).access &&
+        <Link to="/admin/workflows" className="panel"><strong>Workflows</strong><span>Build and test workflows, manage versions and inspect runs.</span></Link>}
       {access.state==="ready" && adminAccess(access.me).objects &&
         <Link to="/admin/objects" className="panel"><strong>Configure objects</strong><span>Browse fields and extend your CRM.</span></Link>}
       {access.state==="ready" && adminAccess(access.me).pipelines &&

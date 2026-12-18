@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { createMailCalendar } from "../src/mail-calendar.js";
 import { loadConfig } from "../src/config.js";
+import { processWorkflowRuns } from "../../worker/src/workflows.js";
 import { processImportJobs } from "../../worker/src/imports.js";
 import { buildServer } from "../src/server.js";
 
@@ -135,6 +136,9 @@ const server = await buildServer({
 // Run the actual import worker against the isolated test database when the UI queues a job.
 let pending=Promise.resolve();
 server.addHook("onResponse",async(request,response)=>{
+  if(response.statusCode===200&&request.url==="/api/commands/workflow.runs"){
+    pending=pending.then(async()=>{await processWorkflowRuns(system,app,fixtureRegistry);});
+  }
   if(response.statusCode===200&&["/api/commands/import.preview","/api/commands/import.run"].includes(request.url)){
     pending=pending.then(async()=>{await processImportJobs(system,app,fixtureRegistry);});
   }
