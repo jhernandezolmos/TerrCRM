@@ -85,7 +85,7 @@ export async function buildServer({ config, pool, auth, registry, services, oaut
   }
 
   // The web app last: its page fallback only sees paths no api route took (D41).
-  if (config.TERR_WEB_DIR) await webRoutes(app, { webDir: config.TERR_WEB_DIR });
+  if (config.TERR_WEB_DIR) await webRoutes(app, { webDir: config.TERR_WEB_DIR, pagesOrigin: config.TERR_PAGES_ORIGIN, crmOrigin: config.TERR_PUBLIC_URL });
 
   return app;
 }

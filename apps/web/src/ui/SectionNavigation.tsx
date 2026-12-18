@@ -37,7 +37,7 @@ export function SectionNavigation({sections,admin}:Props){
   const popover=useRef<HTMLDivElement>(null);
   const id=useId();
   const {pathname}=useLocation();
-  const path=pathname==="/mail-calendar"||pathname.startsWith("/work/")?"/calendar":pathname;
+  const path=pathname.startsWith("/p/")?"/pages":pathname==="/mail-calendar"||pathname.startsWith("/work/")?"/calendar":pathname;
   const current=sections.findIndex(s=>matchPath({path:s.to,end:s.to==="/"||s.to==="/admin"},path));
   const [visible,setVisible]=useState<number[]>([]);
   const [open,setOpen]=useState(false);

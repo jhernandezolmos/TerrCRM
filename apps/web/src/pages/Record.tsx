@@ -1,3 +1,4 @@
+import { Slots } from "./studio/Slots.js";
 import { RecordFiles } from "./RecordFiles.js";
 import { RecordIcon } from "../ui/RecordIcon.js";
 import { useAccess } from "../session.js";
@@ -258,7 +259,8 @@ export function RecordPage(props: Context & { id:string; rows:Row[] }) {
             <span className="object-symbol"><RecordIcon name={kind}/></span>
             <div><p className="eyebrow">{labelOf(object??kind)}</p><h1>{titleOf(row)}</h1></div>
           </div>
-          {!edit && !confirm && <div className="toolbar record-actions">
+          {!edit && !confirm && !row.deleted_at && <Slots slot="record.header" object={object??kind} record={id}/>}
+          {!edit && !confirm && (can("update")||can("delete")) && <div className="toolbar record-actions">
             {can("update")&&<button className="button" onClick={() => setEdit(true)}><RecordIcon name="edit"/>Edit details</button>}
             {can("delete")&&<button className="quiet danger" onClick={() => setConfirm(true)}><RecordIcon name="remove"/>Delete</button>}
           </div>}
@@ -280,6 +282,7 @@ export function RecordPage(props: Context & { id:string; rows:Row[] }) {
       {layout.isError && <ErrorState error={layout.error} title="Could not load the workspace layout"/>}
       {layout.isPending ? <Loading/> : <div hidden={edit} className={"record-grid"+(!areas.length?" no-timeline":"")}>
         <aside className="stack record-properties" id="properties" tabIndex={-1}>
+          {!edit&&!row.deleted_at&&<Slots slot="record.sidebar" object={object??kind} record={id}/>}
           {kind==="deal"&&allowedAction(permissions,"pipeline","read")&&<StageHistory deal={row}/>}
           <section className="panel"><h2>Properties</h2><Properties row={row} object={object ?? kind} sections={page?.sections} /></section>
         </aside>

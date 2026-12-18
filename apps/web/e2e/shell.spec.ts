@@ -138,7 +138,7 @@ test.describe("responsive sections",()=>{
     await expect(links).toHaveCount(0);
     await page.setViewportSize({width:1440,height:940});
     await expect(more).toHaveCount(0);
-    await expect(nav.getByRole("link")).toHaveCount(8);
+    await expect(nav.getByRole("link")).toHaveCount(9);
     expect(errors).toEqual([]);
   });
 

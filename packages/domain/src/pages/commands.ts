@@ -267,8 +267,9 @@ export function pageCommands(): CommandDefinition[] {
         const { rows } =
           await db.query(`select p.id,p.kind,p.slug,p.status,p.live,p.updated_at,app.page_manager(p.owner_id) manager,
         case when app.page_manager(p.owner_id) then p.version end as version,v.number,v.title,
-        v.manifest->>'description' description,v.size_bytes from pages p join page_versions v on v.page_id=p.id
+        v.manifest->>'description' description,v.size_bytes,live.title live_title,live.manifest->>'description' live_description from pages p join page_versions v on v.page_id=p.id
         and v.number=case when app.page_manager(p.owner_id) then p.latest else p.live end
+        left join page_versions live on live.page_id=p.id and live.number=p.live
         where p.deleted_at is null order by p.updated_at desc,p.id`);
         return {
           items: rows,

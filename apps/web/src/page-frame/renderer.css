@@ -1,0 +1,17 @@
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:transparent;color:var(--terr-color-text-primary);font:400 14px/1.5 var(--terr-font-ui,system-ui,sans-serif);overflow-wrap:anywhere}
+body>main{display:flow-root;min-width:0}
+[hidden]{display:none!important}
+img{max-width:100%;height:auto}
+input,button,textarea,select{font:inherit;max-width:100%}
+h1,h2,h3,p,dl,dd{margin:0} h1,h2,h3{line-height:1.24;letter-spacing:-.02em}
+h1{font-size:26px}h2{font-size:20px}h3{font-size:16px}
+.terr-scroll{overflow:auto;max-width:100%}
+.terr-scroll+.t-btn{margin:12px}
+.t-table td,.t-table th{vertical-align:middle;min-width:7rem}
+.t-table tr:last-child td{border-bottom:0}
+.terr-record{display:inline;padding:0;text-align:left;color:var(--terr-color-brand-violet);background:none;border:0;cursor:pointer;font-weight:600;overflow-wrap:anywhere}
+.terr-record:hover{text-decoration:underline}
+.terr-details{display:grid;grid-template-columns: minmax(0,2fr) minmax(0,3fr);gap:10px 12px;align-items:baseline}
+.terr-details dd{font-weight:500}
+@media(max-width:480px){.t-card{padding:16px}.t-table td,.t-table th{padding:10px 8px}h1{font-size:22px}}

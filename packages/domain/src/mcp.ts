@@ -224,7 +224,7 @@ export function schemaDescribeCommand(): CommandDefinition {
     rbacAction: "read",
     authorizedInHandler: true,
     defaultPolicy: "auto",
-    input: z.object({ object: objectName.optional() }).strict(),
+    input: z.object({ object: objectName.optional(), for_page: z.boolean().optional() }).strict(),
     handler: async ({ actor, db }, i) => {
       const proposes = (obj: string) => aiObjectAccess(actor, obj) === "propose" && Boolean(can(actor, obj, "create") || can(actor, obj, "update"));
       if (!i.object) {
@@ -264,7 +264,7 @@ export function schemaDescribeCommand(): CommandDefinition {
         [obj],
       );
       const defByName = new Map(defs.rows.map((d) => [d.api_name, d]));
-      const visible = (name: string) => fieldAccess(actor, obj, name, defByName.get(name)?.sensitivity ?? "normal");
+      const visible = (name: string) => fieldAccess(i.for_page ? { ...actor, pageId: "editor" } : actor, obj, name, defByName.get(name)?.sensitivity ?? "normal");
       const standard = cols.rows
         .filter((c) => !NOT_FIELDS.has(c.column_name) && !(t.custom && c.column_name === "object_type"))
         .filter((c) => visible(c.column_name) !== "hidden")

@@ -109,6 +109,10 @@ export async function read<T>(name: string, input: object = {}): Promise<T> {
   return out.result;
 }
 
+export async function pageFrameConfig():Promise<{origin:string|null;build:string|null}> {
+  return (await request<{origin:string|null;build:string|null}>("GET","/api/pages/frame-config")).body;
+}
+
 export type SessionStage = "mfa" | "enroll" | "full";
 export interface Session {
   userId: string;

@@ -24,6 +24,7 @@ function businessSections(me:Me){
     ...(read("schema")?[{to:"/objects",label:"Custom records"}]:[]),
     ...(read("task")||read("activity")||allowedAction(me.permissions,"profile","update")?[{to:"/calendar",label:"Calendar"}]:[]),
     ...(read("schema")?[{to:"/reports",label:"Reports"}]:[]),
+    ...(read("page")?[{to:"/pages",label:"Pages"}]:[]),
     // The handler shows the person's own requests as well as proposals they may decide.
     {to:"/approvals",label:"Approvals"},
   ];
@@ -124,6 +125,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
     ...(access.access ? [{to:"/admin/access",label:"Access"},{to:"/admin/data",label:"Data"}] : []),
     ...(access.objects ? [{to:"/admin/objects",label:"Objects"}] : []),
     ...(access.pipelines ? [{to:"/admin/pipelines",label:"Pipelines"}] : []),
+    ...(access.pages ? [{to:"/admin/pages",label:"Pages"}] : []),
     ...(access.workspace ? [{to:"/admin/connections",label:"Connections"}] : []),
     ...(access.policy ? [{to:"/admin/policy",label:"AI policy"}] : []),
     ...(access.audit ? [{to:"/admin/audit",label:"Audit"}] : []),

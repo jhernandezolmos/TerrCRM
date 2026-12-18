@@ -17,6 +17,8 @@ const Env = z.object({
   TERR_WEB_ORIGIN: z.url().optional(),
   /** The built web app (apps/web/dist) to serve from this origin (D41). Unset = the api serves no pages. */
   TERR_WEB_DIR: z.string().optional(),
+  /** Separate static site, never an auth, API or allowed request origin. */
+  TERR_PAGES_ORIGIN: z.url().optional(),
   // Opt in per provider, per workspace. No default live registration or background mailbox access.
   TERR_GOOGLE_CLIENT_ID:z.string().optional(),
   TERR_GOOGLE_CLIENT_SECRET:z.string().optional(),

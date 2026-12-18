@@ -1,3 +1,4 @@
+import { Slots } from "./studio/Slots.js";
 import { useState } from "react";
 import { defaults, PinnedReports, Preferences, useDashboard } from "./Reports.js";
 import { RecordIcon } from "../ui/RecordIcon.js";
@@ -89,6 +90,7 @@ export function HomePage() {
         {allowedAction(me.permissions,"deal","create")&&<Link to="/deals/new">New deal <span>+</span></Link>}
         {allowedAction(me.permissions,"deal","read")&&<Link to="/deals?board=default">Pipeline <span>→</span></Link>}
       </div>}
+      <Slots slot="home"/>
       <PinnedReports cards={settings.cards}/>
       <WorkQueue userId={me.userId} permissions={me.permissions} settings={settings}/>
       {!settings.show_actions&&!settings.show_tasks&&!settings.show_approvals&&!settings.cards.length&&

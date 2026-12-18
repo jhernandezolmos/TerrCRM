@@ -67,16 +67,16 @@ function Memberships({item,config,team}:{item:Named;config:Config;team:boolean})
   </section>;
 }
 function Rules({profile,config,object}:{profile:Profile;config:Config;object:string}){
-  const schema=useDescription(object);
+  const schema=useDescription(object,object!=="page");
   const {busy,feedback,save}=useWrite();
   const [status,setStatus]=useState("");
   const items=config.items.filter(p=>p.permission_set_id===profile.id);
   const global=items.filter(p=>p.object==="*");
   const permission=(action:string)=>items.find(p=>p.object===object && p.action===action)?.scope??null;
   const rule=(field:string)=>config.rules.find(p=>p.permission_set_id===profile.id && p.object===object && p.field===field)?.access??null;
-  if(schema.isError)return <ErrorState error={schema.error}/>;
-  if(schema.isPending)return <Loading/>;
-  const fields=schema.data.fields.filter(f=>!fixed.has(f.api_name));
+  if(object!=="page"&&schema.isError)return <ErrorState error={schema.error}/>;
+  if(object!=="page"&&schema.isPending)return <Loading/>;
+  const fields=object==="page"?[]:schema.data!.fields.filter(f=>!fixed.has(f.api_name));
   return <form className="panel stack" onChange={()=>setStatus("")} onSubmit={e=>{
     e.preventDefault();
     const data=new FormData(e.currentTarget);
@@ -87,19 +87,21 @@ function Rules({profile,config,object}:{profile:Profile;config:Config;object:str
   }}>
     <h3>Object permissions</h3>
     {profile.locked && <p>Administrator permissions are protected.</p>}
-    <div className="form-grid">{actions.map(action=>{
+    <div className="form-grid">{actions.filter(action=>object!=="page"||action!=="export").map(action=>{
       const inherited=global.find(p=>p.action===action);
       return <label key={action}>{labelOf(action)}
         <select name={action} disabled={profile.locked||!!inherited} defaultValue={inherited?.scope??permission(action)??""}>
-          <option value="">No grant</option><option value="own">Own</option><option value="team">Team</option><option value="all">All</option>
+          <option value="">No grant</option><option value="own">Own</option>{object!=="page"&&<option value="team">Team</option>}<option value="all">All</option>
         </select>{inherited && <small>Granted for all objects</small>}</label>;
     })}</div>
+    {object==="page"?<p>New drafts are private. Share each published item with the users or teams who need it. Approve allows publishing and placement.</p>:<>
     <h3>Field access</h3>
     <p>Explicit rules from the role and permission sets combine. The most permissive rule wins. Without a rule, field sensitivity applies.</p>
     <div className="form-grid">{fields.map(f=><label key={f.api_name}>{f.display_label||labelOf(f.api_name)}
       <select disabled={profile.locked} name={"field."+f.api_name} defaultValue={rule(f.api_name)??""}>
         <option value="">Default</option><option value="hidden">Hidden</option><option value="read">Read only</option><option value="edit">Edit</option>
       </select></label>)}</div>
+    </>}
     {!profile.locked && <div><button className="button" disabled={busy}>Save permissions</button></div>}
     {feedback}{status && <p role="status">{status}</p>}
   </form>;
@@ -126,6 +128,7 @@ export function AdminAccess() {
         <optgroup label="Teams">{config.teams.map(t=><option key={t.id} value={t.id}>{t.display_label}</option>)}</optgroup>
       </select></label>
       {profile && <label>Object<select value={object} onChange={e=>setObject(e.target.value)}>
+        <option value="page">Pages</option>
         {objects.data.items.map(o=><option key={o.api_name} value={o.api_name}>{title(o)}</option>)}
       </select></label>}</div>
       {profile?.kind==="role" && <Link to="/admin/members">Assign roles in Members →</Link>}

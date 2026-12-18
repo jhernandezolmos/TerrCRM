@@ -7,7 +7,8 @@ import { defineConfig, devices } from "@playwright/test";
  */
 const port = Number(process.env.TERR_E2E_PORT ?? 4317);
 const baseURL = `http://localhost:${port}`;
-const channel = process.env.PW_CHANNEL;
+const browser = process.env.PW_BROWSER;
+const channel = browser ? undefined : process.env.PW_CHANNEL;
 
 export default defineConfig({
   testDir: "e2e",
@@ -24,6 +25,8 @@ export default defineConfig({
   },
   projects: [
     { name: "setup", testMatch: /auth\.setup\.ts/ },
+    browser === "firefox" ? { name:"firefox",use:{...devices["Desktop Firefox"]},dependencies:["setup"] } :
+    browser === "webkit" ? { name:"webkit",use:{...devices["Desktop Safari"]},dependencies:["setup"] } :
     { name: "chromium", use: { ...devices["Desktop Chrome"], ...(channel ? { channel } : {}) }, dependencies: ["setup"] },
   ],
   webServer: {

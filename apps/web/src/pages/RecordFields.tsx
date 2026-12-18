@@ -24,9 +24,9 @@ interface Description {
 }
 type Values = Record<string, unknown>;
 
-export function useDescription(object: string) {
+export function useDescription(object: string, enabled = true) {
   return useQuery({
-    queryKey: ["description", object],
+    queryKey: ["description", object], enabled,
     queryFn: () => read<Description>("schema.describe", { object }),
   });
 }

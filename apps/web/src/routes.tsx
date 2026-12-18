@@ -1,3 +1,4 @@
+import { Pages, Published, Studio } from "./pages/studio/Pages.js";
 import { adminAccess } from "./ui/adminAccess.js";
 import { AdminData } from "./pages/AdminData.js";
 import { AdminPipelines } from "./pages/AdminPipelines.js";
@@ -71,6 +72,10 @@ export const routes: RouteObject[] = [
     errorElement: <RouteError />,
     children: [
       { index: true, element: <HomePage /> },
+      { path: "pages", element: <Pages /> },
+      { path: "pages/studio/:item?", element: <Studio /> },
+      { path: "admin/pages/:item?", element: <Studio admin /> },
+      { path: "p/:slug", element: <Published /> },
       { path: "reports", element: <Reports /> },
       { path: "calendar", element: <Calendar /> },
       { path: "mail-calendar", element: <MailCalendar /> },

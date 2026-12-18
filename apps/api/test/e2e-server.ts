@@ -5,6 +5,9 @@
  * their test credentials to apps/web/e2e/.state.json (gitignored; test values only), then serves the api and the
  * built web app on http://localhost:4317. Drops the database on exit.
  */
+import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
+import { generateFrame } from "../src/page-frame.js";
 import { AuthService, base32Decode, hotp, totpStep } from "@terr/auth";
 import { loadActor, runCommand, migrate, seedDefaultRoles } from "@terr/db";
 import { domainRegistry } from "@terr/domain";
@@ -110,8 +113,18 @@ mkdirSync(dirname(statePath), { recursive: true });
 writeFileSync(statePath, JSON.stringify(state, null, 2), { mode: 0o600 });
 
 const auth = new AuthService({ pool: system, authKey });
+const frame = generateFrame(readFileSync(resolve(webDir,"dist/page-frame.js"),"utf8"),ORIGIN);
+const renderer=createServer((req,res)=>{
+  if (req.url?.split("?")[0]!=="/" || req.method!=="GET") {res.writeHead(404).end();return;}
+  res.writeHead(200,frame.headers);
+  res.end(frame.body);
+});
+await new Promise<void>(done=>renderer.listen(0,"127.0.0.1",done));
+const address=renderer.address();
+if (!address || typeof address==="string") throw new Error("Missing renderer");
+const pagesOrigin=`http://127.0.0.1:${address.port}`;
 const server = await buildServer({
-  config: loadConfig({ TERR_PUBLIC_URL: ORIGIN, TERR_WEB_DIR: resolve(webDir, "dist") }),
+  config: loadConfig({ TERR_PUBLIC_URL: ORIGIN, TERR_PAGES_ORIGIN:pagesOrigin, TERR_WEB_DIR: resolve(webDir, "dist") }),
   auth,
   pool: app,
   registry: domainRegistry(),
@@ -130,6 +143,7 @@ await server.listen({ port: PORT, host: "localhost" });
 process.stdout.write(`e2e api on ${ORIGIN}\n`);
 
 async function stop() {
+  renderer.close();
   await server.close();
   await pending;
   await Promise.all([app.end(), system.end(), su.end()]);

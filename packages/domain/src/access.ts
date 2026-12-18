@@ -80,7 +80,11 @@ export function accessCommands(): CommandDefinition[] {
     handler:async({db,actor},i)=>{
       ensureAdmin(actor);
       await lockSet(db,i.id);
-      const allowed=await configurableFields(db,i.object);
+      // Pages is a private resource with no configurable CRM fields or team defaults.
+      const allowed=i.object==="page" ? new Set<string>() : await configurableFields(db,i.object);
+      if (i.object==="page" && i.permissions.some(p=>p.scope!==null&&(p.action==="export"||p.scope==="team"))) {
+        throw new TerrError("validation_failed","Use own or all for Pages. Share published items explicitly.");
+      }
       const stale=()=>new TerrError("conflict","these permissions changed since you opened them");
       for (const p of i.permissions) {
         const keys=[i.id,i.object,p.action];

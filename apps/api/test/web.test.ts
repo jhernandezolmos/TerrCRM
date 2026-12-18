@@ -57,3 +57,26 @@ describe("web app served by the api (D41)", async () => {
     expect(isApiPath("/accounts")).toBe(false);
   });
 });
+
+describe("isolated Pages renderer",()=>{
+  it("uses a separate https origin and a script digest, never the CRM session",async()=>{
+    const {generateFrame,frameOrigin}=await import("../src/page-frame.js");
+    const parent="https://crm.example.test";
+    const origin="https://pages.crm.example.test";
+    const bundle="void 0";
+    const dir=builtApp();
+    writeFileSync(join(dir,"page-frame.js"),bundle);
+    const frame=generateFrame(bundle,parent);
+    const csp=frame.headers["Content-Security-Policy"];
+    for(const value of ["sandbox allow-scripts","frame-ancestors "+parent,"default-src 'none'","connect-src 'none'","form-action 'none'","worker-src 'none'","script-src 'sha256-"])expect(csp).toContain(value);
+    expect(csp).not.toContain("allow-same-origin");
+    expect(frame.headers["Referrer-Policy"]).toBe("no-referrer");
+    const app=await buildServer({config:loadConfig({TERR_PUBLIC_URL:parent,TERR_PAGES_ORIGIN:origin,TERR_WEB_DIR:dir})});
+    const res=await app.inject({method:"GET",url:"/pages",headers:html});
+    expect(res.headers["content-security-policy"]).toContain("frame-src "+origin);
+    expect((await app.inject({method:"GET",url:"/api/pages/frame-config"})).json()).toEqual({origin,build:frame.build});
+    await app.close();
+    for(const bad of ["http://example.test","https://example.test/path","https://user@example.test"])expect(()=>frameOrigin(bad)).toThrow();
+    await expect(buildServer({config:loadConfig({TERR_PUBLIC_URL:parent,TERR_PAGES_ORIGIN:parent,TERR_WEB_DIR:dir})})).rejects.toThrow("separate renderer");
+  });
+});

@@ -17,6 +17,7 @@ infra/cdk.out/
 design/
 # ...except what the web app imports (D41): the tokens and the logo files, nothing else of the kit.
 !design/terr-app/system/tokens.css
+!design/terr-app/system/pages-kit.css
 !design/terr-app/system/assets/
 docs/
 **/.DS_Store

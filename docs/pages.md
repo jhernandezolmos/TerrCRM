@@ -2,7 +2,39 @@
 
 **Milestone P is in progress** under D6 and D8. Migration 0033 and the command layer implement versioned drafts,
 private sharing, publishing, placements, scoped storage and the runtime bridge. The six beta tools are opt-in.
-The HTML editor, renderer checks and Omy builder are tracked in [milestones.md](milestones.md).
+The editor and renderer are implemented. Omy and remaining checks are tracked in [milestones.md](milestones.md).
+
+### Use Page studio
+
+Open **Pages → Upload HTML**, or go to **Admin → Pages**. Select a self-contained HTML file, paste markup
+or choose the deal review, account brief or call example. Choose **Connect data**, an object and its fields.
+The block goes at the end of the body, at a `<!-- terr-data -->` marker, or into the element ID you enter.
+Use **Save & preview** for a private version. Preview never writes. Review the source, permissions and audience
+before publishing. **Manage** controls placements, sharing and storage. Later drafts leave the published version
+in place. Download HTML includes its permissions as an embedded `terr-manifest` JSON script.
+
+A table can use `<div data-terr-object="account" data-terr-fields="name,industry"></div>`.
+A record widget uses `data-terr-mode="record"`. Counts display 200+ for larger lists. Use the command returned
+by the connection picker. Custom objects use `record.list` or `record.get` with the object API name.
+The limited JavaScript environment supports the controls described in the editor guide. External libraries,
+network access, native DOM scripting, external images and inline event attributes are unavailable.
+
+### Deploy the static renderer
+
+Build the web app. Run `node scripts/package-pages.mjs https://crm.example.test /new/private/output` on Node 26.
+Upload only the generated index.php as the root of a separate HTTPS site. Set `TERR_PAGES_ORIGIN` on the API
+to the exact origin of that site. The API and the renderer must use the same build. Check the build IDs
+after each update. This site holds no credentials and needs no access to the CRM database. With the variable
+unset, rendering stays unavailable. Sessions live in one API process and require refresh after restart.
+
+The implemented renderer uses a static response, a script digest and `sandbox="allow-scripts"` with an opaque
+origin. The single-use token stays inside the authenticated parent. A dedicated MessageChannel transfers the
+validated tree and JSON results. Guest code runs in QuickJS with memory and execution limits. See
+`apps/web/e2e/pages.spec.ts` for upload, viewer refresh, isolated script, placement and confirmation tests.
+Run with `PW_BROWSER=firefox` or `PW_BROWSER=webkit` to test the additional engines.
+The sections below retain the original design. The deployment and bridge details above supersede the
+proposed URL-based ticket and inline execution in section 7.
+
 Related: [security-model.md](security-model.md) (D5) for permissions and sharing, AGENTS.md rules 6-7.
 
 ## 1. What it is

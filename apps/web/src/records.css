@@ -168,6 +168,7 @@
 .record-pager a:hover, .record-jumps a:hover { color: var(--violet); }
 .record-detail .record-heading { padding: 0; }
 .record-intro { padding: var(--panel-space); gap: var(--terr-space-4); }
+.record-detail .record-intro > .studio-action { min-height: var(--control); min-width: 0; white-space: normal; }
 .record-identity { gap: var(--terr-space-4); flex: 1 1 280px; min-width: 0; }
 .record-identity > div { min-width: 0; }
 .record-identity .object-symbol { width: 56px; height: 56px; }
@@ -341,6 +342,7 @@
   .record-list .view-editor { align-items: stretch; }
   .record-list .view-editor .toolbar > label { width: 100%; }
   .record-detail .record-intro { gap: var(--terr-space-3); }
+  .record-detail .record-intro > .studio-action { flex: 1 1 100%; }
   .record-detail .record-actions { flex: 1 1 100%; }
   .record-detail .record-actions button { flex: 1 1 auto; }
   .record-detail .record-identity { gap: var(--terr-space-3); }
