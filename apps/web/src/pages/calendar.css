@@ -101,7 +101,9 @@
 }
 @media (max-width: 640px) {
   .record-list .calendar-panel { padding: var(--terr-space-3); gap: var(--terr-space-3); }
-  .calendar-page .list-heading h1 { width: 100%; }
+  .record-list.calendar-page .list-heading { gap: var(--terr-space-2); }
+  .record-list.calendar-page .list-heading > .quiet { padding-inline: var(--terr-space-2); }
+  .calendar-page .calendar-actions { flex: 1 0 100%; }
   .calendar-page .list-heading button { flex: 1; padding-inline: var(--terr-space-2); }
   .calendar-page .calendar-heading .toolbar { flex-wrap: nowrap; }
   .record-list .calendar-heading .quiet { padding-inline: var(--terr-space-2); }

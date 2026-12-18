@@ -562,3 +562,83 @@ input[type=checkbox] { width: 18px; min-height: 18px; vertical-align: middle; ac
   .data-admin .sections { width: 100%; order: 0; }
   .data-admin .section-link { padding-inline: var(--terr-space-2); }
 }
+
+/* The main navigation measures real label widths, including custom font sizes.
+   Other section lists keep their local scroll behavior. */
+.top-sections {
+  position: relative;
+  flex: 1 1 0;
+  overflow: visible;
+  align-items: center;
+}
+.top-sections .section-link { flex: none; }
+/* Keep the previous set of links inside the bar while ResizeObserver measures a new viewport. */
+.section-strip {
+  display: flex;
+  width: 100%;
+  gap: inherit;
+  overflow: clip;
+}
+.section-strip .section-link:focus-visible { outline-offset: -2px; }
+.top-sections .measure-clip {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+.section-sizes { display: flex; width: max-content; }
+.section-sizes [data-title]::before { content: attr(data-title); }
+.top-sections .more-trigger {
+  border: 0;
+  font: inherit;
+  font-weight: var(--terr-weight-medium);
+  gap: var(--terr-space-1);
+  margin-left: auto;
+  background: transparent;
+  cursor: pointer;
+}
+.top-sections .more-trigger:hover { background: var(--terr-color-background-subtle); }
+.top-sections .more-trigger[aria-expanded=true] {
+  background: var(--terr-color-background-selected);
+  color: var(--terr-color-brand-violet);
+}
+.more-trigger[aria-expanded=true] svg { transform: rotate(180deg); }
+.section-overflow {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + var(--terr-space-2));
+  z-index: var(--terr-z-drawer);
+  display: grid;
+  padding: var(--terr-space-2);
+  width: min(224px, 90vw);
+  max-height: min(70dvh, 26rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-shadow: var(--terr-shadow-overlay);
+  border-radius: var(--terr-radius-card);
+  border: 1px solid var(--terr-color-border-subtle);
+  background: var(--terr-color-background-surface);
+}
+.section-overflow .section-link:focus-visible { outline-offset: -2px; }
+.topbar-end .global-trigger,.topbar-end .reminders summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--terr-size-touch-target);
+  min-width: var(--terr-size-touch-target);
+  border-radius: var(--terr-radius-control);
+}
+.topbar-end .reminders summary:hover,.topbar-end .global-trigger:hover { background: var(--terr-color-background-subtle); }
+@media (max-width: 1340px) {
+  .top-sections .section-link { padding-inline: var(--terr-space-2); }
+  .topbar-end { gap: var(--terr-space-2); }
+}
+@media (max-width: 1180px) {
+  .topbar .workspace-name { display: none; }
+}
+@media (max-width: 768px) {
+  .top-sections { flex: 0 0 100%; }
+  .topbar-end { gap: var(--terr-space-1); }
+}

@@ -42,6 +42,8 @@ Record evidence as each workflow is verified. A page alone does not demonstrate 
 
 - The Files panel handles up to 20 files per record, up to 5 MiB each. PDF, PNG, JPEG and UTF-8 text file names and signatures are checked. **This does not scan for malware.** Files stay in Postgres and follow its backup retention. There is no inline rendering, public URL or agent tool. Reading a record allows listing its file names. Editing allows uploads. Downloads require export access to the parent. Uploaders and object administrators can remove files while they can edit the parent. A saved custom layout needs the Files panel selected. Browser checks cover file choice, rejection, upload over 1 MiB, reloading, an exact byte comparison and explicit removal. Membership and privacy tests cover isolation, human-only access, redacted audit and event payloads, and cleanup when the parent is erased.
 
+- Navigation keeps the current section visible and places remaining links under More. The shell suite covers tab order, Escape, reminders, admin separation and complete links on a range of viewport sizes from 320 to 1440 pixels. Record tests cover compact labeled lists, long names and URLs, preserving selection during a resize, partial selection, paired calendar and deal actions, and returning to a search.
+
 ## Mail and calendar previews
 
 **Calendar → Mail and calendar** and **Admin → Connections** offer Google and Microsoft samples. Fictional data goes through the same decoders as provider responses. You can try a task or activity draft without saving anything. The browser suite blocks outbound requests during these checks. Tests also simulate consent and saving a reviewed task in a disposable workspace. No live mailbox has been tested.

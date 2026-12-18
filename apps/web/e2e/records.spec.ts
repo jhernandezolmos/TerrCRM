@@ -272,3 +272,66 @@ test("record controls align and section jumps keep a draft and the related-recor
   await page.getByText("← Back to list").click();
   await expect(page.getByLabel("Search records")).toHaveValue("Alignment");
 });
+
+test("phone lists show labeled fields without horizontal clipping and preserve selection on resize",async({page})=>{
+  const longName="Phone record "+("West".repeat(18));
+  const website="https://"+("example".repeat(8))+".test";
+  for(const name of [longName,"Phone record East"]){
+    const response=await postCommand(page.request,"account.create",{name,industry:"Training",country:"DE",website:name===longName?website:"https://east.example.test"});
+    expect(response.status()).toBe(200);
+  }
+  await page.setViewportSize({width:320,height:780});
+  await page.goto("/accounts?q=Phone+record");
+  const list=page.getByRole("region",{name:"Accounts results"});
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  const item=list.getByRole("listitem").filter({hasText:longName});
+  await expect(item.getByText("Industry",{exact:true})).toBeVisible();
+  await expect(item.getByText("Training",{exact:true})).toBeVisible();
+  await expect(item.getByText(website,{exact:true})).toBeVisible();
+  const selectAll=list.getByRole("checkbox",{name:"Select this page"});
+  await item.getByRole("checkbox").check();
+  await expect(selectAll).toBeChecked({indeterminate:true});
+  for(const width of [320,390,640,768]){
+    await page.setViewportSize({width,height:780});
+    expect(await list.evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+    const rects=await item.locator("label,a").evaluateAll(items=>items.map(el=>el.getBoundingClientRect()));
+    expect(rects).toHaveLength(2);
+    expect(rects[0]!.right).toBeLessThanOrEqual(rects[1]!.left);
+    expect(rects.every(r=>r.height>=44)).toBe(true);
+  }
+  await page.setViewportSize({width:1280,height:840});
+  await expect(list.getByRole("table")).toBeVisible();
+  await expect(selectAll).toBeChecked({indeterminate:true});
+  await expect(list.getByRole("checkbox",{name:"Select "+longName})).toBeChecked();
+  await page.setViewportSize({width:375,height:780});
+  await expect(item.getByRole("checkbox")).toBeChecked();
+  await selectAll.check();
+  await expect(list.getByRole("checkbox",{checked:true})).toHaveCount(3);
+  await page.getByRole("button",{name:"Clear selection"}).click();
+  await item.getByRole("link").click();
+  await expect(page.getByRole("heading",{level:1,name:longName})).toBeVisible();
+  await page.getByText("← Back to list").click();
+  await expect(page.getByLabel("Search records")).toHaveValue("Phone record");
+});
+
+test("paired phone actions have equal heights and sit on the same line",async({page})=>{
+  for(const [url,first,second] of [["/deals","Pipeline view","New deal"],["/calendar","Log activity","New task"]] as const){
+    await page.goto(url);
+    const header=page.locator("main .list-heading");
+    const a=header.getByText(first,{exact:true});
+    const b=header.getByText(second,{exact:true});
+    await expect(a).toBeVisible();
+    await expect(b).toBeVisible();
+    for(const width of [320,375,390,430,480,640,1024]){
+      await page.setViewportSize({width,height:800});
+      // Read both controls in one layout pass so a font or header resize cannot move the second measurement.
+      const [left,right]=await a.or(b).evaluateAll(items=>items.map(item=>item.getBoundingClientRect()));
+      expect(left!.height).toBeGreaterThanOrEqual(44);
+      expect(right!.height).toBe(left!.height);
+      expect(right!.y).toBe(left!.y);
+      expect(right!.x-left!.x-left!.width).toBeGreaterThanOrEqual(8);
+      expect(right!.x+right!.width).toBeLessThanOrEqual(width);
+    }
+  }
+});

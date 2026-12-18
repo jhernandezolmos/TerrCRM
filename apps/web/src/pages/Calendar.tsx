@@ -97,8 +97,10 @@ export function Calendar(){
     <header className="toolbar list-heading">
       <h1>Calendar</h1>
       {allowedAction(permissions,"profile","update")&&<Link className="quiet" to="/mail-calendar"><RecordIcon name="mail"/>Mail and calendar</Link>}
-      {may("activity","create")&&<button className="quiet" disabled={!!create} onClick={()=>setCreate("activity")}>Log activity</button>}
-      {may("task","create")&&<button className="button" disabled={!!create} onClick={()=>setCreate("task")}><RecordIcon name="plus"/>New task</button>}
+      {(may("activity","create")||may("task","create"))&&<div className="toolbar calendar-actions">
+        {may("activity","create")&&<button className="quiet" disabled={!!create} onClick={()=>setCreate("activity")}>Log activity</button>}
+        {may("task","create")&&<button className="button" disabled={!!create} onClick={()=>setCreate("task")}><RecordIcon name="plus"/>New task</button>}
+      </div>}
     </header>
     {create&&<WorkForm kind={create} day={selected} onClose={()=>setCreate(undefined)} onSaved={row=>{
       const savedDay=create==="task"?String(row.due_date??""):row.occurred_at?dayKey(new Date(String(row.occurred_at))):"";

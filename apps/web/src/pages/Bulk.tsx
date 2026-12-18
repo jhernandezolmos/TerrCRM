@@ -127,7 +127,7 @@ export function Bulk({kind,object,selection,deleted}:{kind:Kind;object:string;se
         <div className="toolbar"><button className={plan.action==="delete"?"button danger":"button"} onClick={()=>void apply(plan)}>Confirm {plan.action} · {plan.targets.length}</button>
           <button className="quiet" onClick={()=>setPlan(undefined)}>Cancel</button></div>}
     </div>:targets.length>0&&<>
-      <div className="toolbar">
+      <div className="toolbar bulk-selection">
         <strong>{targets.length} selected{targets.length>=limit?" · Selection limit reached":""}</strong>
         {selection.edit&&<button className="quiet" onClick={()=>setEditing(!editing)}>Edit selected</button>}
         {selection.remove&&<button className={deleted?"quiet":"quiet danger"} onClick={()=>deleted?review("restore",{},"Restore selected records"):review("delete",{},"Move selected records to deleted records")}>

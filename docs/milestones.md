@@ -50,3 +50,5 @@ Record editor (2026-12-17) — Business users can edit company, address, contact
 Files (2026-12-17, 0032) — Signed-in users can attach files to accounts, contacts, deals and custom records. Row policies follow the parent. Downloads also check export scope. Admins choose whether a layout shows Files. Erasing a contact deletes the attached bytes from the live database. No external storage, file previews, virus scanner or agent access.
 
 Mail and calendar previews (2026-12-17) — Google and Microsoft samples and editable sample drafts from Calendar and Connections. One-time personal reads require private server configuration, an approved workspace and separate user consent. Real account access remains off. Test coverage uses fictional provider responses only.
+
+Small-screen navigation and records (2026-12-17) — A responsive More menu keeps the current section and complete labels visible. Compact record lists show the selected fields beneath the name and preserve selections on resize. Mobile deal, bulk and calendar actions have aligned touch targets.

@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { RecordIcon } from "../ui/RecordIcon.js";
 import { useAccess } from "../session.js";
 import { ExportCsv } from "./ExportCsv.js";
@@ -5,7 +6,7 @@ import { Bulk,useSelection } from "./Bulk.js";
 import { Board } from "./Pipeline.js";
 import { useWrite } from "../write.js";
 import { RecordPage } from "./Record.js";
-import { titles, titleOf, displayValue, allowedAction, labelOf, type List, type Definition, type Kind } from "./record-data.js";
+import { titles, titleOf, displayValue, allowedAction, labelOf, type List, type Row, type Definition, type Kind } from "./record-data.js";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { read } from "../api.js";
@@ -23,7 +24,15 @@ export function Objects() {
   </section>;
 }
 
+const compactWidth="(max-width: 768px)";
+function listenForWidth(onChange:()=>void){
+  const media=window.matchMedia(compactWidth);
+  media.addEventListener("change",onChange);
+  return ()=>media.removeEventListener("change",onChange);
+}
+
 export function Records({ kind }: { kind: Kind }) {
+  const compact=useSyncExternalStore(listenForWidth,()=>window.matchMedia(compactWidth).matches);
   const { object, id } = useParams();
   const base = object ? "/objects/"+object : "/"+kind+"s";
   const { save,busy,feedback } = useWrite();
@@ -80,6 +89,17 @@ export function Records({ kind }: { kind: Kind }) {
   if(id)return <RecordPage key={base+id} {...{kind,object,id,base,query,rows}}/>;
   if(board)return <Board/>;
   const customSort=sort&&sort.field!==titleField;
+  const picked=rows.filter(r=>selection.rows.has(r.id)).length;
+  const selectPage=<input type="checkbox" aria-label="Select this page" checked={picked===rows.length}
+    ref={el=>{if(el)el.indeterminate=picked>0&&picked<rows.length;}}
+    onChange={e=>selection.toggle(rows,e.target.checked)}/>;
+  const selectRecord=(row:Row)=><label><input type="checkbox" aria-label={"Select "+titleOf(row)}
+    checked={selection.rows.has(row.id)} onChange={e=>selection.toggle([row],e.target.checked)}/></label>;
+  const nameLink=(row:Row)=>scope==="deleted"?<>
+    <span>{titleOf(row)}</span><button className="quiet" disabled={busy} onClick={()=>void save(kind+".restore",{object,id:row.id,version:row.version})}>Restore</button>
+  </>:<Link state={state} to={base+"/"+row.id+query}>{titleOf(row)}{compact&&<RecordIcon name="next"/>}</Link>;
+  const columns=fields.map(field=>({field,label:columnTitle(available,field),custom:available.find(c=>c.field===field)?.custom}));
+  const value=(row:Row,{field,custom}:typeof columns[number])=>custom?(row.custom as Record<string,unknown>|null)?.[field]:row[field];
   return <section className="stack record-list">
     <header className="toolbar list-heading">
       <h1><span className="object-symbol"><RecordIcon name={kind}/></span>{title}</h1>
@@ -115,14 +135,29 @@ export function Records({ kind }: { kind: Kind }) {
       {viewId&&!views.isPending&&!current?.criteria?<p role="alert">This view is unavailable. Reset the list or choose another view.</p>:
         result.isPending?<Loading/>:result.isError?<ErrorState error={result.error} action={<button className="button" onClick={()=>void result.refetch()}>Retry</button>}/>:
         !rows.length?<EmptyState title={q?"No matches":"No records in this view"}/>:
-        <div className="table-wrap" role="region" aria-label={title+" results"} tabIndex={0}><table aria-label={title}>
-          <thead><tr>{selection.enabled&&<th className="select-cell"><label><input type="checkbox" aria-label="Select this page"
-            checked={rows.every(r=>selection.rows.has(r.id))} onChange={e=>selection.toggle(rows,e.target.checked)}/></label></th>}<th className="name-cell">Name</th>{fields.map(f=><th key={f}>{columnTitle(available,f)}</th>)}</tr></thead>
+        compact?<section className="compact-results" aria-label={title+" results"}>
+          {selection.enabled&&<label className="check-row select-results">{selectPage}Select this page</label>}
+          <ul>{rows.map(row=>{
+            const details=columns.filter(column=>criteria.columns.length>0||value(row,column)!=null&&value(row,column)!=="");
+            return <li key={row.id} className={selection.rows.has(row.id)?"selected-row":undefined}>
+              <div className="compact-name">
+                {selection.enabled&&<div className="select-cell">{selectRecord(row)}</div>}
+                {nameLink(row)}
+              </div>
+              {details.length>0&&<dl>{details.map(c=><div key={c.field}>
+                <dt>{c.label}</dt><dd>{displayValue(c.field,value(row,c))}</dd>
+              </div>)}</dl>}
+            </li>;
+          })}</ul>
+        </section>:<div className="table-wrap" role="region" aria-label={title+" results"} tabIndex={0}><table aria-label={title}>
+          <thead><tr>
+            {selection.enabled&&<th className="select-cell"><label>{selectPage}</label></th>}
+            <th className="name-cell">Name</th>{columns.map(c=><th key={c.field}>{c.label}</th>)}
+          </tr></thead>
           <tbody>{rows.map(row=><tr key={row.id} className={selection.rows.has(row.id)?"selected-row":undefined}>
-            {selection.enabled&&<td className="select-cell"><label><input type="checkbox" aria-label={"Select "+titleOf(row)}
-              checked={selection.rows.has(row.id)} onChange={e=>selection.toggle([row],e.target.checked)}/></label></td>}<td className="name-cell">{scope==="deleted"?<>{titleOf(row)} <button className="quiet" disabled={busy} onClick={()=>void save(kind+".restore",{object,id:row.id,version:row.version})}>Restore</button></>:
-            <Link state={state} to={base+"/"+row.id+query}>{titleOf(row)}</Link>}</td>
-            {fields.map(f=><td key={f}>{displayValue(f,available.find(c=>c.field===f)?.custom?(row.custom as Record<string,unknown>|null)?.[f]:row[f])}</td>)}
+            {selection.enabled&&<td className="select-cell">{selectRecord(row)}</td>}
+            <td className="name-cell">{nameLink(row)}</td>
+            {columns.map(c=><td key={c.field}>{displayValue(c.field,value(row,c))}</td>)}
           </tr>)}</tbody>
         </table></div>}
       {result.data&&<div className="toolbar list-footer">

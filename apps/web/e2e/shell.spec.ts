@@ -95,3 +95,75 @@ test.describe("signing out", () => {
     await expect(page).toHaveURL(/\/sign-in$/);
   });
 });
+
+test.describe("responsive sections",()=>{
+  test.use({storageState:storageFor("owner")});
+
+  test("whole links and the current section stay on the bar at the phone and tablet breakpoints",async({page})=>{
+    const errors=watchConsole(page);
+    await page.goto("/contacts");
+    const nav=page.getByRole("navigation",{name:"Workspace sections"});
+    const more=nav.getByRole("button",{name:"More",exact:true});
+    const active=nav.getByRole("link",{name:"Contacts",exact:true});
+    await expect(active).toHaveAttribute("aria-current","page");
+    for(const width of [1440,1280,1181,1024,815,769,768,640,390,386,375,320]){
+      await page.setViewportSize({width,height:800});
+      await expect(active).toBeInViewport({ratio:1});
+      await expect.poll(()=>nav.evaluate(el=>{
+        const bar=el.getBoundingClientRect();
+        const actions=Array.from(el.querySelectorAll(".section-strip > .section-link")).map(e=>e.getBoundingClientRect());
+        return actions.length>0&&actions.every((item,i)=>item.width>=44&&item.height>=44&&item.x>=bar.left-0.1&&item.right<=bar.right+0.1
+          &&(!i||item.left>=actions[i-1]!.right+3))&&document.documentElement.scrollWidth===window.innerWidth;
+      })).toBe(true);
+    }
+    await expect(more).toBeVisible();
+    await more.focus();
+    await more.press("Enter");
+    await expect(more).toHaveAttribute("aria-expanded","true");
+    const links=nav.getByRole("group",{name:"More sections"});
+    await expect(links).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(links.getByRole("link").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(more).toBeFocused();
+    await expect(links).toHaveCount(0);
+    await more.click();
+    await links.getByRole("link",{name:"Approvals"}).click();
+    await expect(page).toHaveURL(/\/approvals$/);
+    await expect(links).toHaveCount(0);
+    await expect(nav.getByRole("link",{name:"Approvals"})).toHaveAttribute("aria-current","page");
+    await more.click();
+    await links.getByRole("link").last().press("Tab");
+    await expect(page.getByRole("button",{name:"Search CRM"})).toBeFocused();
+    await expect(links).toHaveCount(0);
+    await page.setViewportSize({width:1440,height:940});
+    await expect(more).toHaveCount(0);
+    await expect(nav.getByRole("link")).toHaveCount(8);
+    expect(errors).toEqual([]);
+  });
+
+  test("admin links stay separate and top bar menus dismiss each other",async({page})=>{
+    await page.setViewportSize({width:375,height:760});
+    await page.goto("/mail-calendar");
+    const nav=page.getByRole("navigation",{name:"Workspace sections"});
+    await expect(nav.getByRole("link",{name:"Calendar"})).toHaveAttribute("aria-current","page");
+    const reminders=page.getByLabel(/Task reminders \(/);
+    await reminders.click();
+    await expect(page.getByRole("heading",{name:"Task reminders"})).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(reminders).toBeFocused();
+    await reminders.click();
+    const more=nav.getByRole("button",{name:"More"});
+    await more.click();
+    await expect(page.getByRole("heading",{name:"Task reminders"})).toBeHidden();
+    await expect(nav.getByRole("link",{name:"Connections"})).toHaveCount(0);
+    await page.getByRole("link",{name:"Admin",exact:true}).click();
+    const admin=page.getByRole("navigation",{name:"Administration"});
+    await admin.getByRole("button",{name:"More"}).click();
+    await admin.getByRole("link",{name:"Connections"}).click();
+    await expect(admin.getByRole("link",{name:"Connections"})).toHaveAttribute("aria-current","page");
+    await expect(admin.getByRole("group")).toHaveCount(0);
+    await expect(page.getByRole("heading",{level:1,name:"Connections"})).toBeVisible();
+    await expect(page.getByRole("link",{name:"← CRM"})).toBeVisible();
+  });
+});

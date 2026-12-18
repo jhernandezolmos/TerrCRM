@@ -1,10 +1,12 @@
+import { allowedAction } from "../pages/record-data.js";
+import { SectionNavigation } from "./SectionNavigation.js";
 import { adminAccess } from "./adminAccess.js";
 import { GlobalSearch } from "../pages/Lookup.js";
 import { Reminders } from "./Reminders.js";
 import { useAccess } from "../session.js";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import markUrl from "../../../../design/terr-app/system/assets/terr-mark.svg";
-import { NavLink, useLocation, useMatch } from "react-router";
+import { NavLink, useMatch } from "react-router";
 import logoUrl from "../../../../design/terr-app/system/assets/terr-logo-light.svg";
 import { authPost, describeError, type Me } from "../api.js";
 import { initials } from "../text.js";
@@ -12,12 +14,20 @@ import { initials } from "../text.js";
 /**
  * Top navigation (design kit: AppTopbar). Sections appear only once they are built: no empty menu items (patterns.md).
  */
-const SECTIONS: { to: string; label: string }[] = [{ to: "/", label: "Home" },
-  { to: "/accounts", label: "Accounts" }, { to: "/contacts", label: "Contacts" },
-  { to: "/deals", label: "Deals" }, { to: "/objects", label: "Custom records" },
-  { to: "/calendar", label: "Calendar" }, { to: "/reports", label: "Reports" }, { to: "/approvals", label: "Approvals" },
-
-];
+function businessSections(me:Me){
+  const read=(object:string)=>allowedAction(me.permissions,object,"read");
+  return [
+    {to:"/",label:"Home"},
+    ...(read("account")?[{to:"/accounts",label:"Accounts"}]:[]),
+    ...(read("contact")?[{to:"/contacts",label:"Contacts"}]:[]),
+    ...(read("deal")?[{to:"/deals",label:"Deals"}]:[]),
+    ...(read("schema")?[{to:"/objects",label:"Custom records"}]:[]),
+    ...(read("task")||read("activity")||allowedAction(me.permissions,"profile","update")?[{to:"/calendar",label:"Calendar"}]:[]),
+    ...(read("schema")?[{to:"/reports",label:"Reports"}]:[]),
+    // The handler shows the person's own requests as well as proposals they may decide.
+    {to:"/approvals",label:"Approvals"},
+  ];
+}
 
 function UserMenu({ me }: { me: Me }) {
   const [open, setOpen] = useState(false);
@@ -109,23 +119,6 @@ function UserMenu({ me }: { me: Me }) {
 export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
   const access = adminAccess(me);
   const admin = !!useMatch("/admin/*") && !!access.start;
-  const navigation=useRef<HTMLElement>(null);
-  const {pathname}=useLocation();
-  useEffect(()=>{
-    const nav=navigation.current;
-    const item=nav?.querySelector<HTMLElement>('[aria-current="page"]');
-    if(!nav||!item)return;
-    const reveal=()=>{
-      if(nav.scrollWidth<=nav.clientWidth)return;
-      const strip=nav.getBoundingClientRect();
-      const rect=item.getBoundingClientRect();
-      if(rect.left<strip.left||rect.right>strip.right)nav.scrollLeft+=rect.left-strip.left-(strip.width-rect.width)/2;
-    };
-    const observer=new ResizeObserver(reveal);
-    observer.observe(nav);
-    reveal();
-    return ()=>observer.disconnect();
-  },[pathname]);
   const sections = admin ? [
     ...(access.workspace ? [{to:"/admin",label:"Workspace"},{to:"/admin/members",label:"Members"}] : []),
     ...(access.access ? [{to:"/admin/access",label:"Access"},{to:"/admin/data",label:"Data"}] : []),
@@ -134,7 +127,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
     ...(access.workspace ? [{to:"/admin/connections",label:"Connections"}] : []),
     ...(access.policy ? [{to:"/admin/policy",label:"AI policy"}] : []),
     ...(access.audit ? [{to:"/admin/audit",label:"Audit"}] : []),
-  ] : SECTIONS;
+  ] : businessSections(me);
   return (
     <>
       <a className="skip-link" href="#main">
@@ -147,16 +140,10 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
             <img src={logoUrl} alt="" width={104} height={26} />
           </picture>
         </NavLink>
-        <nav ref={navigation} aria-label={admin ? "Administration" : "Workspace sections"} className="sections">
-          {sections.map((s) => (
-            <NavLink key={s.to} to={s.to} end={s.to === "/" || s.to === "/admin"} className="section-link">
-              {s.label}
-            </NavLink>
-          ))}
-        </nav>
+        <SectionNavigation sections={sections} admin={admin}/>
         <div className="topbar-end">
           <span className="workspace-name">{me.tenantName}</span>
-          {!admin && <><GlobalSearch/><Reminders /></>}
+          {!admin && <><GlobalSearch/>{allowedAction(me.permissions,"task","read")&&<Reminders/>}</>}
           {access.start && <NavLink className="section-link area-switch" to={admin ? "/" : access.start}>
             {admin ? "← CRM" : "Admin"}
           </NavLink>}
