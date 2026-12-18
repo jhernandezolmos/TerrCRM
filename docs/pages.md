@@ -204,6 +204,13 @@ Not exposed: publish, place, rollback, disable, share, delete, and storage (stor
 These tools carry `release_state: beta` until milestone P is accepted.
 
 ### 8.2 Omy agent `omy-page-builder` (D8)
+**Local test coverage on 2026-12-18.** The mock-only `proposePage` step in
+`apps/omy/src/agents/page-builder.ts` takes one object, selects visible field names and types,
+checks up to three drafts and proposes a single create through the command layer. The tests cover
+restricted fields, injected tool calls, lost permissions and unavailable or paid providers.
+The live app has no Omy trigger. Principal provisioning, durable execution, editing an existing
+draft and local model routing depend on milestone E. The following describes the target.
+
 - Triggered by a user in the web UI ("make a button on accounts that logs a call"); runs as its own principal with
   role `agent_page_builder`, on behalf of that user (D5 §2.7: never more than the user).
 - Tools: `page.describe_kit`, `page.create_draft`, `page.update_draft`, `page.validate`, `page.get`, and

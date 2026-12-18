@@ -15,6 +15,14 @@ export interface AgentDefinition {
 
 export const AGENTS: readonly AgentDefinition[] = [
   {
+    id: "omy-page-builder",
+    description: "Proposes an unpublished HTML draft from visible schema only.",
+    role: "agent_page_builder",
+    backends: ["mock"],
+    allowExternal: false,
+    tools: ["schema.describe", "page.describe_kit", "page.validate", "page.create_draft"],
+  },
+  {
     id: "omy-researcher",
     description: "On account creation, writes a sourced research note.",
     role: "agent_researcher",
