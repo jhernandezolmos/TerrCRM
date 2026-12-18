@@ -120,7 +120,11 @@ export async function commandRoutes(app: FastifyInstance, { config, auth, pool, 
 
   const handler = (req: FastifyRequest<{Params:{name?:string}}>,reply:FastifyReply) =>
     run(req,reply,req.params?.name ?? "import.preview",req.body ?? {});
-  // Only a CSV preview and a single file upload need larger bodies. A 5 MiB file is base64 in JSON.
+  // Page markup may grow during JSON escaping. The domain caps its decoded UTF-8 bytes separately.
+  for (const name of ["page.validate","page.create_draft","page.update_draft"]) {
+    app.post("/commands/"+name,{bodyLimit:3300*1024},(req,reply)=>run(req,reply,name,req.body??{}));
+  }
+  // A 5 MiB attachment is base64 in JSON.
   app.post("/commands/attachment.add", {bodyLimit:7*1024*1024}, (req,reply)=>run(req,reply,"attachment.add",req.body??{}));
   app.post("/commands/import.preview", { bodyLimit: IMPORT_BODY_LIMIT }, handler);
   app.post<{ Params: { name?: string } }>("/commands/:name", { bodyLimit: BODY_LIMIT }, handler);

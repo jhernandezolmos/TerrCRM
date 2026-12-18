@@ -22,7 +22,7 @@ import { loadFieldSensitivities } from "./access.js";
 import { withActor } from "./context.js";
 
 /** Object type (as in command definitions) -> table. Grows with milestone B's objects. */
-export const OBJECT_TABLES: Readonly<Record<string, string>> = { account: "accounts", contact: "contacts", deal: "deals", activity: "activities", task: "tasks" };
+export const OBJECT_TABLES: Readonly<Record<string, string>> = { account: "accounts", contact: "contacts", deal: "deals", activity: "activities", task: "tasks", page: "pages" };
 
 /** Initial default, not a measured value: proposals nobody decides on expire after this many days. */
 export const DEFAULT_PROPOSAL_TTL_DAYS = 7;
@@ -58,13 +58,15 @@ export function pgCommandPorts(db: Queryable, opts: PgPortsOptions = {}): Comman
 
     async resolvePolicy(def: CommandDefinition, actor: ActorContext): Promise<WritePolicy> {
       // Humans and the system act directly; their access is checked by RBAC and RLS.
-      if (actor.actorType === "user" || actor.actorType === "system") return "auto";
+      if ((actor.actorType === "user" && !actor.pageId) || actor.actorType === "system") return "auto";
+      // Page writes keep the viewer's rights and must still follow tenant proposal policies.
+      if (def.objectType === "page" && actor.actorType !== "user") return "propose";
       // MCP clients and API tokens propose every write (AGENTS.md rule 7, D33), unless the person gave this
       // connection direct writes and the tenant allows them (D39). Such a connection skips the commands' default
       // ("agents propose") but not the tenant's own rules: a command listed in command_policies is still proposed.
       const external = actor.actorType === "oauth_client" || actor.actorType === "api_token";
       if (external && actor.directWrites !== true) return "propose";
-      if (!external && def.defaultPolicy === "propose") return "propose";
+      if (!external && !actor.pageId && def.defaultPolicy === "propose") return "propose";
       const { rows } = await db.query(
         "select 1 from command_policies where command = $1 or command = '*' limit 1",
         [def.name],

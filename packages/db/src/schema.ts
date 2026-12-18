@@ -969,3 +969,36 @@ export const recordAttachments=pgTable("record_attachments",{
   uploadedBy:uuid("uploaded_by").notNull(),createdAt:ts("created_at").notNull().defaultNow(),
   accountRef:uuid("account_ref"),contactRef:uuid("contact_ref"),dealRef:uuid("deal_ref"),customRef:uuid("custom_ref")
 }, t=>[primaryKey({columns:[t.tenantId,t.id]})]);
+
+// 0033 Pages. The migration owns the scope-specific generated columns.
+const revisions = customType<{ data: number[] }>({ dataType: () => "int4[]" });
+export const pages = pgTable("pages", {
+  tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull(), kind: text("kind").notNull(),
+  slug: text("slug").notNull(), ownerId: uuid("owner_id").notNull(), teamId: uuid("team_id"),
+  status: text("status").notNull().default("draft"), version: integer("version").notNull().default(1),
+  latest: integer("latest").notNull().default(1), live: integer("live"), released: revisions("released").notNull().default([]),
+  createdAt: ts("created_at").notNull().defaultNow(), updatedAt: ts("updated_at").notNull().defaultNow(),
+  updatedBy: uuid("updated_by").notNull(), deletedAt: ts("deleted_at"),
+}, t => [primaryKey({ columns: [t.tenantId, t.id] })]);
+
+export const pageVersions = pgTable("page_versions", {
+  tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull(), pageId: uuid("page_id").notNull(),
+  number: integer("number").notNull(), title: text("title").notNull(), html: text("html").notNull(), manifest: jsonb("manifest").notNull(),
+  sha256: text("sha256").notNull(), sizeBytes: integer("size_bytes").notNull(), summary: text("summary").notNull(),
+  createdBy: uuid("created_by").notNull(), clientId: text("client_id"), agentId: text("agent_id"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.tenantId, t.id] })]);
+
+export const pagePlacements = pgTable("page_placements", {
+  tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull(), pageId: uuid("page_id").notNull(),
+  objectType: text("object_type"), slot: text("slot").notNull(), recordTypeId: uuid("record_type_id"),
+  position: integer("position").notNull().default(0), placedBy: uuid("placed_by").notNull(), placedAt: ts("placed_at").notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.tenantId, t.id] })]);
+
+export const pageData = pgTable("page_data", {
+  tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull(), pageId: uuid("page_id").notNull(),
+  scope: text("scope").notNull(), userId: uuid("user_id"), objectType: text("object_type"), recordId: uuid("record_id"),
+  key: text("key").notNull(), value: jsonb("value").notNull(), version: integer("version").notNull().default(1),
+  updatedAt: ts("updated_at").notNull().defaultNow(), updatedBy: uuid("updated_by").notNull(),
+  accountRef: uuid("account_ref"), contactRef: uuid("contact_ref"), dealRef: uuid("deal_ref"), customRef: uuid("custom_ref"),
+}, t => [primaryKey({ columns: [t.tenantId, t.id] })]);

@@ -1,3 +1,4 @@
+import type { ExecuteOptions, CommandOutcome } from "./execute.js";
 import type { MailCalendarService } from "../mail-calendar.js";
 import type { z } from "zod";
 import type { ActorContext, RbacAction } from "../context.js";
@@ -48,6 +49,8 @@ export interface CommandContext {
    * `config.apply` creating fields through `field.create`). Throws unless the command executed directly.
    */
   run?(name: string, input: unknown, as?: NestedActor): Promise<unknown>;
+  /** Bound only on the two trusted runtime wrappers. A nested write may return a proposal. */
+  pageCall?(pageId: string, command: string, input: unknown, options: ExecuteOptions): Promise<CommandOutcome>;
   /** Current values of fields on one record (approvals compare them with a proposal's snapshot). */
   readFields?(objectType: string, targetId: string, fields: string[]): Promise<Record<string, unknown>>;
   /** Same transaction as the audit entry, outbox event and proposal: all commit or none do. */
@@ -116,7 +119,8 @@ export class CommandRegistry {
     if (this.#commands.has(def.name)) throw new Error(`duplicate command: ${def.name}`);
     if (
       def.mcp &&
-      (MCP_FORBIDDEN_KINDS.includes(def.kind) ||
+      ((def.objectType === "page" && (!/^page\.(create_draft|update_draft|list|get|validate|describe_kit)$/.test(def.name) || def.mcp.profile !== "write-propose")) ||
+        MCP_FORBIDDEN_KINDS.includes(def.kind) ||
         (HUMAN_ONLY_ACTIONS.includes(def.rbacAction) && !(def.agentProposable && def.mcp.profile === "admin-propose")) ||
         def.humanOnly ||
         MCP_FORBIDDEN_NAME_PATTERN.test(def.name))

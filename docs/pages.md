@@ -1,6 +1,8 @@
 # Terr Pages: AI-built pages, widgets and actions with live CRM data
 
-Status: **design, decided in D6 and D8 (2026-12-05), part of the MVP** (milestone P, after E). Nothing is built yet.
+**Milestone P is in progress** under D6 and D8. Migration 0033 and the command layer implement versioned drafts,
+private sharing, publishing, placements, scoped storage and the runtime bridge. The six beta tools are opt-in.
+The HTML editor, renderer checks and Omy builder are tracked in [milestones.md](milestones.md).
 Related: [security-model.md](security-model.md) (D5) for permissions and sharing, AGENTS.md rules 6-7.
 
 ## 1. What it is

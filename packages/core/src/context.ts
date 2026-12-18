@@ -108,6 +108,8 @@ export interface ActorContext {
    * so an AI caller never gets more than the user it acts for (§2.7).
    */
   limit?: ReadonlySet<Permission>;
+  /** Only the verified Pages bridge can set this. Even an admin sees no restricted fields in an item. */
+  pageId?: string;
   /** "object.field" -> most permissive access across role and sets. Absent = default (see fieldAccess). */
   fieldRules?: ReadonlyMap<string, FieldAccess>;
   /** The tenant is suspended by the platform operator (D27): reads only. */
@@ -190,7 +192,7 @@ export function mergeFieldAccess(a: FieldAccess | undefined, b: FieldAccess): Fi
  * policy (D31): blocked fields and, unless the tenant opted in, personal fields are hidden.
  */
 export function fieldAccess(ctx: ActorContext, objectType: string, field: string, sensitivity: Sensitivity = "normal"): FieldAccess {
-  if (sensitivity === "restricted" && isExternalChannel(ctx)) return "hidden";
+  if (sensitivity === "restricted" && (ctx.pageId || isExternalChannel(ctx))) return "hidden";
   if (isExternalChannel(ctx)) {
     // D31: the tenant's AI policy, on top of the user's own rules.
     if (ctx.aiPolicy?.blockedFields.has(`${objectType}.${field}`)) return "hidden";

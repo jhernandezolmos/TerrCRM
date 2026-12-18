@@ -50,6 +50,10 @@ export async function executeCommand(
   const def = registry.get(name);
   if (!def) throw new TerrError("unknown_command", `unknown command: ${name}`);
 
+  if (actor.agentId === "omy-page-builder" && actor.actorType !== "user" &&
+      !["schema.describe", "page.get", "page.validate", "page.describe_kit", "page.create_draft", "page.update_draft"].includes(name)) {
+    throw new TerrError("forbidden", "the page builder may only use schema and draft tools");
+  }
   const parsed = def.input.safeParse(rawInput);
   if (!parsed.success) throw new TerrError("validation_failed", "invalid input", parsed.error.issues);
   const input = parsed.data;
@@ -107,14 +111,20 @@ export async function executeCommand(
     return out.result;
   };
   const readFields = (objectType: string, targetId: string, fields: string[]) => ports.readFields(objectType, targetId, fields);
-  const result = await def.handler({ actor, db: ports.db, run, readFields, ...(ports.services ? { services: ports.services } : {}) }, input);
+  const bridge = (name === "page.query" || name === "page.run") && actor.actorType === "user" && !actor.pageId
+    ? { pageCall: (pageId: string, command: string, args: unknown, options: ExecuteOptions) =>
+        executeCommand(registry, ports, { ...actor, pageId }, command, args, options) }
+    : {};
+  const result = await def.handler({ actor, db: ports.db, ...bridge, run, readFields, ...(ports.services ? { services: ports.services } : {}) }, input);
   if (def.kind !== "read" || def.auditRead) {
     await ports.appendAudit(actor, {
       command: def.name,
       objectType,
-      input: def.auditInput ? def.auditInput(input) : input,
-      result: def.auditResult ? def.auditResult(result) : result,
+      input: actor.pageId ? { pageId: actor.pageId, ...readAuditInput(input) } : def.auditInput ? def.auditInput(input) : input,
+      result: actor.pageId ? readAuditResult(result) : def.auditResult ? def.auditResult(result) : result,
     });
+  } else if (actor.pageId) {
+    await ports.appendAudit(actor, { command: def.name, objectType, input: { pageId: actor.pageId, ...readAuditInput(input) }, result: readAuditResult(result) });
   } else if (isExternalChannel(actor)) {
     // External reads (D31): which records an agent or MCP client read, never what they contain (no field values,
     // no search text). The actor in the entry names the person, client and agent.

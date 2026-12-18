@@ -42,6 +42,7 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
       ...each(STANDARD, "approve:team"),
       ...each(STANDARD, "export:team"),
       "schema:propose:all",
+      "page:create:own", "page:update:own",
       PROFILE,
     ],
   },
@@ -52,6 +53,7 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
     permissions: [
       ...each(STANDARD, "read:team"),
       "pipeline:read:all",
+      "page:read:own", "page:create:own", "page:update:own",
       "schema:read:all",
       ...each(STANDARD, "create:own"),
       ...each(STANDARD, "update:own"),
@@ -82,7 +84,7 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
     apiName: "agent_page_builder",
     label: { en: "Agent: page builder", es: "Agente: páginas", de: "Agent: Seitenbau" },
     description: "Omy limit (D8): reads the schema and drafts Pages; never publishes, places or shares.",
-    permissions: ["*:read:all", "page:create:own", "page:update:own"],
+    permissions: ["schema:read:all", "page:read:own", "page:create:own", "page:update:own"],
   },
   {
     apiName: "agent_schema_designer",

@@ -12,3 +12,4 @@ export * from "./webhooks/signature.js";
 export * from "./crypto/seal.js";
 export * from "./crypto/tokens.js";
 export * from "./ssrf.js";
+export * from "./rate-limit.js";
