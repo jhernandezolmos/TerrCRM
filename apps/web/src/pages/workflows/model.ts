@@ -34,7 +34,7 @@ export type Run={id:string;workflow_id:string;number:number;label:Record<string,
 export const names:Record<Action,string>={task:"Create a task",activity:"Log an activity",update:"Update this record",
   create:"Create another record",stage:"Change the deal stage",wait:"Wait"};
 export const triggers:Record<string,string>={record_created:"Record created",record_updated:"Record updated",
-  field_changed:"Field changed",stage_changed:"Stage changed"};
+  manual:"Manual from record",field_changed:"Field changed",stage_changed:"Stage changed"};
 export function display(label:Record<string,string>,locale:string){
   return label[locale]||label.en||Object.values(label)[0]||"";
 }

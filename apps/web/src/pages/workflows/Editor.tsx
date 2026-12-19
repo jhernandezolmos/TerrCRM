@@ -127,12 +127,13 @@ export function WorkflowEditor({detail:latest,user,members,locale}:Props){
                 <label>Trigger<select value={trigger.type} onChange={e=>{
                   const type=e.target.value;
                   define({trigger:type==="field_changed"?{type,fields:[]}:{type},
-                    filters:type==="record_created"?filters.map(f=>({...f,previous:false})):filters});
+                    filters:type==="record_created"||type==="manual"?filters.map(f=>({...f,previous:false})):filters});
                 }}>
                   {Object.entries(triggers).filter(([k])=>k!=="stage_changed"||draft.object==="deal").map(([v,l])=><option key={v} value={v}>{l}</option>)}
                 </select></label>
               </div>
               {options.isError?<ErrorState error={options.error} title="Check member access"/>:options.isPending?<Loading/>:null}
+              {trigger.type==="manual"&&<p className="wf-muted">Workspace admins can run this workflow from a record after activation.</p>}
               {trigger.type==="field_changed"&&<label>Watch for changes to any selected field<select multiple required value={trigger.fields}
                 onChange={e=>define({trigger:{...trigger,fields:Array.from(e.target.selectedOptions,o=>o.value).slice(0,10)}})}><Fields options={source}/></select></label>}
               <Conditions value={draft.definition} fields={source} prior={previousAllowed} onChange={define}/>

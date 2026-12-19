@@ -1,3 +1,5 @@
+import { Manual } from "./workflows/Manual.js";
+import { adminAccess } from "../ui/adminAccess.js";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link,useLocation,useParams } from "react-router";
@@ -84,6 +86,7 @@ function Item({kind,id}:{kind:WorkKind;id:string}){
         </div>
         <div className="toolbar record-actions">
           {mutable&&<button className="button" onClick={()=>setEditing(true)}><RecordIcon name="edit"/>Edit details</button>}
+          {!editing&&access.state==="ready"&&adminAccess(access.me).access&&<Manual object={kind} row={row}/>}
           {!editing&&may("export")&&!!(kind==="task"?row.due_date:row.occurred_at)&&<CalendarFile kind={kind} id={id}/>}
         </div>
       </div>

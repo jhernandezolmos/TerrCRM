@@ -1,3 +1,5 @@
+import { Manual } from "./workflows/Manual.js";
+import { adminAccess } from "../ui/adminAccess.js";
 import { Slots } from "./studio/Slots.js";
 import { RecordFiles } from "./RecordFiles.js";
 import { RecordIcon } from "../ui/RecordIcon.js";
@@ -262,6 +264,7 @@ export function RecordPage(props: Context & { id:string; rows:Row[] }) {
           {!edit && !confirm && !row.deleted_at && <Slots slot="record.header" object={object??kind} record={id}/>}
           {!edit && !confirm && (can("update")||can("delete")) && <div className="toolbar record-actions">
             {can("update")&&<button className="button" onClick={() => setEdit(true)}><RecordIcon name="edit"/>Edit details</button>}
+            {!row.deleted_at&&access.state==="ready"&&adminAccess(access.me).access&&<Manual key={row.id} object={object??kind} row={row}/>}
             {can("delete")&&<button className="quiet danger" onClick={() => setConfirm(true)}><RecordIcon name="remove"/>Delete</button>}
           </div>}
           {confirm && <div className="toolbar record-actions" role="group" aria-label="Confirm deletion">

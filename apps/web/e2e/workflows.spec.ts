@@ -58,6 +58,34 @@ test.describe("Workflows",()=>{
     await add("W After stop");
     expect((await command("workflow.runs",{})).items).toHaveLength(1);
   });
+  test("admins can confirm a manual workflow from a record",async({page})=>{
+    const created=await postCommand(page.request,"account.create",{name:"Manual Test Account"});
+    const record=(await created.json()).result;
+    const button=(name:string)=>page.getByRole("button",{name,exact:true});
+    await page.goto("/admin/workflows");
+    await page.getByRole("link",{name:/Follow up with a new account/}).click();
+    await page.getByLabel("Workflow name").fill("Manual Account Follow Up");
+    await page.getByRole("combobox",{name:"Trigger",exact:true}).selectOption("manual");
+    await page.getByLabel("Subject",{exact:true}).fill("Manual follow up check");
+    await button("Save draft").first().click();
+    await button("Check workflow").click();
+    await button("Activate workflow").click();
+    await button("Confirm activation").click();
+    await expect(page.getByText("Workflow activated.")).toBeVisible();
+    await page.goto("/accounts/"+record.id);
+    await button("Run workflow").click();
+    await expect(page.getByText(/This can change live records/)).toBeVisible();
+    await button("Cancel").click();
+    await fits(page);
+    await button("Run workflow").click();
+    await button("Confirm run").click();
+    await expect(page.getByText(/Workflow queued for Manual Test Account/)).toBeVisible();
+    await page.getByRole("link",{name:"View runs"}).click();
+    await expect.poll(async()=>{
+      const res=await postCommand(page.request,"view.query",{object:"task",criteria:{q:"Manual follow up check"}});
+      return (await res.json()).result.items.length;
+    },{timeout:12000}).toBe(1);
+  });
 });
 
 test.describe("Business users",()=>{

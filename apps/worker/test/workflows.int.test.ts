@@ -168,6 +168,21 @@ describe("W1 workflows",()=>{
       await stop();
     }
   });
+  it("queues a manual run once, verifies both users, and rejects stale records",async()=>{
+    const w=await activate(draft("manual_follow_up",[repTask],{type:"manual"},[],REP));
+    const rec=await result(REP,"account.create",{name:"Manual record"});
+    const other=await result(OWNER,"account.create",{name:"Other record"});
+    const input={id:w.id,version:w.version,object:"account",record_id:rec.id,record_version:rec.version,request_id:id(777),confirm:true};
+    expect(await runs(w.id)).toHaveLength(0);
+    await fails(run(REP,"workflow.manual",input),"forbidden");
+    await fails(run(OWNER,"workflow.manual",{...input,record_id:other.id}),"not_found");
+    await fails(run(OWNER,"workflow.manual",{...input,record_version:999}),"conflict");
+    const a=await result(OWNER,"workflow.manual",input);
+    expect(await result(OWNER,"workflow.manual",input)).toEqual(a);
+    await tick();
+    expect(await runs(w.id)).toMatchObject([{status:"done",number:1}]);
+    await stop();
+  });
   it("rejects unknown actions, hidden fields, agents, manual worker calls and cross-tenant reads",async()=>{
     const d=draft("bad",[repTask]);
     for(const type of ["delete","approve","share","fetch","send","code","merge"]){

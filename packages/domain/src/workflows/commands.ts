@@ -67,6 +67,38 @@ export function workflowCommands(): CommandDefinition[] {
         const draft={...input,run_as:ctx.actor.userId};
         return saveWorkflow(ctx,draft);
       }}),
+    defineCommand({...read,name:"workflow.manual_options",input:z.object({object:objectName}).strict(),handler:async(ctx,i)=>{
+      admin(ctx);
+      const {rows}=await ctx.db.query<{id:string;version:number;label:Label;member:string;number:number}>(`select w.id,w.version,v.label,u.display_name member,v.number
+        from workflows w join workflow_versions v on (w.tenant_id,w.id,w.active)=(v.tenant_id,v.workflow_id,v.number)
+        join users u on u.id=v.run_as where w.status='active' and w.object_type=$1
+        and v.definition->'trigger'->>'type'='manual' order by w.api_name`,[i.object]);
+      return {items:rows.map(({label,...rest})=>({...rest,title:localise(label,ctx.actor)}))};
+    }}),
+    defineCommand({...write,name:"workflow.manual",event:"workflow.queued",input:ref.extend({
+      object:objectName,record_id:z.uuid(),record_version:z.int().positive(),request_id:z.uuid(),confirm:z.literal(true)
+    }),handler:async(ctx,i)=>{
+      admin(ctx);
+      const w=await lock(ctx.db,i);
+      if(!w.active||w.status!=="active"||w.object_type!==i.object)conflict();
+      const d=await versionOf(ctx.db,w,w.active);
+      if(d.definition.trigger.type!=="manual")invalid("Choose a manual workflow.");
+      const key="manual:"+i.record_id+":"+i.request_id;
+      const prior=await ctx.db.query<{id:string}>("select id from workflow_runs where workflow_id=$1 and source_key=$2",[w.id,key]);
+      if(prior.rows[0])return prior.rows[0];
+      if((await fetchRecord(ctx,i.object,i.record_id)).version!==i.record_version)conflict();
+      await ctx.previewMember!(d.run_as,async member=>{
+        if((await fetchRecord(member,i.object,i.record_id)).version!==i.record_version)conflict();
+        if((await inspect(member,d)).issues.length)invalid("Check the workflow member and field access before running.");
+      });
+      const limit=await ctx.db.query("select 1 from workflow_runs where created_at>=now()-interval '1 hour' offset 999 limit 1");
+      if(limit.rows.length)invalid("The workspace reached its hourly run limit.");
+      const id=uuidv7();
+      await ctx.db.query(`insert into workflow_runs(tenant_id,id,workflow_id,number,run_as,record_id,record_version,source_key,path)
+        values($1,$2,$3,$4,$5,$6,$7,$8,$9)`,[ctx.actor.tenantId,id,w.id,w.active,d.run_as,i.record_id,i.record_version,key,
+        JSON.stringify([w.id+":"+i.record_id])]);
+      return {id};
+    }}),
     defineCommand({...read,name:"workflow.list",input:none,handler:async ctx=>{
       admin(ctx);
       const {rows}=await ctx.db.query<{label:Label}>(`select w.id,w.api_name,w.object_type,w.version,w.status,w.latest,w.active,w.reason,w.updated_at,
