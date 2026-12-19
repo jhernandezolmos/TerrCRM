@@ -1,5 +1,5 @@
 /** Browser data tools. Exports intersect read and export scopes and never audit values or emit data events. */
-import { can, defineCommand, fieldAccess, TerrError, type CommandDefinition } from "@terr/core";
+import { can, defineCommand, fieldAccess, TerrError, type CommandContext, type CommandDefinition } from "@terr/core";
 import { z } from "zod";
 import { spreadsheetCell,toCsv } from "./csv.js";
 import { importTargets } from "./imports.js";
@@ -14,6 +14,20 @@ function cell(value:unknown){
   if(typeof value==="number")return String(value);
   const text=typeof value==="string"?value:JSON.stringify(value);
   return spreadsheetCell(text);
+}
+export async function targetFields({db,actor}:Pick<CommandContext,"db"|"actor">,object:string){
+      const t=await importTargets(db,object);
+      const sensitivity=await sensitivities(db,object);
+      const writable=(k:string)=>fieldAccess(actor,object,k,sensitivity[k])==="edit";
+      const names=Object.keys(t.spec.fields).filter(writable).flatMap(k=>t.spec.json?.includes(k)?
+        ["street","city","region","country","postal_code"].map(part=>k+"."+part):[k]);
+      const custom=[...t.customDefs.keys()].filter(writable).map(k=>"custom."+k);
+      return {fields:[...names,...custom,"external_id",...(object==="contact"&&writable("account_id")?["account_external_id"]:[])],
+        conversions:Object.fromEntries(custom.map(k=>{
+          const def=t.customDefs.get(k.slice(7))!;
+          return [k,{type:def.type,options:def.options?.values?.map(o=>o.value)}];
+        })),
+        required:[...t.spec.required,...(object==="contact"?["lawful_basis"]:[])]};
 }
 export function dataCommands():CommandDefinition[]{
   const csv=defineCommand({
@@ -41,20 +55,7 @@ export function dataCommands():CommandDefinition[]{
   });
   const targets=defineCommand({
     ...common,name:"import.targets",rbacAction:"create",input:z.object({object:objectName}).strict(),
-    handler:async({db,actor},i)=>{
-      const t=await importTargets(db,i.object);
-      const sensitivity=await sensitivities(db,i.object);
-      const writable=(k:string)=>fieldAccess(actor,i.object,k,sensitivity[k])==="edit";
-      const names=Object.keys(t.spec.fields).filter(writable).flatMap(k=>t.spec.json?.includes(k)?
-        ["street","city","region","country","postal_code"].map(part=>k+"."+part):[k]);
-      const custom=[...t.customDefs.keys()].filter(writable).map(k=>"custom."+k);
-      return {fields:[...names,...custom,"external_id",...(i.object==="contact"&&writable("account_id")?["account_external_id"]:[])],
-        conversions:Object.fromEntries(custom.map(k=>{
-          const def=t.customDefs.get(k.slice(7))!;
-          return [k,{type:def.type,options:def.options?.values?.map(o=>o.value)}];
-        })),
-        required:[...t.spec.required,...(i.object==="contact"?["lawful_basis"]:[])]};
-    }
+    handler:async(ctx,i)=>targetFields(ctx,i.object),
   });
   const jobs=defineCommand({
     ...common,name:"import.recent",rbacAction:"create",input:z.object({object:objectName}).strict(),

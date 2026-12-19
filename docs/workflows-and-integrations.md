@@ -5,6 +5,8 @@ The plan below includes later phases. The delivery log distinguishes implemented
 
 ### Delivery log
 
+- W4a adds Admin → Integrations. An admin chooses the member, checks a sample without persisting records and activates a version. Upload manually or pull over HTTPS manually, hourly or daily. Set TERR_INTEGRATION_KEY to the same private 32-byte base64 key on the API and worker. Keep the key with the deployment secrets. Limits are 500 rows, 100 columns, 2 MiB, five pages and 25 rows per transaction. A full fifth page fails closed. Postgres sources and push remain deferred.
+
 - W3 adds **Admin → Data → Check mapping**. Conversion rules support date order, multi-select separators and
   explicit option translations. An unknown reference fails its row. One-off CSV files may omit the external ID
   under D23. When mapped it must be unique and present on every row. Recurring sources require it.

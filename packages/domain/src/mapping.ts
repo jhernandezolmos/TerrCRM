@@ -10,7 +10,7 @@ export type TableSample={headers:readonly string[];rows:readonly (readonly strin
 export type FieldProfile={target:string;empty:number;invalid:number;unmapped:string[];invalidRows:number[]};
 export type MappingReview={
   source_hash:string;target_hash:string;sensitive_hash:string;hash:string;
-  sensitive:string[];columns:FieldProfile[];issues:string[];warnings:string[];sample:number;extra:number;
+  accessDenied?:boolean;sensitive:string[];columns:FieldProfile[];issues:string[];warnings:string[];sample:number;extra:number;
   duplicates:number[];missing:number[];required:string[];external_key:boolean;
 };
 export type MappingContext={db:Queryable;actor:ActorContext};
@@ -39,6 +39,8 @@ export function importedFields(t:ImportTargets,m:ImportMapping){
  * Additional unmapped columns never change the source digest. */
 export async function inspectMapping(ctx:MappingContext,t:ImportTargets,m:ImportMapping,table?:TableSample,repeat=false,scan=true){
   const {db,actor}=ctx,object=t.objectType;
+  let denied=false;
+  const deny=(message:string)=>{denied=true;issues.push(message);};
   const issues=checkMapping(t,m,table?.headers);
   const fields=importedFields(t,m);
   const mapping=Object.entries(m.columns).filter(([,target])=>!!target).sort(([a],[b])=>a.localeCompare(b));
@@ -50,7 +52,7 @@ export async function inspectMapping(ctx:MappingContext,t:ImportTargets,m:Import
     ...[...t.customDefs.values()].filter(f=>f.required&&f.default_value==null).map(f=>f.api_name),
     ...(object==="contact"?["lawful_basis"]:[])])].sort();
   if(!can(actor,object,"create")||!can(actor,object,"read")||actor.readOnly||repeat&&!can(actor,object,"update"))
-    issues.push("The selected member needs read and create access"+(repeat?" and permission to update records.":"."));
+    deny("The selected member needs read and create access"+(repeat?" and permission to update records.":"."));
   for(const key of required)if(!fields.some(f=>f.key===key))issues.push(`Map the required field ${key} or choose a default.`);
   const seen=new Set<string>();
   const facts=fields.map(({key,target,def})=>{
@@ -59,10 +61,10 @@ export async function inspectMapping(ctx:MappingContext,t:ImportTargets,m:Import
     seen.add(alias);
     const level=object==="contact"&&(CONTACT_PERSONAL_FIELDS as readonly string[]).includes(key)&&sensitivity[key]!=="restricted"?
       "personal":sensitivity[key]??"normal";
-    if(fieldAccess(actor,object,key,level)!=="edit")issues.push(`The member cannot write ${key}.`);
+    if(fieldAccess(actor,object,key,level)!=="edit")deny(`The member cannot write ${key}.`);
     if(level!=="normal")sensitive.push(target);
-    if(target==="account_external_id"&&!can(actor,"account","read"))issues.push("Account lookup requires account read access.");
-    if(def?.type==="reference"&&(!def.options?.object||!can(actor,def.options.object,"read")))issues.push(`Choose a readable reference for ${key}.`);
+    if(target==="account_external_id"&&!can(actor,"account","read"))deny("Account lookup requires account read access.");
+    if(def?.type==="reference"&&(!def.options?.object||!can(actor,def.options.object,"read")))deny(`Choose a readable reference for ${key}.`);
     if(def?.type==="currency"&&!def.options?.currency)issues.push(`Choose a currency for ${key}.`);
     const transform=m.transforms?.[target];
     if(transform?.format&&def?.type!=="date")issues.push(`Use a date format only with dates (${key}).`);
@@ -89,7 +91,7 @@ export async function inspectMapping(ctx:MappingContext,t:ImportTargets,m:Import
   const target_hash=dataDigest({...structure,member:rights(actor)});
   const sensitive_hash=dataDigest({...structure,m});
   const hash=dataDigest({source_hash,target_hash,m,repeat});
-  const result:MappingReview={hash,source_hash,target_hash,sensitive_hash,columns:[],issues,warnings,sample:table?.rows.length??0,extra,
+  const result:MappingReview={accessDenied:denied,hash,source_hash,target_hash,sensitive_hash,columns:[],issues,warnings,sample:table?.rows.length??0,extra,
     external_key,duplicates:[],missing:[],sensitive,required};
   if(table&&scan&&!issues.length)profile(t,m,table,result,rt?.picklist_values??{},repeat);
   result.issues=[...new Set(issues)];

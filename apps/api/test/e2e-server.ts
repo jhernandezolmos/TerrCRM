@@ -5,6 +5,8 @@
  * their test credentials to apps/web/e2e/.state.json (gitignored; test values only), then serves the api and the
  * built web app on http://localhost:4317. Drops the database on exit.
  */
+import { encryptSecret } from "@terr/core";
+import { processIntegrationRuns } from "../../worker/src/integrations.js";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { generateFrame } from "../src/page-frame.js";
@@ -124,6 +126,7 @@ await new Promise<void>(done=>renderer.listen(0,"127.0.0.1",done));
 const address=renderer.address();
 if (!address || typeof address==="string") throw new Error("Missing renderer");
 const pagesOrigin=`http://127.0.0.1:${address.port}`;
+const inboundKey=randomBytes(32);
 const server = await buildServer({
   config: loadConfig({ TERR_PUBLIC_URL: ORIGIN, TERR_PAGES_ORIGIN:pagesOrigin, TERR_WEB_DIR: resolve(webDir, "dist") }),
   auth,
@@ -131,11 +134,14 @@ const server = await buildServer({
   registry: domainRegistry(),
   // Several people sign in from one address within a minute; the default limit (5) would refuse the sixth call.
   authRate: { perMinute: 120, burst: 60 },
-  services: { mailCalendar:createMailCalendar(loadConfig({ TERR_PUBLIC_URL: ORIGIN })), inviteUser: (email: string, name: string, by: string) => auth.inviteToTenant(email, name, by) },
+  services: { sealInbound:(v,c)=>encryptSecret(inboundKey,v,c), mailCalendar:createMailCalendar(loadConfig({ TERR_PUBLIC_URL: ORIGIN })), inviteUser: (email: string, name: string, by: string) => auth.inviteToTenant(email, name, by) },
 });
 // Run the actual import worker against the isolated test database when the UI queues a job.
 let pending=Promise.resolve();
 server.addHook("onResponse",async(request,response)=>{
+  if(response.statusCode===200&&request.url==="/api/commands/integration.queue"){
+    pending=pending.then(async()=>{await processIntegrationRuns(system,app,fixtureRegistry,inboundKey,async()=>({status:503,text:""}));});
+  }
   if(response.statusCode===200&&request.url==="/api/commands/workflow.runs"){
     pending=pending.then(async()=>{await processWorkflowRuns(system,app,fixtureRegistry);});
   }

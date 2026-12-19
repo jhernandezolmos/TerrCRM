@@ -1037,3 +1037,21 @@ export const workflowRuns = pgTable("workflow_runs", {
   attempts: integer("attempts").notNull().default(0), results: jsonb("results").notNull().default([]), error: text("error"),
   dueAt: ts("due_at").notNull().defaultNow(), createdAt: ts("created_at").notNull().defaultNow(), updatedAt: ts("updated_at").notNull().defaultNow(),
 }, t => [primaryKey({ columns: [t.tenantId, t.id] })]);
+
+export const integrations=pgTable("integrations",{
+  tenantId:uuid("tenant_id").notNull(),id:uuid("id").notNull(),apiName:text("api_name").notNull(),label:jsonb("label").notNull(),
+  objectType:text("object_type").notNull(),runAs:uuid("run_as"),settings:jsonb("settings").notNull(),mapping:jsonb("mapping").notNull(),
+  endpointEnc:text("endpoint_enc"),cursorEnc:text("cursor_enc"),checked:jsonb("checked"),lastSample:jsonb("last_sample"),
+  version:integer("version").notNull().default(1),status:text("status").notNull().default("draft"),reason:text("reason"),
+  nextAt:ts("next_at"),createdBy:uuid("created_by").notNull(),updatedAt:ts("updated_at").notNull().defaultNow()
+},t=>[primaryKey({columns:[t.tenantId,t.id]})]);
+export const integrationRuns=pgTable("integration_runs",{
+  tenantId:uuid("tenant_id").notNull(),id:uuid("id").notNull(),integrationId:uuid("integration_id").notNull(),
+  version:integer("version").notNull(),runAs:uuid("run_as").notNull(),mode:text("mode").notNull(),status:text("status").notNull().default("queued"),
+  attempts:integer("attempts").notNull().default(0),dueAt:ts("due_at").notNull().defaultNow(),createdAt:ts("created_at").notNull().defaultNow(),
+  updatedAt:ts("updated_at").notNull().defaultNow(),lastError:text("last_error"),rowsTotal:integer("rows_total"),
+  nextRow:integer("next_row").notNull().default(0),report:jsonb("report").notNull().default([]),extra:integer("extra").notNull().default(0),payloadEnc:text("payload_enc")
+},t=>[primaryKey({columns:[t.tenantId,t.id]})]);
+export const inboundContactKeys=pgTable("inbound_contact_keys",{
+  tenantId:uuid("tenant_id").notNull(),id:uuid("id").notNull(),keyHash:bytea("key_hash").notNull(),contactId:uuid("contact_id")
+},t=>[primaryKey({columns:[t.tenantId,t.id]})]);

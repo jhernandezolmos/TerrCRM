@@ -3,6 +3,7 @@ import pg from "pg";
 import { domainRegistry } from "@terr/domain";
 import { embedderFromEnv } from "@terr/llm";
 import { embedPending } from "./embeddings.js";
+import { processIntegrationRuns } from "./integrations.js";
 import { processWorkflowRuns } from "./workflows.js";
 import { processImportJobs } from "./imports.js";
 import { deleteExpiredShares } from "./shares.js";
@@ -27,6 +28,7 @@ const appPool = appUrl ? new pg.Pool({ connectionString: appUrl, max: 2 }) : nul
 if (!appPool) log.warn("TERR_DATABASE_URL is not set: CSV imports stay queued");
 const registry = domainRegistry();
 const embedder = embedderFromEnv();
+const integrationKey=process.env.TERR_INTEGRATION_KEY?parseKey("TERR_INTEGRATION_KEY",process.env.TERR_INTEGRATION_KEY):null;
 const key = parseKey("TERR_WEBHOOK_KEY", process.env.TERR_WEBHOOK_KEY);
 const allowPrivate = process.env.TERR_WEBHOOK_ALLOW_PRIVATE === "true";
 if (allowPrivate) log.warn("webhooks may reach private addresses and http:// (local development only)");
@@ -42,9 +44,10 @@ async function tick(): Promise<void> {
   const sharesRemoved = await deleteExpiredShares(pool);
   const imports = appPool ? await processImportJobs(pool, appPool, registry) : 0;
   const workflows = appPool ? await processWorkflowRuns(pool, appPool, registry) : 0;
+  const integrations=appPool&&integrationKey?await processIntegrationRuns(pool,appPool,registry,integrationKey):0;
   const embedded = embedder ? (await embedPending(pool, embedder)).embedded : 0;
-  if (dispatched.events + sent.delivered + sent.failed + sent.dead + expired + sharesRemoved + imports + workflows + embedded > 0) {
-    log.info("tick", { events: dispatched.events, deliveries: dispatched.deliveries, ...sent, expired, sharesRemoved, imports, workflows, embedded });
+  if (dispatched.events + sent.delivered + sent.failed + sent.dead + expired + sharesRemoved + imports + workflows + integrations + embedded > 0) {
+    log.info("tick", { events: dispatched.events, deliveries: dispatched.deliveries, ...sent, expired, sharesRemoved, imports, workflows, integrations, embedded });
   }
 }
 

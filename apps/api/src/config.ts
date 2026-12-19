@@ -13,6 +13,7 @@ const Env = z.object({
   TERR_SYSTEM_DATABASE_URL: z.string().optional(),
   /** 32 random bytes, base64: seals TOTP secrets. Required with TERR_SYSTEM_DATABASE_URL. Never logged. */
   TERR_AUTH_KEY: z.string().optional(),
+  TERR_INTEGRATION_KEY:z.string().optional(),
   /** Extra origin allowed to call /auth/* (the Vite dev server, e.g. http://localhost:5173). */
   TERR_WEB_ORIGIN: z.url().optional(),
   /** The built web app (apps/web/dist) to serve from this origin (D41). Unset = the api serves no pages. */

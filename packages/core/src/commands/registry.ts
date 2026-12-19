@@ -27,6 +27,9 @@ export interface Queryable {
 /** Services a handler may need besides the database (absent when the deployment has none). */
 export interface CommandServices {
   mailCalendar?: MailCalendarService;
+  /** API seals the credential or upload. Only the internal runner needs to open it. */
+  sealInbound?(value:string,context:string):string;
+  openInbound?(value:string,context:string):string;
   /** Embeds a search query with the deployment's embedding model (semantic search, D25). Absent = semantic search off. */
   embedQuery?(text: string): Promise<{ model: string; vector: number[] }>;
   /** Adds a person to the platform for `member.invite` (D12). A token only for a new user (see AuthService.inviteToTenant). */

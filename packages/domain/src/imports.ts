@@ -209,6 +209,23 @@ export interface ImportRowContext {
 
 /** Plans and applies one row through the record commands; never throws for a row-level problem. */
 export async function importRow(ctx: ImportRowContext, row: readonly string[], rowNumber: number): Promise<ImportReportEntry> {
+  const ext=ctx.targets.objectType==="contact"?rowValues(ctx.targets,ctx.mapping,ctx.headers,row).externalId:null;
+  if(ext){
+    const suppressed=await ctx.db.query<{blocked:boolean}>("select app.suppressed_source($1,$2) blocked",[ctx.mapping.source,ext]);
+    if(suppressed.rows[0]?.blocked)return {row:rowNumber,action:"skip",message:"suppressed"};
+  }
+  const entry=await writeImportRow(ctx,row,rowNumber);
+  if(ext&&entry.id&&entry.action!=="error"){
+    try{await ctx.db.query("select app.link_source($1,$2,$3)",[ctx.mapping.source,ext,entry.id]);}
+    catch(e){
+      if((e as {code:string}).code==="23505")return {row:rowNumber,action:"error",message:"source key conflict"};
+      throw e;
+    }
+  }
+  return entry;
+}
+
+async function writeImportRow(ctx: ImportRowContext, row: readonly string[], rowNumber: number): Promise<ImportReportEntry> {
   const { db, targets: t, mapping } = ctx;
   const command = (verb: string) => (t.custom ? `record.${verb}` : `${t.objectType}.${verb}`);
   const objectArg = t.custom ? { object: t.objectType } : {};
