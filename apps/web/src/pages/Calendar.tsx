@@ -10,11 +10,12 @@ import { allowedAction,formattedDate,labelOf,type Row } from "./record-data.js";
 import { recordPath } from "./Lookup.js";
 import { dayKey,localDay,plusDays,rangeFor,shiftMonth } from "./calendar-dates.js";
 import { WorkForm,type WorkKind } from "./WorkForm.js";
+import { WorkNavigation } from "./WorkNavigation.js";
 import "./calendar.css";
 
 interface Page {items:Row[];next:number|null}
 interface Item {kind:WorkKind;row:Row;day:string;name:string;time:string}
-function useItems(kind:WorkKind,input:object,enabled:boolean){
+export function useItems(kind:WorkKind,input:object,enabled:boolean){
   const query=useInfiniteQuery({
     queryKey:["agenda",kind,input],initialPageParam:0,enabled,
     queryFn:({pageParam})=>read<Page>(kind+".agenda",{...input,offset:pageParam}),
@@ -33,7 +34,7 @@ function useItems(kind:WorkKind,input:object,enabled:boolean){
   const state=!enabled?null:query.isError?<ErrorState error={query.error} action={<button className="quiet" onClick={()=>void query.refetch()}>Retry</button>}/>:query.isPending?<Loading/>:null;
   return {items,more,state};
 }
-function AgendaRows({items,canComplete,dates=false}:{items:Item[];canComplete:boolean;dates?:boolean}){
+export function AgendaRows({items,canComplete,dates=false,canReopen=false}:{items:Item[];canComplete:boolean;dates?:boolean;canReopen?:boolean}){
   const location=useLocation();
   const {busy,feedback,save}=useWrite();
   const today=dayKey(new Date());
@@ -46,9 +47,9 @@ function AgendaRows({items,canComplete,dates=false}:{items:Item[];canComplete:bo
         <div>
           <Link to={recordPath(kind,row.id)} state={{calendar:location.pathname+location.search}}>{name}</Link>
           <p>
-            {dates&&<span className={day&&day<today?"past-due":undefined}>{day?"Due "+formattedDate(day):"No due date"}</span>}
+            {dates&&<span className={open&&day&&day<today?"past-due":undefined}>{day?(open&&day<today?"Overdue · ":"Due ")+formattedDate(day):"No due date"}</span>}
             {time&&<span>{time}</span>}
-            {task&&row.status!=null&&<span>{labelOf(String(row.status))}</span>}
+            {task&&row.status!=null&&<span>{row.completed_at?"Completed "+formattedDate(row.completed_at,true):labelOf(String(row.status))}</span>}
             {task&&row.priority==="high"&&<span>High priority</span>}
             {!task&&row.type!=null&&<span>{labelOf(String(row.type))}</span>}
             {!task&&row.duration_minutes!=null&&<span>{Number(row.duration_minutes)} min</span>}
@@ -56,6 +57,8 @@ function AgendaRows({items,canComplete,dates=false}:{items:Item[];canComplete:bo
         </div>
         {open&&canComplete&&<button className="quiet" aria-label={"Complete "+name} title="Complete task" disabled={busy}
           onClick={()=>void save("task.complete",{id:row.id,version:row.version})}><RecordIcon name="check"/></button>}
+        {canReopen&&row.status==="done"&&<button className="quiet" aria-label={"Reopen "+name} disabled={busy}
+          onClick={()=>void save("task.set_status",{id:row.id,version:row.version,status:"open"})}>Reopen</button>}
       </article>;
     })}
   </div>;
@@ -102,6 +105,7 @@ export function Calendar(){
         {may("task","create")&&<button className="button" disabled={!!create} onClick={()=>setCreate("task")}><RecordIcon name="plus"/>New task</button>}
       </div>}
     </header>
+    <WorkNavigation permissions={permissions}/>
     {create&&<WorkForm kind={create} day={selected} onClose={()=>setCreate(undefined)} onSaved={row=>{
       const savedDay=create==="task"?String(row.due_date??""):row.occurred_at?dayKey(new Date(String(row.occurred_at))):"";
       if(savedDay&&savedDay!==selected)change("day",savedDay);

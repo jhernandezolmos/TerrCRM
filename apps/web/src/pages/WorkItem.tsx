@@ -65,7 +65,8 @@ export function WorkItem({kind}:{kind:WorkKind}){
 function Item({kind,id}:{kind:WorkKind;id:string}){
   const access=useAccess();
   const {state}=useLocation();
-  const calendar=typeof state?.calendar==="string"&&/^\/calendar(\?|$)/.test(state.calendar)?state.calendar:undefined;
+  const calendar=typeof state?.calendar==="string"&&/^\/calendar(\/(tasks|notes|calls|meetings))?(\?|$)/.test(state.calendar)?state.calendar:undefined;
+  const list=calendar?.split("?")[0]?.split("/")[2];
   const may=(action:string)=>access.state==="ready"&&allowedAction(access.me.permissions,kind,action);
   const [editing,setEditing]=useState(false);
   const result=useQuery({queryKey:["work-item",kind,id],queryFn:()=>read<Row>(kind+".get",{id})});
@@ -76,7 +77,7 @@ function Item({kind,id}:{kind:WorkKind;id:string}){
   const row=result.data;
   const mutable=may("update")&&!editing;
   return <section className="stack record-detail work-item">
-    <nav className="record-nav"><Link to={calendar??"/"}>{calendar?"← Back to calendar":"← Home"}</Link>
+    <nav className="record-nav"><Link to={calendar??"/"} state={list?{searchText:state.searchText}:null}>{calendar?"← Back to "+(list??"calendar"):"← Home"}</Link>
       {!calendar&&<Link to="/calendar">Calendar</Link>}</nav>
     <header className="panel record-heading">
       <div className="record-intro">

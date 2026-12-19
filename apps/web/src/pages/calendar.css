@@ -114,3 +114,62 @@
   .calendar-page .calendar-heading .toolbar { width: 100%; }
   .calendar-heading .toolbar button:nth-child(2) { flex: 1; }
 }
+
+/* Keep daily work alongside the calendar, with the same links in CRM search. */
+.work-views, .task-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--terr-space-1);
+}
+.work-views {
+  margin-block-start: calc(-1 * var(--terr-space-3));
+  border-bottom: 1px solid var(--line);
+}
+.work-views a, .task-filters button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control);
+  padding: var(--terr-space-2) var(--terr-space-3);
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-weight: var(--terr-weight-medium);
+  text-decoration: none;
+  cursor: pointer;
+}
+.work-views a:hover, .task-filters button:hover { background: var(--terr-color-background-subtle); }
+.work-views a[aria-current=page] {
+  box-shadow: inset 0 -3px var(--violet);
+  color: var(--terr-color-brand-violet-hover);
+}
+.work-filters { justify-content: space-between; }
+.task-filters button { border-radius: var(--terr-radius-control); }
+.task-filters button[aria-pressed=true] {
+  background: var(--mist);
+  color: var(--terr-color-brand-violet-hover);
+}
+.work-list .agenda-row { align-items: center; gap: var(--terr-space-3); }
+.log-row { border-top: 1px solid var(--line); padding-block: var(--terr-space-4); }
+.log-row:last-child { padding-bottom: 0; }
+.log-row a { font-weight: var(--terr-weight-semibold); text-decoration: none; margin-inline-end: auto; }
+.log-row a:hover { text-decoration: underline; }
+.log-row p {
+  margin-top: var(--terr-space-2);
+  white-space: pre-wrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.log-row .toolbar:last-child:not(:empty) { margin-top: var(--terr-space-2); }
+@media (max-width: 640px) {
+  .work-views a { padding-inline: var(--terr-space-2); }
+  .work-list .work-filters > * { flex: 1 1 100%; }
+  .task-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .work-list .agenda-row { gap: var(--terr-space-2); }
+}
+@media (max-width: 480px) {
+  .work-views { gap: 0; justify-content: space-between; }
+  .work-views a { padding-inline: var(--terr-space-1); min-width: var(--control); font-size: var(--terr-type-label); }
+}

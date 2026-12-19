@@ -55,3 +55,5 @@ Mail and calendar previews (2026-12-17) — Google and Microsoft samples and edi
 Small-screen navigation and records (2026-12-17) — A responsive More menu keeps the current section and complete labels visible. Compact record lists show the selected fields beneath the name and preserve selections on resize. Mobile deal, bulk and calendar actions have aligned touch targets.
 
 CRM shortcuts (2026-12-19) — Search opens with Ctrl or Command K. It lists permitted workspace sections and Home shortcuts alongside live record results. Use the arrow keys to select, Enter to open and Escape to return to the previous control. Opening a creation form leaves the record unsaved until submission.
+
+Daily work (2026-12-19) — Calendar and search link to Tasks, Notes, Calls and Meetings. Tasks filter by assignee scope and open, due today, overdue or completed status before pagination. People with update rights can complete or reopen a task. Each activity log searches visible subjects and bodies, lists recorded items newest first and opens the existing editor. Calls can also be filtered by direction.

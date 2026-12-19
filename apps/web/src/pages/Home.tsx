@@ -21,7 +21,7 @@ function WorkQueue({userId,permissions,settings}:{userId:string;permissions:stri
   if(!showTasks&&!settings.show_approvals)return null;
   return <div className="work-queue">
     {showTasks&&<section className="panel stack">
-      <div className="toolbar"><h2>My tasks</h2><Link to="/calendar">Open calendar</Link></div>
+      <div className="toolbar"><h2>My tasks</h2><Link to="/calendar/tasks">View tasks</Link><Link to="/calendar">Open calendar</Link></div>
       {may("create")&&<form className="toolbar" onSubmit={e=>{
         e.preventDefault();
         const form=e.currentTarget;
@@ -47,7 +47,7 @@ function WorkQueue({userId,permissions,settings}:{userId:string;permissions:stri
             <p className="lede">{[t.due_date && "Due "+formattedDate(t.due_date),t.remind_at && "Reminder "+new Date(String(t.remind_at)).toLocaleString()].filter(Boolean).join(" · ")}</p>
           </div>
         </article>)}
-        {tasks.data.next && <small>Showing the first 25 open tasks. <Link to="/calendar">Browse by date</Link></small>}
+        {tasks.data.next && <small>Showing the first 25 open tasks. <Link to="/calendar/tasks">Browse all tasks</Link></small>}
       </>}
     </section>}
     {settings.show_approvals&&<section className="panel stack"><div className="toolbar"><h2>Pending approvals</h2><Link to="/approvals">View all</Link></div>

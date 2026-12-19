@@ -3,6 +3,7 @@ import { Fragment, useEffect, useId, useRef, useState, type ComponentProps } fro
 import { Link } from "react-router";
 import { read } from "../api.js";
 import { recordPath, useDebounced } from "../pages/Lookup.js";
+import { workLists } from "../pages/WorkNavigation.js";
 import { labelOf } from "../pages/record-data.js";
 import { quickActions } from "./quickActions.js";
 import { RecordIcon } from "./RecordIcon.js";
@@ -35,6 +36,7 @@ function SearchDialog({ sections, permissions, dismiss }: Props & { dismiss: () 
   const loading = !!term && (q !== term || search.isPending);
   const options = [
     ...sections.map<Option>(s => ({ ...s, group: "Go to", icon: sectionIcons[s.to] ?? "next" })),
+    ...workLists(permissions).map<Option>(s => ({ to: s.to, label: s.label, group: "Daily work", icon: s.type === "task" ? "task" : "note" })),
     ...quickActions(permissions).map<Option>(a => ({ ...a, group: "Quick actions", icon: a.create ? "plus" : "deal" })),
   ].filter(s => s.label.toLowerCase().includes(term.toLowerCase()));
   if (term && !loading && search.isSuccess) {
