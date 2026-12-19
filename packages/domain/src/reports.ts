@@ -15,6 +15,7 @@ const report=z.object(query).strict();
 const card=z.object({...query,id:z.uuid(),name:z.string().trim().min(1).max(100),display:z.enum(["bars","table"])}).strict();
 const settings=z.object({
   show_tasks:z.boolean(),show_approvals:z.boolean(),show_actions:z.boolean(),
+  show_pipeline:z.boolean().optional(),show_activity:z.boolean().optional(),
   cards:z.array(card).max(12).refine(cards=>new Set(cards.map(c=>c.id)).size===cards.length,"duplicate card")
 }).strict();
 type Settings=z.infer<typeof settings>;

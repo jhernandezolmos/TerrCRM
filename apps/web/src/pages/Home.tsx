@@ -1,4 +1,5 @@
-import { quickActions } from "../ui/quickActions.js";
+import { PipelineSummary } from "./Pipeline.js";
+import { canViewPipeline, quickActions } from "../ui/quickActions.js";
 import { Slots } from "./studio/Slots.js";
 import { useState } from "react";
 import { defaults, PinnedReports, Preferences, useDashboard } from "./Reports.js";
@@ -9,7 +10,7 @@ import { read } from "../api.js";
 import { useAccess } from "../session.js";
 import { ErrorState, Loading } from "../ui/states.js";
 import { useWrite } from "../write.js";
-import { formattedDate,allowedAction,type List } from "./record-data.js";
+import { formattedDate,allowedAction,labelOf,type List } from "./record-data.js";
 
 function WorkQueue({userId,permissions,settings}:{userId:string;permissions:string[];settings:typeof defaults}) {
   const may=(action:string)=>allowedAction(permissions,"task",action);
@@ -60,6 +61,24 @@ function WorkQueue({userId,permissions,settings}:{userId:string;permissions:stri
   </div>;
 }
 
+function RecentActivity() {
+  const result = useQuery({ queryKey: ["activity", "recent"], queryFn: () => read<List>("view.query", {
+    object: "activity", limit: 5, criteria: {
+      filters: [{ field: "status", op: "eq", value: "done" }],
+      sort: { field: "occurred_at", direction: "desc" },
+    },
+  }) });
+  return <section className="panel stack" aria-label="Recent activity">
+    <h2><RecordIcon name="note"/>Recent activity</h2>
+    {result.isPending ? <Loading/> : result.isError ? <ErrorState error={result.error}/> :
+      !result.data.items.length ? <p className="lede">No recorded activity yet.</p> :
+      result.data.items.map(row => <Link key={row.id} className="review-link" to={"/work/activity/" + row.id}>
+        <strong>{String(row.subject || String(row.body || "").slice(0, 100) || "Activity")}</strong>
+        <small>{labelOf(String(row.type || "activity"))} · {formattedDate(row.occurred_at, true)}</small>
+      </Link>)}
+  </section>;
+}
+
 export function HomePage() {
   const access = useAccess();
   const dashboard=useDashboard();
@@ -67,6 +86,8 @@ export function HomePage() {
   const settings=dashboard.data?.settings??defaults;
   if (access.state !== "ready") return null;
   const { me } = access;
+  const pipeline=settings.show_pipeline&&canViewPipeline(me.permissions);
+  const recent=settings.show_activity&&allowedAction(me.permissions,"activity","read");
   return (
     <section className="stack record-list home-page" aria-labelledby="home-title">
       <header className="toolbar home-heading">
@@ -84,15 +105,17 @@ export function HomePage() {
       </header>
       {dashboard.isError&&<ErrorState error={dashboard.error} title="Couldn’t load your Home settings"/>}
       {dashboard.isPending?<Loading/>:<>
-      {customize&&dashboard.data&&<Preferences dashboard={dashboard.data} close={()=>setCustomize(false)}/>}
+      {customize&&dashboard.data&&<Preferences permissions={me.permissions} dashboard={dashboard.data} close={()=>setCustomize(false)}/>}
       {settings.show_actions&&<div className="quick-actions">
         {quickActions(me.permissions).map(action=>
           <Link key={action.to} to={action.to}>{action.label} <span>{action.create?"+":"→"}</span></Link>)}
       </div>}
       <Slots slot="home"/>
+      {pipeline&&<PipelineSummary/>}
       <PinnedReports cards={settings.cards}/>
       <WorkQueue userId={me.userId} permissions={me.permissions} settings={settings}/>
-      {!settings.show_actions&&!settings.show_tasks&&!settings.show_approvals&&!settings.cards.length&&
+      {recent&&<RecentActivity/>}
+      {!pipeline&&!recent&&!settings.show_actions&&!settings.show_tasks&&!settings.show_approvals&&!settings.cards.length&&
         <p className="panel">Add a report or use Customize to choose what you see here.</p>}
       </>}
     </section>

@@ -4,10 +4,10 @@
  * (database trigger, so no path skips it); deal_contacts lists the buying committee with a role.
  * The stage moves only through `deal.change_stage`, never through `deal.update`.
  */
-import { defineCommand, TerrError, type ActorContext, type CommandDefinition, type Queryable } from "@terr/core";
+import { can, defineCommand, fieldAccess, TerrError, type ActorContext, type CommandDefinition, type Queryable } from "@terr/core";
 import { z } from "zod";
 import { checkRecordType } from "./record-types.js";
-import { mapDbError, visibleFields, type RecordSpec, type Row } from "./records.js";
+import { mapDbError, sensitivities, visibleFields, type RecordSpec, type Row } from "./records.js";
 
 const text = (max = 500) => z.string().trim().min(1).max(max);
 const money = z.union([z.number().nonnegative(), z.string().regex(/^\d{1,16}(\.\d{1,2})?$/)]).transform(String);
@@ -109,6 +109,36 @@ async function touchDeal(db: Queryable, actor: ActorContext, dealId: string): Pr
 }
 
 export function dealCommands(): CommandDefinition[] {
+  // Aggregate in the caller's RLS transaction, independently of the board's paginated deal cards.
+  const totals = defineCommand({
+    name: "deal.stage_totals",
+    objectType: "deal",
+    kind: "read",
+    rbacAction: "read",
+    humanOnly: true,
+    defaultPolicy: "auto",
+    input: z.object({ pipeline_id: z.uuid() }).strict(),
+    handler: async ({ db, actor }, { pipeline_id }) => {
+      const fields = await sensitivities(db, "deal");
+      const visible = (name: string) => fieldAccess(actor, "deal", name, fields[name]) !== "hidden";
+      if (!can(actor, "pipeline", "read") || !visible("stage_id") || !visible("pipeline_id")) {
+        throw new TerrError("forbidden", "pipeline grouping is unavailable");
+      }
+      // Even the number of currency groups could reveal a hidden field. In that case return counts only.
+      const amounts = visible("amount") && visible("currency");
+      const values = amounts ? ", currency, count(amount)::int as measured, sum(amount)::text as total" : "";
+      const { rows } = await db.query(
+        `select stage_id, count(*)::int as records${values}
+           from deals
+          where pipeline_id = $1 and deleted_at is null
+          group by stage_id${amounts ? ", currency" : ""}
+          order by stage_id${amounts ? ", currency" : ""}`,
+        [pipeline_id],
+      );
+      return { amounts, items: rows };
+    },
+  });
+
   const changeStage = defineCommand({
     name: "deal.change_stage",
     objectType: "deal",
@@ -237,5 +267,5 @@ export function dealCommands(): CommandDefinition[] {
     },
   });
 
-  return [changeStage, history, addContact, removeContact, contacts];
+  return [changeStage, history, totals, addContact, removeContact, contacts];
 }
