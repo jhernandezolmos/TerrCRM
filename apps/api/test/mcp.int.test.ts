@@ -304,6 +304,37 @@ describe("direct writes (C8, D39)", () => {
 });
 
 describe("schema proposals over MCP (C6, D21)", () => {
+  it("only proposes new inactive drafts and leaves member and credentials to admins",async()=>{
+    const token=async(profile:string)=>(await result<{token:string}>(OWNER,"mcp_token.create",{label:"draft "+profile,profile})).token;
+    const narrow=await token("write-propose");
+    expect(await toolNames(narrow)).not.toContain("workflow_suggest");
+    const t=await token("admin-propose");
+    const names=(await toolNames(t)).filter(k=>/^(workflow|integration)_/.test(k));
+    expect(names.sort()).toEqual(["integration_suggest","workflow_suggest"]);
+    const base={object:"account",label:{en:"Sample draft"},summary:"Review this draft"};
+    const items=[
+      {name:"workflow_suggest",input:{...base,api_name:"suggested_flow",definition:{trigger:{type:"record_created"},
+        steps:[{type:"task",fields:{title:{value:"Review"}}}]}}},
+      {name:"integration_suggest",input:{...base,api_name:"suggested_mapping",
+        mapping:{columns:{key:"external_id",company:"name"}}}},
+    ];
+    expect(await tool(t,"integration_suggest",{...items[1]!.input,settings:{transport:"https",format:"csv",schedule:"daily",basis:"non_personal"}}))
+      .toMatchObject({result:{isError:true}});
+    for(const {name,input} of items){
+      for(const extra of [{run_as:REP},{connection:{url:"https://example.test/"}},{ref:{id:OWNER,version:1}}])
+        expect(await tool(t,name,{...input,...extra})).toMatchObject({result:{isError:true}});
+      const response=await tool(t,name,input);
+      const pid=(response.result as {structuredContent:{proposal_id:string}}).structuredContent.proposal_id;
+      expect(pid).toBeTruthy();
+      const query=name==="workflow_suggest"?
+        "select active is null as inactive from workflows where api_name='suggested_flow'":
+        "select status='draft' and endpoint_enc is null and next_at is null as inactive from integrations where api_name='suggested_mapping'";
+      expect((await su.query(query)).rows).toEqual([]);
+      expect(await result(OWNER,"proposal.approve",{id:pid})).toMatchObject({status:"executed"});
+      expect((await su.query(query)).rows).toEqual([{inactive:true}]);
+    }
+  });
+
   it("an admin-propose connection proposes objects and fields; nothing changes until a schema admin approves", async () => {
     const t = (await result<{ token: string }>(OWNER, "mcp_token.create", { label: "schema", profile: "admin-propose" })).token;
     const names = await toolNames(t);

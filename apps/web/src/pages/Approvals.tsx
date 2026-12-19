@@ -52,6 +52,8 @@ function Review({id,finish}:{id:string; finish:(message:string)=>void}) {
     });
   }}>
     <h2>{p.summary}</h2>
+    {p.status==="pending"&&(p.command==="workflow.suggest"||p.command==="integration.suggest")&&
+      <p>Approval saves an inactive draft with you as the initial member. Review the member and test the draft in Admin before activating it.</p>}
     <p>{p.command} · {p.agent_id ?? p.client_id ?? "Person"} · {p.for_user_id}</p>
     {p.target_id && p.target_object!=="schema" && <Link to={"/"+objectPath+"/"+p.target_id}>Open record</Link>}
     {!!p.hidden_fields.length && <p role="alert">Some fields are hidden. Ask an authorized reviewer to approve.</p>}

@@ -5,6 +5,8 @@ The plan below includes later phases. The delivery log distinguishes implemented
 
 ### Delivery log
 
+- Draft proposals allow workflow.suggest and integration.suggest through admin-propose with schema proposal rights. Mapping suggestions contain only columns and transforms. They start as manual CSV drafts. Suggestions cannot set the member, connection, schedule, credentials or activation state. Approval creates a fresh draft with the approving workspace admin as the initial member. Review the member in Admin and test before activation. Omy execution remains part of E.
+
 - W4a adds Admin → Integrations. An admin chooses the member, checks a sample without persisting records and activates a version. Upload manually or pull over HTTPS manually, hourly or daily. Set TERR_INTEGRATION_KEY to the same private 32-byte base64 key on the API and worker. Keep the key with the deployment secrets. Limits are 500 rows, 100 columns, 2 MiB, five pages and 25 rows per transaction. A full fifth page fails closed. Postgres sources and push remain deferred.
 
 - W3 adds **Admin → Data → Check mapping**. Conversion rules support date order, multi-select separators and

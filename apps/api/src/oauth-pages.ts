@@ -90,7 +90,7 @@ export function consentPage(v: ConsentView): string {
     ? `<div class="choice"><input type="radio" id="p-direct" name="profile" value="write"><label for="p-direct">Read and <strong>change records directly</strong>: create and edit records at once, as you, without approval. Every change is in the audit log.${several}</label></div>`
     : "";
   const proposeSchema = v.canProposeSchema
-    ? `<div class="choice"><input type="radio" id="p-schema" name="profile" value="admin-propose"><label for="p-schema">Read, propose changes, and propose <strong>new objects and fields</strong>. Only a schema admin can approve those.</label></div>`
+    ? `<div class="choice"><input type="radio" id="p-schema" name="profile" value="admin-propose"><label for="p-schema">Read, propose changes, and propose <strong>new objects and fields</strong> or inactive workflow and integration drafts. Schema changes require schema admin approval. Workspace admins review drafts and activate them separately.</label></div>`
     : "";
   return page(
     "Connect an app",

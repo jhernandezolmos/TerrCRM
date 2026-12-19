@@ -696,6 +696,8 @@ On 2026-12-18 he chose [W](workflows-and-integrations.md) before S. An admin cho
 member whose permissions apply on every run. Agents may propose drafts or mappings for a human to review.
 Only a person may activate. Start with CSV uploads and HTTPS CSV and REST/JSON feeds.
 Keep sync one-way and inbound, leave email off, and test conservative limits on the mini PC.
+The admin-propose profile covers two additional draft suggestions. Workspace administrators decide these
+in Approvals. Accepted drafts initially name the reviewer and require separate checks and human activation.
 Use synthetic records. Live access to customer data or named vendors still requires Juan's approval.
 
 ## Open questions (J0: Juan's actions, no code)

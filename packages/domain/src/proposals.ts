@@ -10,7 +10,7 @@
  *   approver plus the proposal, agent and client it came from. A command that is refused for the approver (forbidden)
  *   leaves the proposal pending for someone else; a stale version is `conflict`; other errors are `failed`.
  */
-import { can, defineCommand, fieldAccess, TerrError, type ActorContext, type CommandContext, type CommandDefinition, type Queryable } from "@terr/core";
+import { isTenantAdmin, can, defineCommand, fieldAccess, TerrError, type ActorContext, type CommandContext, type CommandDefinition, type Queryable } from "@terr/core";
 import { z } from "zod";
 import { sensitivities } from "./records.js";
 
@@ -54,6 +54,7 @@ async function sharesTeam(db: Queryable, actor: ActorContext, userId: string): P
 async function canDecide(ctx: CommandContext, p: ProposalRow): Promise<boolean> {
   const { actor, db } = ctx;
   // Schema proposals (D21): schema administrators only, whatever the approve permissions say.
+  if (p.command==="workflow.suggest"||p.command==="integration.suggest") return isTenantAdmin(actor);
   if (p.target_object === "schema") return can(actor, "schema", "admin") === "all";
   const scope = can(actor, p.target_object, "approve");
   if (!scope) return false;

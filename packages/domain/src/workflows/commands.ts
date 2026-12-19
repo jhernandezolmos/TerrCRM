@@ -59,6 +59,14 @@ async function cancel(db:Queryable,id:string){
 }
 export function workflowCommands(): CommandDefinition[] {
   return [
+    defineCommand({objectType:"schema",name:"workflow.suggest",kind:"create",rbacAction:"admin",defaultPolicy:"auto",
+      agentProposable:{withheld:[]},input:draftSchema.omit({run_as:true}),auditInput:()=>({}),
+      event:"workflow.drafted",handler:(ctx,input)=>{
+        admin(ctx);
+        if(!ctx.actor.userId)throw new TerrError("forbidden","Choose a workspace administrator.");
+        const draft={...input,run_as:ctx.actor.userId};
+        return saveWorkflow(ctx,draft);
+      }}),
     defineCommand({...read,name:"workflow.list",input:none,handler:async ctx=>{
       admin(ctx);
       const {rows}=await ctx.db.query<{label:Label}>(`select w.id,w.api_name,w.object_type,w.version,w.status,w.latest,w.active,w.reason,w.updated_at,

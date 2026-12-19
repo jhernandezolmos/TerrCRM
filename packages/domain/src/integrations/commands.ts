@@ -71,6 +71,18 @@ async function saveDraft(ctx:CommandContext,input:z.infer<typeof save>){
 
 export function integrationCommands():CommandDefinition[]{
   return [
+    defineCommand({objectType:"schema",name:"integration.suggest",kind:"create",rbacAction:"admin",defaultPolicy:"auto",
+      agentProposable:{withheld:[]},input:integrationDraft.omit({run_as:true,settings:true}).extend({
+        mapping:integrationDraft.shape.mapping.pick({columns:true,transforms:true}),
+      }),auditInput:()=>({}),
+      event:"integration.drafted",handler:(ctx,input)=>{
+        admin(ctx);
+        if(!ctx.actor.userId)throw new TerrError("forbidden","Choose a workspace administrator.");
+        // An agent can propose column mappings only. Connection setup stays in Admin.
+        const draft={...input,run_as:ctx.actor.userId,mapping:{...input.mapping,defaults:{},source:input.api_name},
+          settings:settingsSchema.parse({transport:"upload",format:"csv",basis:"non_personal"})};
+        return saveDraft(ctx,{draft,reset_cursor:false});
+      }}),
     defineCommand({...read,name:"integration.list",input:none,handler:async ctx=>{
       admin(ctx);
       const {rows}=await ctx.db.query<Integration>(`select i.id,i.api_name,i.label,i.object_type,i.run_as,i.version,i.status,i.reason,

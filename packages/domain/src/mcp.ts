@@ -366,6 +366,8 @@ export const MCP_TOOLS: Readonly<Record<string, McpExposure>> = {
   "task.complete": propose(`Mark a task done.${AFTER}`),
   // Schema proposals (D21), `admin-propose` connections only; a schema admin approves. Sharing, sensitivity and AI
   // settings stay with people.
+  "workflow.suggest": proposeSchema("Suggest a new inactive workflow. A workspace admin must review it and separately choose the member and activate it."),
+  "integration.suggest": proposeSchema("Suggest a new inactive inbound mapping. Never include credentials, endpoints, source rows or personal data. A workspace admin reviews and configures it."),
   "object.create": proposeSchema("Propose a new custom object (like a new list or table); a schema admin approves it in Terr."),
   "object.update": proposeSchema("Propose renaming a custom object (pass its current `version`); a schema admin approves it in Terr."),
   "field.create": proposeSchema("Propose a new field (column) on an object, picklist values included; a schema admin approves it in Terr."),
