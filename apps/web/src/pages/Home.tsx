@@ -1,3 +1,4 @@
+import { quickActions } from "../ui/quickActions.js";
 import { Slots } from "./studio/Slots.js";
 import { useState } from "react";
 import { defaults, PinnedReports, Preferences, useDashboard } from "./Reports.js";
@@ -85,10 +86,8 @@ export function HomePage() {
       {dashboard.isPending?<Loading/>:<>
       {customize&&dashboard.data&&<Preferences dashboard={dashboard.data} close={()=>setCustomize(false)}/>}
       {settings.show_actions&&<div className="quick-actions">
-        {allowedAction(me.permissions,"account","create")&&<Link to="/accounts/new">New account <span>+</span></Link>}
-        {allowedAction(me.permissions,"contact","create")&&<Link to="/contacts/new">New contact <span>+</span></Link>}
-        {allowedAction(me.permissions,"deal","create")&&<Link to="/deals/new">New deal <span>+</span></Link>}
-        {allowedAction(me.permissions,"deal","read")&&<Link to="/deals?board=default">Pipeline <span>→</span></Link>}
+        {quickActions(me.permissions).map(action=>
+          <Link key={action.to} to={action.to}>{action.label} <span>{action.create?"+":"→"}</span></Link>)}
       </div>}
       <Slots slot="home"/>
       <PinnedReports cards={settings.cards}/>

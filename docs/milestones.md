@@ -53,3 +53,5 @@ Files (2026-12-17, 0032) — Signed-in users can attach files to accounts, conta
 Mail and calendar previews (2026-12-17) — Google and Microsoft samples and editable sample drafts from Calendar and Connections. One-time personal reads require private server configuration, an approved workspace and separate user consent. Real account access remains off. Test coverage uses fictional provider responses only.
 
 Small-screen navigation and records (2026-12-17) — A responsive More menu keeps the current section and complete labels visible. Compact record lists show the selected fields beneath the name and preserve selections on resize. Mobile deal, bulk and calendar actions have aligned touch targets.
+
+CRM shortcuts (2026-12-19) — Search opens with Ctrl or Command K. It lists permitted workspace sections and Home shortcuts alongside live record results. Use the arrow keys to select, Enter to open and Escape to return to the previous control. Opening a creation form leaves the record unsaved until submission.

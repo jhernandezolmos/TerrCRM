@@ -1,9 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { read } from "../api.js";
-import { ErrorState,Loading } from "../ui/states.js";
-import { labelOf } from "./record-data.js";
+import { ErrorState } from "../ui/states.js";
 
 interface Choice {id:string;name:string;object:string;label?:string}
 interface Group {items:Choice[]}
@@ -55,48 +54,4 @@ export function Lookup({object,name,label,value="",required,onSelect}:Props){
     </select></label>
     {result.isError&&<ErrorState error={result.error} title="Could not load choices"/>}
   </div>;
-}
-
-function Results({text,close}:{text:string;close:()=>void}){
-  const q=useDebounced(text);
-  const search=useQuery({queryKey:["global-search",q],queryFn:()=>read<Group>("search.global",{q}),enabled:!!q,gcTime:0});
-  if(!text.trim())return <p>Find accounts, contacts, deals, custom records, tasks or activities.</p>;
-  if(q!==text.trim()||search.isPending)return <Loading label="Searching…"/>;
-  if(search.isError)return <ErrorState error={search.error}/>;
-  if(!search.data.items.length)return <p role="status">No matches. Try a shorter search.</p>;
-  return <div className="catalog">
-    {search.data.items.map(r=><Link className="result-row" key={r.object+r.id} to={recordPath(r.object,r.id)} onClick={close}>
-      <strong>{r.name}</strong><span>{r.label===r.object?labelOf(r.object):r.label}</span>
-    </Link>)}
-  </div>;
-}
-export function GlobalSearch(){
-  const dialog=useRef<HTMLDialogElement>(null);
-  const input=useRef<HTMLInputElement>(null);
-  const [text,setText]=useState("");
-  const open=()=>{if(!dialog.current?.open)dialog.current?.showModal();input.current?.focus();};
-  useEffect(()=>{
-    function key(e:KeyboardEvent){
-      if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){
-        if(document.querySelector("dialog[open]")&&!dialog.current?.open)return;
-        e.preventDefault();open();
-      }
-    }
-    window.addEventListener("keydown",key);
-    return ()=>window.removeEventListener("keydown",key);
-  },[]);
-  return <>
-    <button className="quiet global-trigger" aria-label="Search CRM" title="Search CRM (⌘ K or Ctrl K)" onClick={open}>
-      <svg aria-hidden="true" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-    </button>
-    <dialog ref={dialog} className="global-search" aria-label="Search CRM" onClose={()=>setText("")}>
-      <div className="stack">
-        <div className="toolbar">
-          <input ref={input} type="search" aria-label="Search across the CRM" placeholder="Search across the CRM" maxLength={200} value={text} onChange={e=>setText(e.target.value)}/>
-          <button className="quiet" onClick={()=>dialog.current?.close()}>Close</button>
-        </div>
-        <Results text={text} close={()=>dialog.current?.close()}/>
-      </div>
-    </dialog>
-  </>;
 }
