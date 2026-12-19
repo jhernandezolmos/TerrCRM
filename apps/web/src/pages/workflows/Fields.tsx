@@ -117,7 +117,9 @@ export function ActionEditor({draft,index,options,locale,set}:{draft:Draft;index
       <label>Action<select value={step.type} onChange={e=>set({...startStep(e.target.value as Action,draft.object),match:step.match,filters:step.filters})}>
         {Object.entries(names).filter(([k])=>k!=="stage"||draft.object==="deal"||step.type==="stage").map(([v,l])=><option value={v} key={v}>{l}</option>)}
       </select></label>
-      {step.type==="wait"&&<label>Wait in minutes<input type="number" min={1} max={43200} required value={step.minutes||""}
+      {step.type==="wait"&&<label>Resume<select value={step.until??""} onChange={e=>set({...step,until:e.target.value||undefined})}>
+        <option value="">After a delay</option>{options.fields.filter(f=>["date","datetime"].includes(f.type)).map(f=><option key={f.name} value={f.name}>At {f.label} (UTC)</option>)}</select></label>}
+      {step.type==="wait"&&!step.until&&<label>Wait in minutes<input type="number" min={1} max={43200} required value={step.minutes||""}
         onChange={e=>set({...step,minutes:Number(e.target.value)})}/></label>}
       {step.type==="stage"&&<><label>New stage<select required value={step.stage_id} onChange={e=>set({...step,stage_id:e.target.value,lost_reason:undefined})}>
         <option value="">Select a stage</option>

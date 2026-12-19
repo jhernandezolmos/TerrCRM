@@ -126,13 +126,33 @@ export function WorkflowEditor({detail:latest,user,members,locale}:Props){
                 </select></label>
                 <label>Trigger<select value={trigger.type} onChange={e=>{
                   const type=e.target.value;
-                  define({trigger:type==="field_changed"?{type,fields:[]}:{type},
-                    filters:type==="record_created"||type==="manual"?filters.map(f=>({...f,previous:false})):filters});
+                  define({trigger:type==="field_changed"?{type,fields:[]}:type==="scheduled"?{type,frequency:"daily",day:1,hour:9,minute:0}:type==="date_reached"?{type,field:"",offset:0,hour:9,minute:0}:{type},
+                    filters:["record_created","manual","scheduled","date_reached"].includes(type)?filters.map(f=>({...f,previous:false})):filters});
                 }}>
                   {Object.entries(triggers).filter(([k])=>k!=="stage_changed"||draft.object==="deal").map(([v,l])=><option key={v} value={v}>{l}</option>)}
                 </select></label>
               </div>
               {options.isError?<ErrorState error={options.error} title="Check member access"/>:options.isPending?<Loading/>:null}
+              {(trigger.type==="scheduled"||trigger.type==="date_reached")&&<>
+                <div className="wf-pair">
+                  {trigger.type==="scheduled"?<>
+                    <label>Repeat<select value={trigger.frequency} onChange={e=>define({trigger:{...trigger,frequency:e.target.value}})}>
+                      <option value="hourly">Hourly</option><option value="daily">Daily</option><option value="weekly">Weekly</option>
+                    </select></label>
+                    {trigger.frequency==="weekly"&&<label>Day<select value={trigger.day} onChange={e=>define({trigger:{...trigger,day:Number(e.target.value)}})}>
+                      {["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"].map((v,n)=><option key={v} value={n}>{v}</option>)}</select></label>}
+                  </>:<>
+                    <label>Date field<select required value={trigger.field} onChange={e=>define({trigger:{...trigger,field:e.target.value}})}>
+                      <option value="">Select a date</option><Fields options={source.filter(f=>["date","datetime"].includes(f.type))}/></select></label>
+                    <label>Days from date<input type="number" min={-365} max={365} value={trigger.offset} onChange={e=>define({trigger:{...trigger,offset:Number(e.target.value)}})}/></label>
+                  </>}
+                  {trigger.frequency==="hourly"?<label>Minute of the hour<input type="number" min={0} max={59} value={trigger.minute} onChange={e=>define({trigger:{...trigger,minute:Number(e.target.value)}})}/></label>:
+                    <label>Time (UTC)<input type="time" required value={String(trigger.hour).padStart(2,"0")+":"+String(trigger.minute).padStart(2,"0")} onChange={e=>{
+                      if(e.target.value)define({trigger:{...trigger,hour:Number(e.target.value.slice(0,2)),minute:Number(e.target.value.slice(-2))}});
+                    }}/></label>}
+                </div>
+                <p className="wf-muted">{trigger.type==="date_reached"?"Use negative days for reminders before a date. ":""}Terr pauses before writing if more than 250 records match.</p>
+              </>}
               {trigger.type==="manual"&&<p className="wf-muted">Workspace admins can run this workflow from a record after activation.</p>}
               {trigger.type==="field_changed"&&<label>Watch for changes to any selected field<select multiple required value={trigger.fields}
                 onChange={e=>define({trigger:{...trigger,fields:Array.from(e.target.selectedOptions,o=>o.value).slice(0,10)}})}><Fields options={source}/></select></label>}

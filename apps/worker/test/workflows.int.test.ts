@@ -183,6 +183,21 @@ describe("W1 workflows",()=>{
     expect(await runs(w.id)).toMatchObject([{status:"done",number:1}]);
     await stop();
   });
+  it("claims a due clock once across workers and limits records to the named member",async()=>{
+    await result(REP,"account.create",{name:"Clock test one"});
+    await result(OWNER,"account.create",{name:"Clock test hidden"});
+    for(const trigger of [{type:"scheduled",frequency:"daily",day:1,hour:8,minute:0},
+      {type:"date_reached",field:"created_at",offset:0,hour:9,minute:0}]){
+      const flow=await activate(draft("on_"+trigger.type,[repTask],trigger,[{field:"name",op:"starts",value:"Clock test"}],REP));
+      expect(await runs(flow.id)).toHaveLength(0);
+      await su.query("update workflows set next_at=now() where id=$1",[flow.id]);
+      await Promise.all([tick(),tick()]);
+      await tick();
+      expect(await runs(flow.id)).toMatchObject([{status:"done"}]);
+      expect((await su.query("select next_at>now() future from workflows where id=$1",[flow.id])).rows[0].future).toBe(true);
+      await stop();
+    }
+  });
   it("rejects unknown actions, hidden fields, agents, manual worker calls and cross-tenant reads",async()=>{
     const d=draft("bad",[repTask]);
     for(const type of ["delete","approve","share","fetch","send","code","merge"]){

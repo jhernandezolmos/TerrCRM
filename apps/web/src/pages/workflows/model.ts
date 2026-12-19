@@ -14,11 +14,11 @@ export type Binding={value:Literal}|{field:string}|{step:number};
 export type Action="task"|"activity"|"create"|"update"|"stage"|"wait";
 export type Step=Filter & (
   {type:"task"|"activity"|"update"|"create";object?:string;fields:Record<string,Binding>}|
-  {type:"stage";stage_id:string;lost_reason?:string}|{type:"wait";minutes:number}
+  {type:"stage";stage_id:string;lost_reason?:string}|{type:"wait";minutes:number;until?:string}
 );
 export type Draft={
   api_name:string;object:string;label:Record<string,string>;run_as:string;
-  definition:Filter & {trigger:{type:string;fields?:string[]};steps:Step[]};
+  definition:Filter & {trigger:{type:string;fields?:string[];frequency?:string;hour?:number;minute?:number;day?:number;offset?:number;field?:string};steps:Step[]};
 };
 export type Ref={id:string;version:number};
 export type Revision=Ref & {number:number};
@@ -34,7 +34,7 @@ export type Run={id:string;workflow_id:string;number:number;label:Record<string,
 export const names:Record<Action,string>={task:"Create a task",activity:"Log an activity",update:"Update this record",
   create:"Create another record",stage:"Change the deal stage",wait:"Wait"};
 export const triggers:Record<string,string>={record_created:"Record created",record_updated:"Record updated",
-  manual:"Manual from record",field_changed:"Field changed",stage_changed:"Stage changed"};
+  scheduled:"Schedule",date_reached:"Relative to date",manual:"Manual from record",field_changed:"Field changed",stage_changed:"Stage changed"};
 export function display(label:Record<string,string>,locale:string){
   return label[locale]||label.en||Object.values(label)[0]||"";
 }

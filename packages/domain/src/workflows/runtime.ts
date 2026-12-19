@@ -32,6 +32,14 @@ async function apply(ctx:Context,draft:Draft,plan:Plan,step:Step,row:RecordData,
     return {result,version:row.version};
   }
   if(step.type==="wait"){
+    if(step.until){
+      const value=readValue(row,step.until);
+      const ms=value instanceof Date?value.getTime():typeof value==="string"?Date.parse(value):NaN;
+      if(!Number.isFinite(ms))invalid("Missing wait date.");
+      const wait=Math.max(0,Math.ceil((ms-Date.now())/60000));
+      if(wait)result.status="waiting";
+      return {result,version:row.version,wait};
+    }
     result.status="waiting";
     return {result,version:row.version,wait:step.minutes};
   }

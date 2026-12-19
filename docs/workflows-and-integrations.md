@@ -5,6 +5,8 @@ The plan below includes later phases. The delivery log distinguishes implemented
 
 ### Delivery log
 
+- W5b uses UTC for hourly, daily and weekly schedules and relative date triggers. Negative offsets run before the field date. The worker checks permissions, selects visible records and pauses above 250 matches. A missed slot runs once on recovery, then the clock advances to the next future slot. Wait steps support date fields with minute resolution. The editor uses fixed schedules instead of free-form cron.
+
 - W4b adds **Signed webhook** in Admin → Integrations. Generate a key, save, test and activate. POST JSON to `/api/commands/integration.receive` with the CRM origin in `Origin` and no cookies. Sign the exact UTF-8 body string containing `destination`, `delivery_id` (new UUID per delivery) and `content` (CSV or serialized JSON). Send `{timestamp,body,signature}` with integer Unix seconds and `v1=` plus lowercase HMAC-SHA256 hex over `timestamp.body` using the copied text key. Keep the delivery ID on retry. Responses include 202 queued, 409 duplicate, 429 busy and 403 invalid or expired (five-minute window). Pausing revokes the destination. Activate again for a new one.
 
 - W5a adds **Manual from record** to workflow triggers. Workspace admins can use **Run workflow** on records with a matching active version. Terr checks the record for both the admin and the chosen member and rejects stale versions. Retrying the same request reuses the queued run. Time and date triggers remain pending.

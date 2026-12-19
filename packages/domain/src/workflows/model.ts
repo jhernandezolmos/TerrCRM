@@ -5,12 +5,18 @@ import { objectName, STANDARD_OBJECTS } from "../objects.js";
 import { rule, viewShape } from "../view-query.js";
 import { sensitivities } from "../records.js";
 
-export const trigger = z.discriminatedUnion("type", [
+export const suggestedTrigger = z.discriminatedUnion("type", [
   z.object({type:z.literal("record_created")}).strict(),
   z.object({type:z.literal("record_updated")}).strict(),
   z.object({type:z.literal("field_changed"), fields:z.array(objectName).min(1).max(10)}).strict(),
   z.object({type:z.literal("stage_changed")}).strict(),
   z.object({type:z.literal("manual")}).strict(),
+]);
+const time={hour:z.int().min(0).max(23),minute:z.int().min(0).max(59)};
+export const trigger=z.discriminatedUnion("type",[
+  ...suggestedTrigger.options,
+  z.object({type:z.literal("scheduled"),frequency:z.enum(["hourly","daily","weekly"]),day:z.int().min(0).max(6),...time}).strict(),
+  z.object({type:z.literal("date_reached"),field:objectName,offset:z.int().min(-365).max(365),...time}).strict()
 ]);
 export const binding = z.union([
   z.object({value:z.union([z.string().max(4000),z.boolean(),z.number(),z.null(),z.array(z.string().max(200)).max(100)])}).strict(),
@@ -25,7 +31,7 @@ const step=z.discriminatedUnion("type",[
   z.object({...conditions,type:z.literal("activity"),fields}).strict(),
   z.object({...conditions,type:z.literal("create"),object:objectName,fields}).strict(),
   z.object({...conditions,type:z.literal("stage"),stage_id:z.uuid(),lost_reason:z.string().trim().min(1).max(200).optional()}).strict(),
-  z.object({...conditions,type:z.literal("wait"),minutes:z.int().min(1).max(43200)}).strict(),
+  z.object({...conditions,type:z.literal("wait"),minutes:z.int().min(1).max(43200),until:objectName.optional()}).strict(),
 ]);
 export const definition=z.object({
   trigger,...conditions,
@@ -92,6 +98,8 @@ export async function inspect(ctx:Context,draft:Draft):Promise<Plan> {
   const issues:string[]=[];
   const readable=(field:string)=>source.fields.find(f=>f.name===field);
   const fields=d.trigger.type==="field_changed"?d.trigger.fields:[];
+  const validDate=(field:string)=>["date","datetime"].includes(readable(field)?.type??"");
+  if(d.trigger.type==="date_reached"&&!validDate(d.trigger.field))issues.push("Choose an accessible date field.");
   if(d.trigger.type==="stage_changed"){
     if(object!=="deal")issues.push("Stage changes require Deals.");
     fields.push("stage_id");
@@ -111,6 +119,7 @@ export async function inspect(ctx:Context,draft:Draft):Promise<Plan> {
   const stages:unknown[]=[];
   for(const [index,s] of d.steps.entries()){
     if(s.type==="wait"){
+      if(s.until&&!validDate(s.until))issues.push("Choose a readable date to resume on.");
       if(index===d.steps.length-1)issues.push("Add an action after the wait.");
       continue;
     }

@@ -3,6 +3,8 @@ import { z } from "zod";
 import { assertTenantLanguage, localise, type Label } from "../languages.js";
 import { objectName, STANDARD_OBJECTS } from "../objects.js";
 import { conflict, deny, draftSchema, inspect, invalid, shape, type Draft } from "./model.js";
+import { nextTick,schedule } from "./clock.js";
+import { suggestedTrigger,definition } from "./model.js";
 import { advance, fetchRecord, simulate } from "./runtime.js";
 
 const read={objectType:"workflow",kind:"read",humanOnly:true,rbacAction:"admin",defaultPolicy:"auto"} as const;
@@ -60,7 +62,7 @@ async function cancel(db:Queryable,id:string){
 export function workflowCommands(): CommandDefinition[] {
   return [
     defineCommand({objectType:"schema",name:"workflow.suggest",kind:"create",rbacAction:"admin",defaultPolicy:"auto",
-      agentProposable:{withheld:[]},input:draftSchema.omit({run_as:true}),auditInput:()=>({}),
+      agentProposable:{withheld:[]},input:draftSchema.omit({run_as:true}).extend({definition:definition.extend({trigger:suggestedTrigger})}),auditInput:()=>({}),
       event:"workflow.drafted",handler:(ctx,input)=>{
         admin(ctx);
         if(!ctx.actor.userId)throw new TerrError("forbidden","Choose a workspace administrator.");
@@ -155,7 +157,7 @@ export function workflowCommands(): CommandDefinition[] {
         if(count.rows[0]!.n>=25)invalid("Deactivate another workflow before activating this one.");
         await cancel(ctx.db,row.id);
         await ctx.db.query(`update workflows set status='active',active=latest,version=version+1,checked_hash=$2,
-          updated_at=now(),reason=null where id=$1`,[row.id,i.hash]);
+          updated_at=now(),reason=null,next_at=$3 where id=$1`,[row.id,i.hash,nextTick(d.definition.trigger,new Date())]);
         return {id:row.id,number:row.latest,version:row.version+1};
       }}),
     defineCommand({...write,name:"workflow.deactivate",event:"workflow.deactivated",input:ref,handler:async(ctx,i)=>{
@@ -191,6 +193,8 @@ export function workflowCommands(): CommandDefinition[] {
       if(!rows.length)conflict();
       return {id:i.id};
     }}),
+    defineCommand({name:"workflow.schedule",objectType:"workflow",kind:"read",rbacAction:"read",defaultPolicy:"auto",
+      authorizedInHandler:true,humanOnly:true,input:none,handler:schedule}),
     defineCommand({name:"workflow.advance",objectType:"workflow",kind:"read",rbacAction:"read",defaultPolicy:"auto",
       authorizedInHandler:true,humanOnly:true,input:none,handler:advance}),
   ];
