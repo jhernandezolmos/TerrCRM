@@ -700,6 +700,22 @@ The admin-propose profile covers two additional draft suggestions. Workspace adm
 in Approvals. Accepted drafts initially name the reviewer and require separate checks and human activation.
 Use synthetic records. Live access to customer data or named vendors still requires Juan's approval.
 
+## D43 — 2026-12-19 — Public domain terrcrm.de, served through a Hostinger edge
+- Decision (Juan, 2026-12-19): Terr's public origin and OAuth issuer is **`https://terrcrm.de`**; the Pages renderer
+  (D6, D8) is **`https://pages.terrcrm.de`**. This answers open question 9. The domain is registered at febas; its
+  nameservers point to Hostinger, which holds the zone.
+- Path: browser / MCP client → Hostinger Business web hosting (Node app running `gateway.mjs` in `edge` mode, only for
+  `terrcrm.de`) → Tailscale Funnel → mini PC (`gateway.mjs` in `origin` mode, shared key header) → api. Pages is a PHP site
+  on the same plan serving the `index.php` from `scripts/package-pages.mjs`, built from the same image as the api.
+- The previous trial origin `crm.mypadelpath.com` answers with a 301 to `https://terrcrm.de` (front page only; deeper
+  paths return 404). Changing the issuer ended existing sessions and MCP grants: connectors reconnect to
+  `https://terrcrm.de/mcp`.
+- **Deviation from D30:** TLS for visitors ends at Hostinger's edge, not on our own box, so Hostinger sees the traffic
+  in clear before the tunnel. Whether that edge offers X25519MLKEM768 is NOT VERIFIED. Chosen for the trial because the
+  home line is behind carrier-grade NAT; a pass-through relay (TLS ending on the mini PC) or EC2 (A.5) restores D30.
+- Cost: Hostinger plan already paid until 2027-01-24; no extra spend. Fictional test tenant only until Juan approves
+  real customer data (AGENTS.md rule 12).
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|
@@ -711,7 +727,7 @@ Use synthetic records. Live access to customer data or named vendors still requi
 | 6 | Billing → Credits → *Applicable products* (Lightsail, Nova, Qwen3 32B); expiry of the 4 × $20 credits | A.5 | |
 | 7 | Mistral EU interim: yes/no, which Omy agents, who signs the DPA | E | |
 | 8 | Private Qwen batch worker (§6 items 2-5) | H | |
-| 9 | Domain / OAuth issuer: `crm.padel24seven.de` or a new domain | A.5 | |
+| 9 | ~~Domain / OAuth issuer: `crm.padel24seven.de` or a new domain~~ | A.5 | 2026-12-19 Juan: `terrcrm.de`, Pages on `pages.terrcrm.de` (D43). |
 | 10 | Monthly token budget (suggested ≤ $3-5) and GPU-hour cap (≤ 2 h/day, ≤ 10 h/month) | E | |
 | 11 | Staging: second Compose project on the host, or none until MCP connector tests | A.5 | |
 | 12 | UI/draft language(s), team size, embedding model + dimension | B | 2026-12-05 Juan: EN + ES + DE; more than 20 users; local multilingual model via Ollama, model and dimension picked in spike 7 (D10). |

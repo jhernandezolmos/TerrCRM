@@ -1,4 +1,4 @@
-# Automatic Let's Encrypt for TERR_DOMAIN (e.g. crm.padel24seven.de, decided in J0); `localhost` = internal CA.
+# Automatic Let's Encrypt for TERR_DOMAIN (e.g. terrcrm.de, D43); `localhost` = internal CA.
 {$TERR_DOMAIN} {
 	encode zstd gzip
 	header {

@@ -33,6 +33,7 @@ Gaps to close before a real deployment:
    (spike 3). A home line has a changing IP and may not allow inbound ports. Candidate: Cloudflare Tunnel or
    Tailscale Funnel in front of the api, no inbound ports; Caddy then serves only the LAN or is dropped.
    The home line is mobile with carrier-grade NAT (checked 2026-12-11), so no inbound ports; Juan chose Tailscale Funnel on the mini PC for spike 3: [spike-3-mini-pc.md](spike-3-mini-pc.md).
+   2026-12-19: public at `https://terrcrm.de` through a Hostinger edge in front of Funnel (D43); TLS ends at that edge, a D30 deviation.
 2. **Bedrock credentials.** On EC2 the instance role grants access. At home: a narrow IAM user or IAM Roles Anywhere,
    kept per skill `secrets-and-privacy`. Mistral and Qwen providers are unaffected.
 3. **Backups offsite.** `scripts/backup.sh` must still ship to S3 (or another offsite target); the SSD is about
