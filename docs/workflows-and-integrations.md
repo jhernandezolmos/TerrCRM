@@ -5,6 +5,8 @@ The plan below includes later phases. The delivery log distinguishes implemented
 
 ### Delivery log
 
+- W4b adds **Signed webhook** in Admin → Integrations. Generate a key, save, test and activate. POST JSON to `/api/commands/integration.receive` with the CRM origin in `Origin` and no cookies. Sign the exact UTF-8 body string containing `destination`, `delivery_id` (new UUID per delivery) and `content` (CSV or serialized JSON). Send `{timestamp,body,signature}` with integer Unix seconds and `v1=` plus lowercase HMAC-SHA256 hex over `timestamp.body` using the copied text key. Keep the delivery ID on retry. Responses include 202 queued, 409 duplicate, 429 busy and 403 invalid or expired (five-minute window). Pausing revokes the destination. Activate again for a new one.
+
 - W5a adds **Manual from record** to workflow triggers. Workspace admins can use **Run workflow** on records with a matching active version. Terr checks the record for both the admin and the chosen member and rejects stale versions. Retrying the same request reuses the queued run. Time and date triggers remain pending.
 
 - Draft proposals allow workflow.suggest and integration.suggest through admin-propose with schema proposal rights. Mapping suggestions contain only columns and transforms. They start as manual CSV drafts. Suggestions cannot set the member, connection, schedule, credentials or activation state. Approval creates a fresh draft with the approving workspace admin as the initial member. Review the member in Admin and test before activation. Omy execution remains part of E.

@@ -9,7 +9,7 @@
  */
 import type { AuthService } from "@terr/auth";
 import { createLogger, executeCommand, TerrError, type CommandRegistry, type CommandServices, type TerrErrorCode } from "@terr/core";
-import { pgCommandPorts, withActor } from "@terr/db";
+import { loadActor, runCommand, pgCommandPorts, withActor } from "@terr/db";
 import { TokenBucketLimiter } from "@terr/mcp";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool } from "pg";
@@ -117,6 +117,35 @@ export async function commandRoutes(app: FastifyInstance, { config, auth, pool, 
       });
     }
   }
+
+  // Dedicated machine endpoint. No session authority and no generic command selection.
+  const deliveries=new TokenBucketLimiter({perMinute:60,burst:10});
+  app.post("/commands/integration.receive",{bodyLimit:6*1024*1024},async(req,reply)=>{
+    reply.header("cache-control","no-store");
+    if(!allowedOrigins.has(req.headers.origin??"")||req.headers.cookie||!services?.openInbound)
+      return reply.code(403).send({error:"invalid_delivery"});
+    const rate=deliveries.take(req.ip);
+    if(!rate.allowed)return reply.code(429).header("retry-after",String(rate.retryAfterSeconds)).send({error:"rate_limited"});
+    try{
+      const data=z.object({timestamp:z.int(),body:z.string(),signature:z.string().max(67)}).strict().parse(req.body);
+      const message=z.object({destination:z.string().max(1024),delivery_id:z.uuid()}).parse(JSON.parse(data.body));
+      const route=z.object({tenantId:z.uuid(),userId:z.uuid(),id:z.uuid(),version:z.int()}).parse(
+        JSON.parse(services.openInbound(message.destination,"terr/push/route")));
+      const runId=message.delivery_id;
+      const member=await loadActor(pool,{tenantId:route.tenantId,userId:route.userId});
+      if(!member)throw new Error();
+      const {timestamp,body,signature}=data;
+      const out=await runCommand(pool,registry,{...member,integration:{id:route.id,runId}},"integration.receive",
+        {timestamp,body,signature,version:route.version},{},{services});
+      if(out.status!=="executed")throw new Error();
+      return reply.code(202).send({status:"queued"});
+    }catch(e){
+      if(e instanceof TerrError&&e.code==="conflict")return reply.code(409).send({error:"already_received"});
+      if(e instanceof TerrError&&e.code==="rate_limited")return reply.code(429).header("retry-after","15").send({error:"busy"});
+      if(e instanceof TerrError&&e.code==="validation_failed")return reply.code(400).send({error:"invalid_input"});
+      return reply.code(403).send({error:"invalid_delivery"});
+    }
+  });
 
   const handler = (req: FastifyRequest<{Params:{name?:string}}>,reply:FastifyReply) =>
     run(req,reply,req.params?.name ?? "import.preview",req.body ?? {});

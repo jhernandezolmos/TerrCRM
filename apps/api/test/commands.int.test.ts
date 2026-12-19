@@ -4,6 +4,7 @@
  * membership = 401; the import upload is the only large body. Needs TERR_TEST_DATABASE_URL.
  */
 import { AuthService, base32Decode, hotp, totpStep } from "@terr/auth";
+import { decryptSecret,encryptSecret,signWebhook,uuidv7 } from "@terr/core";
 import { migrate, seedDefaultRoles } from "@terr/db";
 import { domainRegistry } from "@terr/domain";
 import type { FastifyInstance } from "fastify";
@@ -88,7 +89,8 @@ beforeAll(async () => {
   await su.query("insert into tenants (id, name) values ($1, 'one')", [T1]);
   await seedDefaultRoles(su, T1);
   auth = new AuthService({ pool: system, authKey: randomBytes(32), now: () => clock });
-  server = await buildServer({ config: loadConfig({ TERR_PUBLIC_URL: ORIGIN }), auth, pool: appRole, registry: domainRegistry() });
+  const inbound=randomBytes(32);
+  server = await buildServer({ services:{sealInbound:(v,c)=>encryptSecret(inbound,v,c),openInbound:(v,c)=>decryptSecret(inbound,v,c)},config: loadConfig({ TERR_PUBLIC_URL: ORIGIN }), auth, pool: appRole, registry: domainRegistry() });
   rep = await signedIn("rep@example.test", "sales_rep");
   clock += 31_000;
   viewer = await signedIn("viewer@example.test", "read_only");
@@ -168,4 +170,33 @@ describe("command API (B7c)", () => {
     expect(preview.json().result).toMatchObject({ status: "queued", row_count: 30_000 });
     expect((await cmd("account.create", { name: "x".repeat(1024 * 1024) }, rep.cookie)).statusCode).toBe(413);
   });
+});
+
+it("accepts only signed inbound deliveries once and revokes the destination on pause",async()=>{
+  clock+=31_000;
+  const owner=await signedIn("inbound-owner@example.test","owner");
+  const secret=randomBytes(32).toString("hex");
+  const send=async(name:string,args:object)=>{
+    const res=await cmd("integration."+name,args,owner.cookie);
+    expect(res.statusCode,name).toBe(200);
+    expect(res.body.includes(secret)).toBe(false);
+    return res.json().result;
+  };
+  const draft={api_name:"push_test",label:{en:"Signed test"},object:"account",run_as:owner.userId,
+    settings:{transport:"push",format:"json",basis:"non_personal"},mapping:{source:"push_test",columns:{key:"external_id",company:"name"}}};
+  const saved=await send("save",{draft,signing_key:secret});
+  const content=JSON.stringify([{key:"test1",company:"Synthetic example"}]);
+  const check=await send("check",{...saved,content});
+  const active=await send("activate",{id:saved.id,version:check.version,hash:check.sample.review.hash,confirm:true,acknowledge:true});
+  const {destination}=await send("get",{id:saved.id});
+  const body=JSON.stringify({destination,delivery_id:uuidv7(),content});
+  const sign=(timestamp=Math.floor(Date.now()/1000))=>({body,timestamp,signature:signWebhook(secret,timestamp,body)});
+  const receive=(payload:object)=>cmd("integration.receive",payload);
+  expect((await receive({...sign(),body:body+" "})).statusCode).toBe(403);
+  expect((await receive(sign(Math.floor(Date.now()/1000)-301))).statusCode).toBe(403);
+  expect((await receive(sign())).statusCode).toBe(202);
+  expect((await receive(sign())).statusCode).toBe(409);
+  expect((await send("runs",{id:saved.id})).items).toHaveLength(1);
+  await send("pause",{id:saved.id,version:active.version});
+  expect((await receive(sign())).statusCode).toBe(403);
 });

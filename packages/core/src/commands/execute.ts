@@ -55,7 +55,7 @@ export async function executeCommand(
   if ((actor.workflow || actor.integration) &&
       !/^(?:account|contact|deal|record|activity|task)\.(?:get|create|update)$/.test(name) &&
       !(actor.workflow && ["workflow.advance", "deal.change_stage"].includes(name)) &&
-      !(actor.integration && ["integration.advance","duplicate.find"].includes(name))) {
+      !(actor.integration && ["integration.advance","integration.receive","duplicate.find"].includes(name))) {
     throw new TerrError("forbidden", "Unavailable in automations.");
   }
   if (actor.agentId === "omy-page-builder" && actor.actorType !== "user" &&

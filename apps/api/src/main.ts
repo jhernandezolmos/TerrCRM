@@ -1,5 +1,5 @@
 import { AuthService, OAuthServer, parseAuthKey } from "@terr/auth";
-import { createLogger, encryptSecret, parseKey } from "@terr/core";
+import { createLogger, decryptSecret, encryptSecret, parseKey } from "@terr/core";
 import { rlsSelfCheck } from "@terr/db";
 import { domainRegistry } from "@terr/domain";
 import { embedderFromEnv } from "@terr/llm";
@@ -29,7 +29,7 @@ const auth = systemPool ? new AuthService({ pool: systemPool, authKey: parseAuth
 const embedder = embedderFromEnv();
 const inbound=config.TERR_INTEGRATION_KEY?parseKey("TERR_INTEGRATION_KEY",config.TERR_INTEGRATION_KEY):undefined;
 const services = {
-  ...(inbound?{sealInbound:(value:string,context:string)=>encryptSecret(inbound,value,context)}:{}),
+  ...(inbound?{openInbound:(value:string,context:string)=>decryptSecret(inbound,value,context),sealInbound:(value:string,context:string)=>encryptSecret(inbound,value,context)}:{}),
   mailCalendar:createMailCalendar(config),
   ...(embedder ? { embedQuery: async (text: string) => ({ model: embedder.model, vector: (await embedder.embed([text]))[0]! }) } : {}),
   // Admins add people (member.invite, D12).

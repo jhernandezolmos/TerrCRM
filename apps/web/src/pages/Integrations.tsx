@@ -13,12 +13,12 @@ import { formattedDate,labelOf } from "./record-data.js";
 const root="/admin/integrations";
 type Settings={transport:string;format:string;path:string[];schedule:string;auth:string;basis:string;
   page?:{parameter:string;limit:string;size:number};cursor?:{parameter:string;field:string;kind:string}};
-type Item={api_name:string;id:string;title:string;object_type:string;label:Record<string,string>;member:string;settings:Settings;run_as:string;
+type Item={destination?:string;api_name:string;id:string;title:string;object_type:string;label:Record<string,string>;member:string;settings:Settings;run_as:string;
   status:string;version:number;reason?:string;next_at?:string;mapping:MappingInput;connected:boolean;has_cursor:boolean;
   last_sample?:{headers:string[];review:MappingReport;report:Entry[]}};
 type Entry={action:string;row:number;code?:string};
 type Run={id:string;mode:string;status:string;report:Entry[];created_at:string;last_error?:string;next_row:number;rows_total:number;extra:number};
-const formats=[["upload","csv","CSV upload"],["https","csv","HTTPS CSV"],["https","json","REST / JSON"]] as const;
+const formats=[["upload","csv","CSV upload"],["https","csv","HTTPS CSV"],["https","json","REST / JSON"],["push","json","Signed webhook · JSON"],["push","csv","Signed webhook · CSV"]] as const;
 function Results({entries}:{entries:Entry[]}){
   return <div><p>{["create","update","skip","error"].map(k=>labelOf(k)+" "+entries.filter(e=>e.action===k).length).join(" · ")}</p>
     {!!entries.length&&<details><summary>Row results</summary><ol>{entries.map(e=><li key={e.row}>{labelOf(e.action)} {e.code&&" · "+labelOf(e.code)}</li>)}</ol></details>}</div>;
@@ -47,7 +47,7 @@ export function Integrations({user}:{user:string}){
     </Link>)}</div>}
     <h2>Choose an inbound source</h2>
     <div className="wf-templates">{formats.map(([transport,format,name])=><Link className="panel wf-template" key={name}
-      to={root+"/new?source="+transport+format}><strong>{name}</strong><span className="wf-muted">{transport==="upload"?"Reuse a mapping for each file you upload.":format==="csv"?"Read a hosted spreadsheet on demand or on a schedule.":"Select a list in a JSON response and track new rows with a cursor."}</span><span>Set up →</span></Link>)}</div>
+      to={root+"/new?source="+transport+format}><strong>{name}</strong><span className="wf-muted">{transport==="push"?"Receive signed deliveries from a trusted sender.":transport==="upload"?"Reuse a mapping for each file you upload.":format==="csv"?"Read a hosted spreadsheet on demand or on a schedule.":"Select a list in a JSON response and track new rows with a cursor."}</span><span>Set up →</span></Link>)}</div>
     <Link to="/admin/data">Import a single CSV file</Link>
   </section>;
 }
@@ -86,6 +86,8 @@ function Editor({initial:i,user,locale,people,enabled,sample,keep}:{sample:strin
   },[client,i?.id,latest?.id,latest?.status,dirty]);
   const targets=options.data?.targets;
   const live=i?.status==="active";
+  const signing=useRef<string|undefined>(undefined);
+  const push=s.transport==="push";
   const remote=s.transport==="https";
   const checked=i?.last_sample;
   const review=checked?.review;
@@ -109,7 +111,7 @@ function Editor({initial:i,user,locale,people,enabled,sample,keep}:{sample:strin
       if(action==="save"){
         const connection=remote&&url.current?.value?{url:url.current.value,token:token.current?.value||undefined}:undefined;
         if(token.current?.value&&!connection)throw new Error("Provide the endpoint when replacing credentials.");
-        const saved=await read<{id:string}>("integration.save",{ref,connection,draft:{label:{...i?.label,[locale]:title},
+        const saved=await read<{id:string}>("integration.save",{ref,connection,signing_key:push?signing.current:undefined,draft:{label:{...i?.label,[locale]:title},
           api_name:i?.api_name??slug(title),object,run_as:member,settings:s,mapping:{...mapping,defaults:object==="contact"?
             (s.basis!=="non_personal"&&!names.includes("lawful_basis")?{lawful_basis:s.basis}:{}):mapping.defaults,source:mapping.source||slug(title)}}});
         leaving.current=true;mark(false);
@@ -146,7 +148,7 @@ function Editor({initial:i,user,locale,people,enabled,sample,keep}:{sample:strin
               <label>Source type<select value={s.transport+s.format} onChange={e=>{
                 const [transport,format]=formats.find(([t,f])=>e.target.value===t+f)!;
                 set({transport,format,path:[],auth:"none",schedule:"manual",basis:s.basis});
-                content("");columns([]);map({...mapping,columns:{},transforms:{}});
+                signing.current=undefined;content("");columns([]);map({...mapping,columns:{},transforms:{}});
               }}>{formats.map(([t,f,n])=><option key={n} value={t+f}>{n}</option>)}</select></label>
               <label>Run as<select value={member} onChange={e=>setMember(e.target.value)}>
                 <option value="">Choose member</option>{people.map(p=><option key={p.user_id} value={p.user_id}>{p.display_name||p.email}</option>)}</select></label>
@@ -158,6 +160,14 @@ function Editor({initial:i,user,locale,people,enabled,sample,keep}:{sample:strin
             </div>
             <p className="lede">Use a distinct source key for each system. Terr matches records by this key and the external ID.</p>
             {options.error&&<ErrorState error={options.error}/>}
+            {push&&!live&&<div className="stack">
+              <p>Save the signing key in your sender’s secret store before saving this draft. Replacing the key invalidates the previous one when you save.</p>
+              <button type="button" className="secondary" onClick={async()=>{
+                const secret=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,"0")).join("");
+                try{await navigator.clipboard.writeText(secret);signing.current=secret;mark(true);tell("New key copied. Store it before saving.");}
+                catch{tell("Allow clipboard access to copy a new signing key.");}
+              }}>{i?.connected?"Replace and copy signing key":"Generate and copy signing key"}</button>
+            </div>}
             {remote&&<>
               <label>HTTPS endpoint<input type="url" ref={url} autoComplete="off" placeholder={i?.connected?"Stored securely · leave blank to keep":"https://example.org/records"}/></label>
               <div className="wf-pair"><label>Authentication<select value={s.auth} onChange={e=>edit({auth:e.target.value})}>
@@ -181,7 +191,22 @@ function Editor({initial:i,user,locale,people,enabled,sample,keep}:{sample:strin
             </>}
           </section>
         </fieldset>
-        {(!live||!remote)&&<section className="panel stack">
+        {live&&push&&i.destination&&<section className="panel stack">
+          <h2>Signed delivery</h2>
+          <label>POST endpoint<input readOnly value={location.origin+"/api/commands/integration.receive"}/></label>
+          <label>Destination<textarea readOnly rows={3} value={i.destination} onFocus={e=>e.target.select()}/></label>
+          <p>Send JSON with the Origin header set to {location.origin}. Use a fresh UUID for each delivery and a Unix timestamp in seconds. Pausing revokes this destination.</p>
+          <details><summary>Signing example for Node.js</summary><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{[
+            'import {createHmac,randomUUID} from "node:crypto"',
+            'const destination = process.env.TERR_DESTINATION',
+            'const content = '+(s.format==="csv"?'csvText':'JSON.stringify(rows)'),
+            'const body = JSON.stringify({destination,delivery_id:randomUUID(),content})',
+            'const timestamp = Math.floor(Date.now()/1000)',
+            'const signature = "v1="+createHmac("sha256",process.env.TERR_SIGNING_KEY).update(timestamp+"."+body).digest("hex")',
+            'const payload = JSON.stringify({timestamp,body,signature})'
+          ].join("\n")}</pre></details>
+        </section>}
+        {(!live||s.transport==="upload")&&<section className="panel stack">
           <h2>{live?"Upload records":"Sample data"}</h2>
           <p>Up to 500 rows, 100 columns and 2 MiB. {live?"A run writes matching records.":"Use synthetic data to check your mapping."}</p>
           <label>Choose a {s.format.toUpperCase()} file<input type="file" accept={"."+s.format} onChange={async e=>{
@@ -227,7 +252,7 @@ function Editor({initial:i,user,locale,people,enabled,sample,keep}:{sample:strin
             </>}
             {live&&<>
               {i.next_at&&<p>Next run · {formattedDate(i.next_at,true)}</p>}
-              <button className="button" disabled={busy||!remote&&!text} onClick={()=>ask(remote?"pull":"upload")}>Run now</button>
+              {!push&&<button className="button" disabled={busy||!remote&&!text} onClick={()=>ask(remote?"pull":"upload")}>Run now</button>}
             </>}
           </>}
         </div>

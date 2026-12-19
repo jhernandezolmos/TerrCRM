@@ -1,4 +1,4 @@
-import { can, dataDigest, defineCommand, isTenantAdmin, TerrError, uuidv7, type CommandContext, type CommandDefinition } from "@terr/core";
+import { can, verifyWebhook, dataDigest, defineCommand, isTenantAdmin, TerrError, uuidv7, type CommandContext, type CommandDefinition } from "@terr/core";
 import { z } from "zod";
 import { targetFields } from "../data.js";
 import { assertTenantLanguage,localise } from "../languages.js";
@@ -17,7 +17,7 @@ function admin(ctx:CommandContext){
     throw new TerrError("forbidden","Only a workspace admin can do that.");
 }
 const none=z.object({}).strict();
-const save= z.object({draft:integrationDraft,ref:ref.optional(),connection:credentials.optional(),reset_cursor:z.boolean().default(false)}).strict();
+const save= z.object({draft:integrationDraft,signing_key:z.string().regex(/^[a-f0-9]{64}$/).optional(),ref:ref.optional(),connection:credentials.optional(),reset_cursor:z.boolean().default(false)}).strict();
 type Ref=z.infer<typeof ref>;
 async function load(ctx:CommandContext,ref:Ref){
   admin(ctx);
@@ -43,7 +43,7 @@ async function saveDraft(ctx:CommandContext,input:z.infer<typeof save>){
     if(old.api_name!==d.api_name||old.object_type!==d.object)invalid("Object and API name are fixed after saving.");
   }
   if(!(await db.query("select 1 from memberships where user_id=$1",[d.run_as])).rows.length)invalid("Choose a workspace member.");
-  if(d.settings.transport==="push")invalid("Signed push is unavailable.");
+  if(input.signing_key&&d.settings.transport!=="push")invalid("Choose signed delivery first.");
   const id=old?.id??uuidv7();
   const same=old&&endpointScope(old.settings)===endpointScope(d.settings)&&old.mapping.source===d.mapping.source;
   let endpoint:string|null=null;
@@ -54,7 +54,12 @@ async function saveDraft(ctx:CommandContext,input:z.infer<typeof save>){
       endpoint=seal(ctx.services,JSON.stringify({url:url.href,token:connection.token}),aad(actor.tenantId,id,"endpoint"));
     }else if(same)endpoint=old.endpoint_enc;
     else if(old?.endpoint_enc)invalid("Enter the full address and credential again after changing the source.");
-  }else if(connection)invalid("File uploads do not need a connection.");
+  }else if(connection)invalid("Only HTTPS pulls need a connection.");
+  else if(d.settings.transport==="push"){
+    if(input.signing_key)endpoint=seal(ctx.services,input.signing_key,aad(actor.tenantId,id,"push"));
+    else if(same)endpoint=old.endpoint_enc;
+    else invalid("Create a fresh signing key first.");
+  }
   const retain=same&&!connection&&!input.reset_cursor;
   const params=[actor.tenantId,id,d.api_name,JSON.stringify(d.label),d.object,d.run_as,JSON.stringify(d.settings),JSON.stringify(d.mapping),endpoint,actor.userId];
   const result=old?
@@ -93,10 +98,13 @@ export function integrationCommands():CommandDefinition[]{
     }}),
     defineCommand({...read,name:"integration.get",input:z.object({id:z.uuid()}).strict(),handler:async(ctx,{id})=>{
       admin(ctx);
-      const row=(await ctx.db.query(`select id,api_name,label,object_type,run_as,settings,mapping,version,status,reason,
+      const row=(await ctx.db.query<Pick<Integration,"id"|"settings"|"version"|"status"|"run_as">&{destination?:string}>(`select id,api_name,label,object_type,run_as,settings,mapping,version,status,reason,
         next_at,updated_at,endpoint_enc is not null connected,cursor_enc is not null has_cursor,last_sample
         from integrations where id=$1`,[id])).rows[0];
       if(!row)throw new TerrError("not_found","Integration unavailable.");
+      if(row.settings.transport==="push"&&row.status==="active"){
+        row.destination=seal(ctx.services,JSON.stringify({tenantId:ctx.actor.tenantId,userId:row.run_as,id,version:row.version}),"terr/push/route");
+      }
       return row;
     }}),
     defineCommand({...read,name:"integration.runs",input:z.object({id:z.uuid()}).strict(),handler:async(ctx,{id})=>{
@@ -178,6 +186,25 @@ export function integrationCommands():CommandDefinition[]{
         const queued=await enqueue(ctx,i,id,input.mode,payload);
         if(!queued)invalid("There is already a run in progress.");
         return {id,status:"queued"};
+      }}),
+    defineCommand({name:"integration.receive",kind:"create",objectType:"integration",defaultPolicy:"auto",humanOnly:true,
+      authorizedInHandler:true,rbacAction:"create",event:"integration.queued",auditInput:()=>({mode:"push"}),
+      input:z.object({version:z.int().positive(),timestamp:z.int(),body:z.string().max(5*1024*1024),signature:z.string().regex(/^v1=[a-f0-9]{64}$/)}).strict(),
+      handler:async(ctx,input)=>{
+        const tag=ctx.actor.integration;
+        const denied=()=>new TerrError("forbidden","Invalid delivery.");
+        if(!tag||!ctx.services?.openInbound||ctx.actor.readOnly||!ctx.actor.role)throw denied();
+        const i=(await ctx.db.query<Integration>("select * from integrations where id=$1 and run_as=$2 for update",[tag.id,ctx.actor.userId])).rows[0];
+        if(!i||i.status!=="active"||i.version!==input.version||i.settings.transport!=="push"||!i.endpoint_enc)throw denied();
+        const key=ctx.services.openInbound(i.endpoint_enc,aad(i.tenant_id,i.id,"push"));
+        if(!verifyWebhook(key,input.timestamp,input.body,input.signature))throw denied();
+        const data=z.object({destination:z.string(),delivery_id:z.uuid(),content:z.string().max(MAX_SOURCE_BYTES)}).strict().parse(JSON.parse(input.body));
+        if(data.delivery_id!==tag.runId)throw denied();
+        if((await ctx.db.query("select id from integration_runs where id=$1 and integration_id=$2",[tag.runId,i.id])).rows.length)
+          throw new TerrError("conflict","Already received.");
+        const payload=seal(ctx.services,JSON.stringify(parseSource(data.content,i.settings)),aad(i.tenant_id,tag.runId,"rows"));
+        if(!await enqueue(ctx,i,tag.runId,"push",payload))throw new TerrError("rate_limited","Retry later.");
+        return {id:tag.runId};
       }}),
     defineCommand(advance),
   ];
