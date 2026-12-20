@@ -5,7 +5,8 @@ import { read } from "../api.js";
 import { EmptyState, ErrorState, Loading } from "../ui/states.js";
 import { useWrite } from "../write.js";
 import { useAccess } from "../session.js";
-import { allowedAction, titleOf, type List, type Row } from "./record-data.js";
+import { RecordIcon } from "../ui/RecordIcon.js";
+import { allowedAction, formatAmount, titleOf, type List, type Row } from "./record-data.js";
 
 interface Stage { id:string; display_label:string; kind:string }
 interface Pipeline { id:string; display_label:string; is_default:boolean; stages:Stage[] }
@@ -47,44 +48,111 @@ export function StageHistory({ deal }: {deal:Row}) {
   </section>;
 }
 
-function Column({ stage,pipeline }: { stage:Stage; pipeline:Pipeline }) {
-  const [after,setAfter] = useState<string>();
-  const result = useQuery({queryKey:["column",stage.id,after], queryFn: () => read<List>("deal.list",{ stage_id:stage.id,after,limit:25 })});
-  return <section className="stack"><h2>{stage.display_label}</h2>
-    {result.isError ? <ErrorState error={result.error}/> : result.isPending ? <Loading/> : <>
-      {!result.data.items.length && <p>No deals</p>}
-      {result.data.items.map(d => <article key={d.id} className="panel stack">
-        <Link to={"/deals/"+d.id+"?board="+pipeline.id}>{titleOf(d)}</Link>
-        <p>{[d.amount,d.currency].filter(v => v!=null).join(" ")}</p>
-        <StageMenu key={d.version} deal={d} pipeline={pipeline} />
-      </article>)}
-      {result.data.next && <button className="quiet" onClick={() => setAfter(result.data.next ?? undefined)}>Next deals</button>}
-      {after && <button className="quiet" onClick={() => setAfter(undefined)}>First deals</button>}
-    </>}
-  </section>;
+interface StageTotal {
+  stage_id: string;
+  records: number;
+  currency?: string | null;
+  measured?: number;
+  total?: string | null;
+}
+interface Totals { amounts: boolean; items: StageTotal[] }
+
+function StageSummary({ stage, groups, compact }: { stage: Stage; groups: StageTotal[]; compact: boolean }) {
+  const Heading = compact ? "h3" : "h2";
+  const count = groups.reduce((sum, group) => sum + group.records, 0);
+  const missing = groups.reduce((sum, group) => sum + (group.measured == null ? 0 : group.records - group.measured), 0);
+  return <header className="stage-summary">
+    <div><Heading>{stage.display_label}</Heading><span>{count.toLocaleString()} {count === 1 ? "deal" : "deals"}</span></div>
+    {groups.map(group => group.total != null && group.currency &&
+      <strong key={group.currency}>{formatAmount(group.total, group.currency)}</strong>)}
+    {missing > 0 && <small>{missing.toLocaleString()} without an amount</small>}
+  </header>;
 }
 
-export function Board() {
+function Cards({ stage, pipeline, amounts }: { stage: Stage; pipeline: Pipeline; amounts: boolean }) {
+  const [after, setAfter] = useState<string>();
+  const result = useQuery({ queryKey: ["column", stage.id, after],
+    queryFn: () => read<List>("deal.list", { stage_id: stage.id, after, limit: 25 }) });
+  if (result.isError) return <ErrorState error={result.error}/>;
+  if (result.isPending) return <Loading/>;
+  return <>
+    {result.data.items.map(d => <article key={d.id} className="panel stack deal-card">
+      <Link to={"/deals/" + d.id + "?board=" + pipeline.id}>{titleOf(d)}</Link>
+      {amounts && d.amount != null && d.currency != null && <p>{formatAmount(String(d.amount), String(d.currency))}</p>}
+      <StageMenu key={d.version} deal={d} pipeline={pipeline}/>
+    </article>)}
+    {result.data.next && <button className="quiet" onClick={() => setAfter(result.data.next ?? undefined)}>Next deals</button>}
+    {after && <button className="quiet" onClick={() => setAfter(undefined)}>First deals</button>}
+  </>;
+}
+
+function Stages({ pipeline, compact }: { pipeline: Pipeline; compact: boolean }) {
+  const totals = useQuery({ queryKey: ["column", "totals", pipeline.id],
+    queryFn: () => read<Totals>("deal.stage_totals", { pipeline_id: pipeline.id }) });
+  if (totals.isError) return <ErrorState title="Couldn’t load the pipeline" error={totals.error}
+    action={<button className="quiet" onClick={() => void totals.refetch()}>Retry</button>}/>;
+  if (totals.isPending) return <Loading label="Loading pipeline…"/>;
+  const { amounts, items } = totals.data;
+  return <>
+    {!amounts && <p className="lede">Deal values are unavailable with your current access.</p>}
+    <div className={compact ? "pipeline-summary" : "board"} tabIndex={compact ? undefined : 0}
+      role="region" aria-label={pipeline.display_label + " stages"}>
+      {pipeline.stages.map(stage => <section key={stage.id} className="stack deal-stage" aria-label={stage.display_label}>
+        <StageSummary stage={stage} compact={compact} groups={items.filter(g => g.stage_id === stage.id)}/>
+        {!compact && <div className="stack stage-cards"><Cards stage={stage} pipeline={pipeline} amounts={amounts}/></div>}
+      </section>)}
+    </div>
+  </>;
+}
+
+function PipelineView({ compact, selected, select }: {
+  compact: boolean; selected: string | null; select: (id: string) => void;
+}) {
   const pipelines = usePipelines();
-  const [params,set] = useSearchParams();
+  const access = useAccess();
   if (pipelines.isError) return <ErrorState error={pipelines.error}/>;
   if (pipelines.isPending) return <Loading/>;
   const items = pipelines.data.items;
-  const pipeline = items.find(p => p.id===params.get("board")) ?? items.find(p => p.is_default) ?? items[0];
-  return <section className="stack record-list"><div className="toolbar"><h1>Pipeline</h1><Link className="quiet" to="/deals">List view</Link>
-    {pipeline && <select aria-label="Pipeline" value={pipeline.id} onChange={e => set({board:e.target.value})}>
-      {items.map(p => <option key={p.id} value={p.id}>{p.display_label}</option>)}
-    </select>}</div>
+  const pipeline = items.find(p => p.id === selected) ?? items.find(p => p.is_default) ?? items[0];
+  const canCreate = access.state === "ready" && allowedAction(access.me.permissions, "deal", "create");
+  return <>
+    <header className="toolbar pipeline-heading">
+      {compact ? <h2><RecordIcon name="deal"/>Pipeline summary</h2> : <h1>Pipeline</h1>}
+      {pipeline && <select aria-label="Pipeline" value={pipeline.id} onChange={e => select(e.target.value)}>
+        {items.map(p => <option key={p.id} value={p.id}>{p.display_label}</option>)}
+      </select>}
+      {compact ? pipeline && <Link className="quiet" to={"/deals?board=" + pipeline.id}>Open board</Link> : <>
+        <Link className="quiet" to="/deals">List view</Link>
+        {canCreate && pipeline?.stages.some(s => s.kind === "open") &&
+          <Link className="button" to={"/deals/new?board=" + pipeline.id}><RecordIcon name="plus"/>New deal</Link>}
+      </>}
+    </header>
     {!pipeline?.stages.length ? <EmptyState title="No active stages"><p>Ask an administrator to configure a pipeline.</p></EmptyState> :
-      <div className="board">{pipeline.stages.map(stage => <Column key={stage.id} stage={stage} pipeline={pipeline}/>)}</div>}
+      <Stages pipeline={pipeline} compact={compact}/>}
+  </>;
+}
+
+export function Board() {
+  const [params, set] = useSearchParams();
+  return <section className="stack record-list">
+    <PipelineView compact={false} selected={params.get("board")} select={id => set({ board: id })}/>
+  </section>;
+}
+
+export function PipelineSummary() {
+  const [selected, setSelected] = useState<string | null>(null);
+  return <section className="panel stack">
+    <PipelineView compact selected={selected} select={setSelected}/>
   </section>;
 }
 
 export function NewDealPipeline({fixed}:{fixed:string|null}) {
   const pipelines=usePipelines();
+  const [params]=useSearchParams();
   if(pipelines.isError)return <ErrorState error={pipelines.error}/>;
   if(pipelines.isPending)return <Loading/>;
-  return <label>Pipeline<select aria-label="Pipeline" key={fixed??"automatic"} name="pipeline_id" defaultValue={fixed??""} disabled={!!fixed}>
+  const selected=pipelines.data.items.find(p=>p.id===params.get("board")&&p.stages.some(s=>s.kind==="open"));
+  return <label>Pipeline<select aria-label="Pipeline" key={fixed??"automatic"} name="pipeline_id" defaultValue={fixed??selected?.id??""} disabled={!!fixed}>
     <option value="">Record type or workspace default</option>
     {pipelines.data.items.map(p=><option key={p.id} value={p.id} disabled={!p.stages.some(s=>s.kind==="open")}>{p.display_label}</option>)}
   </select>{fixed&&<small>Selected by the record type.</small>}</label>;

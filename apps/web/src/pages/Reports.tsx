@@ -1,3 +1,4 @@
+import { canViewPipeline } from "../ui/quickActions.js";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -5,7 +6,7 @@ import { read } from "../api.js";
 import { RecordIcon } from "../ui/RecordIcon.js";
 import { EmptyState, ErrorState, Loading } from "../ui/states.js";
 import { useWrite } from "../write.js";
-import { labelOf, type Definition } from "./record-data.js";
+import { allowedAction, formatAmount, labelOf, type Definition } from "./record-data.js";
 import { type View } from "./ViewControls.js";
 import "./reports.css";
 
@@ -13,7 +14,7 @@ interface Card {
   id:string;name:string;object:string;display:"table"|"bars";
   view_id?:string|undefined;by?:string|undefined;metric?:string|undefined;interval?:string|undefined;
 }
-interface Settings {cards:Card[];show_actions:boolean;show_tasks:boolean;show_approvals:boolean}
+interface Settings {cards:Card[];show_pipeline?:boolean;show_activity?:boolean;show_actions:boolean;show_tasks:boolean;show_approvals:boolean}
 interface Dashboard {version:number;settings:Settings}
 interface Field {field:string;type:string;label?:string;group:boolean;sum:boolean}
 interface Group {bucket:string|null;label:string|null;records:number;unit:string|null;measured:number;total:string|null}
@@ -37,12 +38,6 @@ const fieldName=(name:string)=>({created_at:"Creation date",updated_at:"Last upd
   assignee_id:"Assigned to",team_id:"Team"}[name]??labelOf(name));
 const fieldLabel=(f:Field)=>f.label||fieldName(f.field);
 
-// Keep the exact decimal string returned by Postgres. Only the decorative bar width uses floats.
-function amount(g:Group){
-  if(g.total===null)return "—";
-  const [whole,fraction]=g.total.split(".");
-  return (whole??"").replace(/\B(?=(\d{3})+(?!\d))/g,",")+(fraction?"."+fraction:"")+(g.unit?" "+g.unit:"");
-}
 function Results({card,data,compact=false}:{card:Card;data:Summary;compact?:boolean}){
   const [expanded,setExpanded]=useState(false);
   const {count,groups,truncated}=data;
@@ -58,14 +53,14 @@ function Results({card,data,compact=false}:{card:Card;data:Summary;compact?:bool
     <div className="report-count"><strong>{count.toLocaleString()}</strong> {count===1?"record":"records"}</div>
     {!canChart&&card.display==="bars"&&<small>Showing totals by currency in a table.</small>}
     {chart?<ul className="report-bars">{shown.map((g,n)=><li key={n}>
-      <div><span>{label(g)}</span><strong>{card.metric?amount(g):g.records.toLocaleString()}</strong></div>
+      <div><span>{label(g)}</span><strong>{card.metric?formatAmount(g.total,g.unit):g.records.toLocaleString()}</strong></div>
       <svg viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true">
         <rect width={width?Math.abs(number(g))/width*100:0} height="1" className={number(g)<0?"negative":""}/>
       </svg>
     </li>)}</ul>:<div className="table-wrap" tabIndex={0} role="region" aria-label="Report totals">
       <table><thead><tr><th>{card.by?fieldName(card.by):"Group"}</th><th>Records</th>{card.metric&&<th>Total</th>}</tr></thead>
         <tbody>{shown.map((g,n)=><tr key={n}><td>{label(g)}</td><td>{g.records.toLocaleString()}</td>
-          {card.metric&&<td>{amount(g)}</td>}</tr>)}</tbody></table>
+          {card.metric&&<td>{formatAmount(g.total,g.unit)}</td>}</tr>)}</tbody></table>
     </div>}
     {card.metric&&groups.some(g=>g.measured<g.records)&&<small>Empty values are excluded from totals.</small>}
     {groups.length>limit&&<button type="button" className="quiet" onClick={()=>setExpanded(!expanded)}>{expanded?"Show fewer":"Show all "+groups.length+" groups"}</button>}
@@ -88,7 +83,7 @@ export function PinnedReports({cards}:{cards:Card[]}){
   return cards.length?<div className="report-grid">{cards.map(card=><Pinned key={card.id} card={card}/>)}</div>:null;
 }
 
-export function Preferences({dashboard,close}:{dashboard:Dashboard;close:()=>void}){
+export function Preferences({dashboard,permissions,close}:{dashboard:Dashboard;permissions:readonly string[];close:()=>void}){
   const [settings,setSettings]=useState(dashboard.settings);
   const [version]=useState(dashboard.version);
   const {save,busy,feedback}=useWrite();
@@ -104,7 +99,12 @@ export function Preferences({dashboard,close}:{dashboard:Dashboard;close:()=>voi
     <h2>Customize Home</h2>
     <div className="toolbar">{([["show_actions","Quick actions"],["show_tasks","My tasks"],["show_approvals","Pending approvals"]] as const).map(([field,label])=>
       <label key={field} className="check-row"><input type="checkbox" checked={settings[field]}
-        onChange={e=>setSettings({...settings,[field]:e.target.checked})}/>{label}</label>)}</div>
+        onChange={e=>setSettings({...settings,[field]:e.target.checked})}/>{label}</label>)}
+      {canViewPipeline(permissions)&&<label className="check-row"><input type="checkbox" checked={!!settings.show_pipeline}
+        onChange={e=>setSettings({...settings,show_pipeline:e.target.checked})}/>Pipeline summary</label>}
+      {allowedAction(permissions,"activity","read")&&<label className="check-row"><input type="checkbox" checked={!!settings.show_activity}
+        onChange={e=>setSettings({...settings,show_activity:e.target.checked})}/>Recent activity</label>}
+    </div>
     {settings.cards.length>0&&<div className="report-order">
       {settings.cards.map((card,n)=><div className="toolbar" key={card.id}><strong>{card.name}</strong>
         <button type="button" className="quiet" disabled={!n} aria-label={"Move "+card.name+" up"} onClick={()=>move(n,-1)}>↑</button>

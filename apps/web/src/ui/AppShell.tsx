@@ -1,7 +1,7 @@
 import { allowedAction } from "../pages/record-data.js";
 import { SectionNavigation } from "./SectionNavigation.js";
 import { adminAccess } from "./adminAccess.js";
-import { GlobalSearch } from "../pages/Lookup.js";
+import { GlobalSearch } from "./GlobalSearch.js";
 import { Reminders } from "./Reminders.js";
 import { useAccess } from "../session.js";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -145,7 +145,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
         <SectionNavigation sections={sections} admin={admin}/>
         <div className="topbar-end">
           <span className="workspace-name">{me.tenantName}</span>
-          {!admin && <><GlobalSearch/>{allowedAction(me.permissions,"task","read")&&<Reminders/>}</>}
+          {!admin && <><GlobalSearch sections={sections} permissions={me.permissions}/>{allowedAction(me.permissions,"task","read")&&<Reminders/>}</>}
           {access.start && <NavLink className="section-link area-switch" to={admin ? "/" : access.start}>
             {admin ? "← CRM" : "Admin"}
           </NavLink>}

@@ -40,13 +40,13 @@ function localTime(value:unknown){
 }
 export interface WorkDraft {subject:string;occurred_at?:string;duration_minutes?:number}
 interface Props {
-  draft?:WorkDraft;sample?:boolean;
+  draft?:WorkDraft;sample?:boolean;activityType?:"note"|"call"|"meeting";
   kind:WorkKind;row?:Row;day?:string;linked?:RecordLink;onClose:()=>void;onSaved:(row:Row)=>void;
 }
-export function WorkForm({kind,row,day,linked,onClose,onSaved,draft,sample}:Props){
+export function WorkForm({kind,row,day,linked,onClose,onSaved,draft,sample,activityType}:Props){
   const {busy,feedback,save}=useWrite();
   const [initial]=useState(row);
-  const [type,setType]=useState(String(initial?.type??"meeting"));
+  const [type,setType]=useState(String(initial?.type??activityType??"meeting"));
   const [warning,setWarning]=useState("");
   const touched=useRef(new Set<string>());
   const description=useDescription(kind);
@@ -88,10 +88,10 @@ export function WorkForm({kind,row,day,linked,onClose,onSaved,draft,sample}:Prop
     if(name)touched.current.add(name.replace(/\.currency$/,""));
     setWarning("");
   }}>
-    <h2>{initial?"Edit "+kind:task?"New task":"Log activity"}</h2>
+    <h2>{initial?"Edit "+kind:task?"New task":activityType==="note"?"New note":activityType?"Log "+activityType:"Log activity"}</h2>
     {sample&&<p className="lede">Sample draft. Try editing the fields here. Nothing will be saved.</p>}
     <div className="form-grid record-fields">
-      {!task&&!initial&&<label>Activity type<select value={type} onChange={e=>setType(e.target.value)}>
+      {!task&&!initial&&!activityType&&<label>Activity type<select value={type} onChange={e=>setType(e.target.value)}>
         <option value="meeting">Meeting</option><option value="call">Call</option><option value="note">Note</option>
       </select></label>}
       {writable("subject")&&<label>Subject<input name="subject" required={task} maxLength={500} defaultValue={text("subject")}/></label>}

@@ -390,6 +390,27 @@ describe("agenda and calendar files",()=>{
     expect(await result(rep,"task.agenda",range)).toMatchObject({items:[]});
     expect(await result(rep,"task.agenda",{...range,include_completed:true})).toMatchObject({items:[{status:"done"}]});
   });
+  it("filters overdue and completed tasks before pagination and respects assignment and field rules",async()=>{
+    const owner=await actor(OWNER);
+    const {user_id}=await result<{user_id:string}>(owner,"member.invite",{email:"tasks@example.test",display_name:"Test tasks",role:"sales_rep"});
+    const rep=await actor(user_id);
+    const task=(subject:string,due_date?:string)=>result(owner,"task.create",{subject,due_date,assignee_id:user_id});
+    const {id,version}=await task("Yesterday","2032-03-01");
+    await task("Today","2032-03-02");
+    await task("No date");
+    const overdue={period:"overdue",today:"2032-03-02",limit:1};
+    expect(await result(rep,"task.agenda",overdue)).toMatchObject({items:[{id}],next:null});
+    expect(await result(rep,"task.agenda",{...overdue,period:"backlog"})).toMatchObject({next:1});
+    await result(rep,"task.complete",{id,version});
+    expect(await result(rep,"task.agenda",overdue)).toMatchObject({items:[]});
+    const completed={period:"completed"};
+    expect(await result(rep,"task.agenda",completed)).toMatchObject({items:[{id,status:"done",completed_at:expect.anything()}]});
+    const hidden=(key:string):ActorContext=>({...rep,fieldRules:new Map([["task."+key,"hidden"]])});
+    await fails(run(hidden("status"),"task.agenda",completed),"forbidden");
+    await fails(run(hidden("assignee_id"),"task.agenda",overdue),"forbidden");
+    expect(JSON.stringify(await result(hidden("completed_at"),"task.agenda",completed))).not.toContain("completed_at");
+    await fails(run(rep,"task.agenda",{period:"overdue"}),"validation_failed");
+  });
   it("respects local day boundaries expressed as instants in activity queries",async()=>{
     const owner=await actor(OWNER);
     const {id}=await result(owner,"activity.create",{subject:"Club meeting",type:"meeting",occurred_at:"2032-03-01T23:15:00Z",duration_minutes:45});

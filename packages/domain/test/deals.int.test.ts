@@ -238,3 +238,45 @@ describe("deletes", () => {
     await fails(run(REP_A, "pipeline.remove_stage", { id: stages.won }), "forbidden");
   });
 });
+
+describe("pipeline stage totals", () => {
+  it("counts visible deals, keeps precise currencies separate and omits hidden financial data", async () => {
+    const { id: pipeline_id } = await result(OWNER, "pipeline.create", { api_name: "regional", label: { en: "Regional" } });
+    const addStage = (name: string, position: number) => result(OWNER, "pipeline.add_stage", {
+      pipeline_id, api_name: name, label: { en: name }, position, probability: 20, kind: "open",
+    });
+    const { id: stage_id } = await addStage("first", 0);
+    const second = await addStage("second", 1);
+    const { id: account_id } = await result(REP_A, "account.create", { name: "Regional buyer", team_id: TEAM_A });
+    const deal = (name: string, amount?: string, currency?: string) =>
+      result(REP_A, "deal.create", { name, amount, currency, account_id, pipeline_id, team_id: TEAM_A });
+    await deal("Equipment", "9007199254740991.01", "EUR");
+    await deal("Delivery", "0.09", "EUR");
+    const moved = await deal("Support", "42.00", "USD");
+    await deal("Unpriced");
+    const removed = await deal("Removed", "12.00", "USD");
+    await result(OWNER, "deal.delete", { id: removed.id, version: removed.version });
+    const totals = (by: string | ActorContext) => result(by, "deal.stage_totals", { pipeline_id });
+    expect(await totals(REP_A)).toEqual({ amounts: true, items: [
+      { stage_id, currency: "EUR", records: 2, measured: 2, total: "9007199254740991.10" },
+      { stage_id, currency: "USD", records: 1, measured: 1, total: "42.00" },
+      { stage_id, currency: null, records: 1, measured: 0, total: null },
+    ] });
+    expect(await totals(REP_B)).toMatchObject({ items: [] });
+    const rep = await actor(REP_A);
+    const hidden = (field: string): ActorContext => ({ ...rep, fieldRules: new Map([["deal." + field, "hidden"]]) });
+    for (const field of ["amount", "currency"]) {
+      expect(await totals(hidden(field))).toEqual({ amounts: false, items: [{ stage_id, records: 4 }] });
+    }
+    await result(REP_A, "deal.change_stage", { id: moved.id, version: moved.version, stage_id: second.id });
+    expect(await totals(hidden("amount"))).toEqual({ amounts: false, items: expect.arrayContaining([
+      { stage_id, records: 3 }, { stage_id: second.id, records: 1 },
+    ]) });
+    await fails(totals(hidden("stage_id")), "forbidden");
+    await fails(totals(hidden("pipeline_id")), "forbidden");
+    await fails(totals({ ...rep, permissions: new Set(["deal:read:own"]) }), "forbidden");
+    await fails(totals(ACCT_ADMIN), "forbidden");
+    await fails(totals({ ...rep, actorType: "oauth_client" }), "forbidden");
+    await fails(run(OWNER, "deal.stage_totals", { pipeline_id: "bad" }), "validation_failed");
+  });
+});

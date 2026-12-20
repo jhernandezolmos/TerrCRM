@@ -26,3 +26,10 @@ export function displayValue(key:string,value:unknown){
   if(typeof value==="boolean")return value?"Yes":"No";
   return show(value);
 }
+
+// Keep the exact decimal string returned by Postgres. Only the decorative bar width uses floats.
+export function formatAmount(total:string|null,unit:string|null){
+  if(total===null)return "—";
+  const [whole,fraction]=total.split(".");
+  return (whole??"").replace(/\B(?=(\d{3})+(?!\d))/g,",")+(fraction?"."+fraction:"")+(unit?" "+unit:"");
+}

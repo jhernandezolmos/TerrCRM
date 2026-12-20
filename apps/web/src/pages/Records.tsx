@@ -1,3 +1,4 @@
+import { canViewPipeline } from "../ui/quickActions.js";
 import { Slots } from "./studio/Slots.js";
 import { useSyncExternalStore } from "react";
 import { RecordIcon } from "../ui/RecordIcon.js";
@@ -105,7 +106,7 @@ export function Records({ kind }: { kind: Kind }) {
     <header className="toolbar list-heading">
       <h1><span className="object-symbol"><RecordIcon name={kind}/></span>{title}</h1>
       {scope!=="deleted"&&<Slots slot="list.toolbar" object={name} selected={[...selection.rows.keys()]}/>}
-      {kind==="deal"&&<Link className="quiet" to="?board=default">Pipeline view</Link>}
+      {kind==="deal"&&access.state==="ready"&&canViewPipeline(access.me.permissions)&&<Link className="quiet" to="?board=default">Pipeline view</Link>}
       {mayCreate&&<Link className="button" state={state} to={base+"/new"+query}><RecordIcon name="plus"/>New {name}</Link>}
     </header>
     {feedback}
