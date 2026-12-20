@@ -143,6 +143,14 @@ test("conflicting tabs refresh without overwriting a folder and clearing setting
   await page.getByLabel("Destination").selectOption({label:"Launch plans"});
   await button("Move").click();
   await expect(page.getByRole("heading",{name:/Launch plans 1/})).toBeVisible();
+  await button("Select items").click();
+  await page.getByLabel("Select Launch guide").check();
+  await button("Move selected").click();
+  await expect(page.getByLabel("Destination").locator("option:checked")).toHaveText("Launch plans");
+  await page.getByLabel("Destination").selectOption({label:"Unfiled"});
+  await button("Move").click();
+  await expect(page.getByRole("heading",{name:/Unfiled/})).toBeVisible();
+  await expect(button("Favorite Launch guide")).toHaveAttribute("aria-pressed","true");
   await page.getByText("My saved page data").click();
   await button("Clear my data").click();
   await page.getByRole("dialog").getByRole("button",{name:"Clear my data"}).click();

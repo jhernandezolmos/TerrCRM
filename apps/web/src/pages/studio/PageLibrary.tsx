@@ -40,6 +40,10 @@ export function PageLibrary({items,studio,createAt}:Props) {
       state:{...location.state,pageFilters:{...value,search:""}}});
     select(undefined);
   }
+  function move(ids:string[]) {
+    const single=ids.length===1?matches.find(p=>p.id===ids[0]):undefined;
+    edit({kind:"move",items:ids,current:single?filed.get(single.id)?.id:undefined,title:single?.title});
+  }
   async function apply(op:Change) {
     const next=await save(op);
     if(!next)return;
@@ -89,7 +93,7 @@ export function PageLibrary({items,studio,createAt}:Props) {
         <span>{selected.length} selected</span>
         {selected.length>200&&<span role="alert">Move up to 200 at a time.</span>}
         <button type="button" className="secondary" disabled={disabled||!selected.length||selected.length>200}
-          onClick={()=>edit({kind:"move",items:selected})}><RecordIcon name="folder"/>Move selected</button>
+          onClick={()=>move(selected)}><RecordIcon name="folder"/>Move selected</button>
       </div>}
       {result.isError&&<div role="alert" className="studio-error">Folders unavailable. {describeError(result.error)}
         <button type="button" className="secondary" onClick={()=>void result.refetch()}>Retry</button></div>}
@@ -104,7 +108,7 @@ export function PageLibrary({items,studio,createAt}:Props) {
             disabled={disabled} selecting={!!selection} checked={checked}
             toggle={()=>void apply({kind:"favorite",id:p.id,on:!favorite})}
             select={()=>select(checked?selected.filter(id=>id!==p.id):[...selected,p.id])}
-            move={()=>edit({kind:"move",items:[p.id],current:folder?.id,title:p.title})} html={()=>view(p.id)}/>;
+            move={()=>move([p.id])} html={()=>view(p.id)}/>;
         })}
       </div>:<div className="studio-empty panel">
         {filtered?<><h3>No matching items</h3>
