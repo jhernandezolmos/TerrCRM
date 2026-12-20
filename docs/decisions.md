@@ -716,6 +716,19 @@ Use synthetic records. Live access to customer data or named vendors still requi
 - Cost: Hostinger plan already paid until 2027-01-24; no extra spend. Fictional test tenant only until Juan approves
   real customer data (AGENTS.md rule 12).
 
+## D44 — 2026-12-20 — Personal organization in Pages
+
+Implementation choice for review. A folder is a member's navigation preference. Moving an item
+never changes its owner, visibility or placement. The reader and studio share a versioned library per
+workspace member (migration 0038). Keeping folders separate from guest storage prevents a page script
+from reading a member's other page references or folder names.
+
+The human-only commands `page.library` and `page.organize` require Pages read access. Writes follow
+the existing personal preferences policy. RLS isolates members and workspaces. Commands check current
+page visibility and discard inaccessible references from responses, including personal exports. Audit
+entries and events carry the operation or counts without names or contents. Erasure advances the version
+to prevent a stale edit from repopulating a cleared library. No additional MCP tools.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

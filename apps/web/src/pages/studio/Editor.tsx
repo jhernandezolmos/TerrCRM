@@ -5,17 +5,19 @@ import { ApiError, describeError, read } from "../../api.js";
 import { ErrorState,Loading } from "../../ui/states.js";
 import { formattedDate } from "../record-data.js";
 import { Connect,Permissions } from "./Data.js";
-import { templateDraft } from "./catalog.js";
+import { templateDraft, uniqueDraft } from "./catalog.js";
+import { duplicateDraft } from "./library.js";
+import { NotFoundPage } from "../NotFound.js";
 import { readLayout, withoutLayout } from "./design.js";
 import { Builder } from "./Builder.js";
 import { HtmlSource } from "./HtmlSource.js";
 import { Preview, Review, SettingsPanel, Summary, type Perform } from "./Manage.js";
 import { Modal } from "./PageFrame.js";
-import { Badge, SymbolIcon } from "./Pages.js";
+import { Badge, SymbolIcon } from "./StudioUI.js";
 import { blank, defaults, download, htmlFile, importText, slugFor, templates, type Draft } from "./templates.js";
 import type { Kind, Kit, PageDetail, PageList } from "./types.js";
 
-type Props={id?:string;permissions:PageList["permissions"];base:string;used:string[]};
+type Props={id?:string;copy?:string;permissions:PageList["permissions"];base:string;used:string[]};
 type Section="Layout"|"Source"|"Preview"|"Permissions"|"History"|"Manage";
 const asDraft=(p:PageDetail):Draft=>({title:p.title,slug:p.slug,html:p.html,manifest:p.manifest});
 const announce:Record<string,string>={
@@ -30,19 +32,23 @@ function issue(error:unknown) {
   return describeError(error);
 }
 export function Editor(props:Props){
-  const {id}=props;
+  const {id,copy}=props;
+  const target=id??copy;
   const kit=useQuery({queryKey:["page-kit"],queryFn:()=>read<Kit>("page.describe_kit"),staleTime:Infinity});
-  const detail=useQuery({queryKey:["page-detail",id],queryFn:()=>read<PageDetail>("page.get",{id}),enabled:!!id,refetchOnWindowFocus:false});
-  if(kit.isError||id&&detail.isError)return <ErrorState error={kit.error??detail.error}/>;
-  if(!kit.data||id&&!detail.data)return <Loading/>;
-  return <Form {...props} p={id?detail.data:undefined} kit={kit.data}/>;
+  const detail=useQuery({queryKey:[copy?"page-copy":"page-detail",target],queryFn:()=>read<PageDetail>("page.get",{id:target}),
+    enabled:!!target,refetchOnWindowFocus:false,gcTime:copy?0:undefined});
+  if(kit.isError||target&&detail.isError)return <ErrorState error={kit.error??detail.error}/>;
+  if(!kit.data||target&&!detail.data)return <Loading/>;
+  if(target&&!detail.data?.manager)return <NotFoundPage/>;
+  return <Form {...props} p={id?detail.data:undefined} from={copy?detail.data:undefined} kit={kit.data}/>;
 }
-function Form({p,kit,permissions,base,used}:Props&{p?:PageDetail;kit:Kit}) {
+function Form({p,from,kit,permissions,base,used}:Props&{p?:PageDetail;from?:PageDetail;kit:Kit}) {
   const [params]=useSearchParams();
   const nav=useNavigate();
   const location=useLocation();
   const client=useQueryClient();
-  const [initial]=useState<Draft>(()=>p?asDraft(p):templateDraft(params.get("template"),used)??blank("page"));
+  const [initial]=useState<Draft>(()=>p?asDraft(p):from?uniqueDraft(duplicateDraft(from),used):
+    templateDraft(params.get("template"),used)??blank("page"));
   const [value,setValue]=useState(initial);
   const layout=useMemo(()=>readLayout(value),[value]);
   const [source,viewSource]=useState(false);
@@ -169,6 +175,7 @@ function Form({p,kit,permissions,base,used}:Props&{p?:PageDetail;kit:Kit}) {
       {sections.map(s=><button type="button" aria-pressed={section===s} key={s} onClick={()=>show(s)}>{s==="Source"?"HTML":s}</button>)}
       <small>{dirty?"Unsaved changes":original?"Saved · v"+original.number:"Private draft"}</small>
     </div>
+    {from&&<p className="studio-notice">Unsaved copy of “{from.title}” · v{from.number}. Only the source and requested permissions carry over. Sharing, placements, saved values and history stay with the original.</p>}
     {problem&&!review&&<div className="studio-error" role="alert">{problem}</div>}
     {message&&<div className="studio-notice" role="status">{message}</div>}
     {warnings.map(w=><div key={w} className="studio-warning">{w}</div>)}

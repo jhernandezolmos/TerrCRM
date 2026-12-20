@@ -317,6 +317,86 @@ describe("Placements and scoped data", () => {
     await result(owner, "page.unplace", { id: s.id, version, placement_id: placement.id });
     await fails(result(owner, "page.storage_get", { ...key, handle: diff.handle }), "not_found");
   });
+  it("organizes accessible items privately and drops inaccessible references on read and export", async () => {
+    const a = await result<Saved>(owner, "page.create_draft", draft("file-a"));
+    const b = await result<Saved>(owner, "page.create_draft", draft("file-b"));
+    type Library = { version: number; favorites: string[]; folders: { id: string; name: string; items: string[] }[] };
+    const change = (version: number, change: object) => result<Library>(observer, "page.organize", { version, change });
+    const favorite = { kind: "favorite", id: a.id, on: true };
+    const create = { kind: "create_folder", name: "Library marker X23" };
+    await fails(change(0, favorite), "not_found");
+    await publish(a);
+    await publish(b);
+    await share(a, observer);
+    await share(b, observer);
+    const first = await change(0, { ...create, items: [a.id, a.id, b.id] });
+    const folder = first.folders[0]!.id;
+    expect(first.folders).toEqual([{ id: folder, name: create.name, items: [a.id, b.id] }]);
+    expect(await result(owner, "page.library", {})).toMatchObject({ folders: [], favorites: [] });
+    await fails(change(0, favorite), "conflict");
+    await fails(change(1, { ...create, name: "  library   marker x23 " }), "validation_failed");
+    await fails(change(1, { kind: "move", folder: id(77), items: [a.id] }), "validation_failed");
+    await fails(change(1, { kind: "create_folder", name: "   " }), "validation_failed");
+    await fails(change(1, { kind: "move", folder, items: [a.id, id(78)] }), "not_found");
+    expect(await change(1, favorite)).toMatchObject({ version: 2, favorites: [a.id] });
+    const moved = await change(2, { kind: "create_folder", name: "Other", items: [a.id] });
+    const second = moved.folders[1]!.id;
+    expect(moved.folders.map(f => f.items)).toEqual([[b.id], [a.id]]);
+    expect((await change(3, { kind: "rename_folder", folder: second, name: "Renamed" })).folders[1]!.name).toBe("Renamed");
+    expect((await change(4, { kind: "remove_folder", folder: second })).favorites).toEqual([a.id]);
+    expect((await result(observer, "page.get", { id: a.id })).id).toBe(a.id);
+    await change(5, { kind: "move", folder, items: [a.id] });
+    await change(6, { kind: "move", folder: null, items: [b.id] });
+    const before = await result(observer, "page.library", {});
+    expect(before).toMatchObject({ version: 7, favorites: [a.id], folders: [{ items: [a.id] }] });
+    expect((await result(observer, "page.personal_export", {})).library).toEqual(before);
+    await result(owner, "page.unshare", { recordId: a.id, granteeType: "user", granteeId: observer.userId });
+    const hidden = { favorites: [], folders: [{ id: folder, name: create.name, items: [] }] };
+    expect(await result(observer, "page.library", {})).toMatchObject(hidden);
+    expect((await result(observer, "page.personal_export", {})).library).toMatchObject(hidden);
+    const locked = { ...observer, permissions: new Set<never>() };
+    await fails(result(locked, "page.library", {}), "forbidden");
+    await fails(result(locked, "page.organize", { version: 7, change: create }), "forbidden");
+    await result(locked, "page.personal_erase", { confirm: true });
+    expect(await result(observer, "page.library", {})).toEqual({ version: 8, favorites: [], folders: [] });
+    await fails(change(7, create), "conflict");
+    const log = (await su.query("select data from audit_log where command in ('page.organize','page.personal_export')")).rows;
+    const out = (await su.query("select payload from outbox where type='page.library_updated'")).rows;
+    expect(out.length).toBeGreaterThanOrEqual(7);
+    expect(JSON.stringify([...log, ...out])).not.toContain(create.name);
+    expect(JSON.stringify([...log, ...out])).not.toContain(a.id);
+  });
+
+  it("forces library isolation for other members, tenants and agents even in SQL", async () => {
+    const change = { kind: "create_folder", name: "Only mine" };
+    const input = { version: 0, change };
+    const saved = await result(rep, "page.organize", input);
+    expect(saved.version).toBe(1);
+    const other = (await loadActor(app, { tenantId: otherTenant, userId: OUTSIDER }))!;
+    const agent: ActorContext = { ...rep, actorType: "oauth_client", clientId: "fixture", limit: rep.permissions };
+    const query = "select id from page_libraries where id=$1";
+    expect((await app.query(query, [rep.userId])).rows).toEqual([]);
+    for (const by of [owner, other, agent]) {
+      await withActor(app, by, async db => {
+        expect((await db.query(query, [rep.userId])).rows).toEqual([]);
+        expect((await db.query("update page_libraries set version=99 where id=$1 returning id", [rep.userId])).rows).toEqual([]);
+      });
+    }
+    await fails(result(agent, "page.library", {}), "forbidden");
+    await fails(result(agent, "page.organize", input), "forbidden");
+    await fails(result({ ...rep, limit: rep.permissions }, "page.organize", input), "forbidden");
+    const insert = (workspace: string, user: string) => withActor(app, rep, db =>
+      db.query("insert into page_libraries(tenant_id,id,settings) values($1,$2,'{}')", [workspace, user]));
+    await fails(insert(otherTenant, OUTSIDER), "42501");
+    await fails(insert(tenant, OWNER), "42501");
+    await fails(withActor(app, rep, db => db.query("delete from page_libraries")), "42501");
+    expect(await result(rep, "page.library", {})).toEqual(saved);
+    const both = await Promise.allSettled(["Desk", "Inbox"].map(name =>
+      result(rep, "page.organize", { version: 1, change: { ...change, name } })));
+    expect(both.filter(r => r.status === "fulfilled")).toHaveLength(1);
+    expect(both.find(r => r.status === "rejected")).toMatchObject({ reason: { code: "conflict" } });
+  });
+
   it("isolates personal storage, prevents lost updates, limits size and audits metadata only", async () => {
     const s = await result<Saved>(
       owner,

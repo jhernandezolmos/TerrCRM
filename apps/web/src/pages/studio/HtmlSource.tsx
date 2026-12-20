@@ -32,12 +32,12 @@ export function HtmlSource({draft,close,caption}:{draft:Draft;close:()=>void;cap
   </Modal>;
 }
 
-// A manager's latest draft may differ from the live version. Request only the published source.
-export function LiveHtml({id,close}:{id:string;close:()=>void}){
-  const result=useQuery({queryKey:["page-live-source",id],queryFn:()=>read<PageDetail>("page.get",{id,published:true}),
+// A manager’s latest draft may differ from the live version. Always specify which the caller needs.
+export function SavedHtml({id,published,close}:{id:string;published:boolean;close:()=>void}){
+  const result=useQuery({queryKey:["page-source",id,published],queryFn:()=>read<PageDetail>("page.get",{id,published}),
     gcTime:0,staleTime:0,refetchOnWindowFocus:false});
   if(result.isError||result.isPending)return <Modal title="View HTML" dismiss={close}>
     {result.isError?<ErrorState error={result.error} action={<button className="secondary" onClick={()=>void result.refetch()}>Retry</button>}/>:<Loading/>}
   </Modal>;
-  return <HtmlSource draft={result.data} close={close} caption={"Published version "+result.data.number+"."}/>;
+  return <HtmlSource draft={result.data} close={close} caption={(published?"Published version ":"Saved version ")+result.data.number+"."}/>;
 }

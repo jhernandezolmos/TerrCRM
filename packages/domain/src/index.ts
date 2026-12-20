@@ -7,6 +7,7 @@ import { workflowCommands } from "./workflows/commands.js";
 import { placementCommands } from "./pages/placements.js";
 import { runtimeCommands } from "./pages/runtime.js";
 import { pageCommands } from "./pages/commands.js";
+import { libraryCommands } from "./pages/library.js";
 import { accountSpec } from "./accounts.js";
 import { activityCommands } from "./activities.js";
 import { contactLinkCommands, contactSpec } from "./contacts.js";
@@ -76,7 +77,7 @@ export function domainRegistry(): CommandRegistry {
   for (const spec of [accountSpec, contactSpec, dealSpec, customRecordSpec]) defs.push(...recordCommands(spec));
   defs.push(...contactLinkCommands(), ...dealCommands(), ...pipelineCommands(), ...activityCommands(), ...taskCommands(), ...fieldCommands(), ...recordTypeCommands(), ...objectCommands(), ...recordLinkCommands(), ...languageCommands(), ...duplicateCommands(), ...importCommands(), ...semanticSearchCommands(), ...dsrCommands(), ...configCommands(), ...memberCommands(), ...accessCommands(), ...layoutCommands(), ...viewCommands(), ...reportCommands(), ...mailCalendarCommands(), ...attachmentCommands(), ...agendaCommands(), calendarFileCommand(), ...dataCommands(), ...lookupCommands(), ...proposalCommands(), ...aiPolicyCommands(), ...mcpTokenCommands(), schemaDescribeCommand());
   defs.push(...workflowCommands(),...integrationCommands());
-  defs.push(...pageCommands(), ...placementCommands(), ...runtimeCommands());
+  defs.push(...pageCommands(), ...libraryCommands(), ...placementCommands(), ...runtimeCommands());
   for (const obj of SHAREABLE_OBJECTS) defs.push(...sharingCommands(obj));
   defs.push(...sharingCommands("record", true));
   // MCP tools (D33) are marked here, in one list; the registry refuses any that may not be exposed.
