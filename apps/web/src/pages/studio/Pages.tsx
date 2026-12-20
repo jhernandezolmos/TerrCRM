@@ -1,7 +1,10 @@
 import "./studio.css";
+import "./builder.css";
+import { CreateLinks, Gallery } from "./Gallery.js";
+import { LiveHtml } from "./HtmlSource.js";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, Navigate, useParams } from "react-router";
+import { Link, Navigate, useLocation, useParams } from "react-router";
 import { describeError, read } from "../../api.js";
 import { useAccess } from "../../session.js";
 import { adminAccess } from "../../ui/adminAccess.js";
@@ -63,19 +66,19 @@ export function Pages(){
   if(list.isError)return <ErrorState error={list.error}/>;
   if(list.isPending)return <Loading/>;
   const live=list.data.items.filter(p=>p.kind==="page"&&p.status==="published");
-  const editor=list.data.permissions.create||list.data.permissions.approve;
+  const editor=Object.entries(list.data.permissions).some(([action,allowed])=>allowed&&["create","update","approve","admin"].includes(action));
   const filtered=live.filter(p=>(p.live_title+" "+p.live_description).toLowerCase().includes(search.trim().toLowerCase()));
   return <section className="stack studio">
     <header className="studio-heading"><div><h1>Pages</h1><p>Live views shared with you in this workspace.</p></div>
       {editor&&<div className="studio-actions"><Link className="secondary" to={base}>Page studio</Link>
-        {list.data.permissions.create&&<Link className="button" to={base+"/new"}><SymbolIcon kind="upload"/>Upload HTML</Link>}</div>}
+        {list.data.permissions.create&&<CreateLinks base={base}/>}</div>}
     </header>
     {live.length>4&&<input className="studio-search" type="search" aria-label="Find a page" placeholder="Find a page" value={search} onChange={e=>setSearch(e.target.value)}/>}
     {filtered.length>0?<div className="studio-grid">{filtered.map(p=><Link className="panel studio-tile" key={p.id} to={"/p/"+p.slug}>
       <span className="studio-emblem"><SymbolIcon/></span><h2>{p.live_title}</h2><p>{p.live_description}</p><span className="studio-go">Open page →</span></Link>)}</div>:
       <div className="studio-empty panel"><span className="studio-emblem"><SymbolIcon/></span><h2>{live.length?"No matching pages":"No published pages yet"}</h2>
-      <p>{live.length?"Try a different title.":editor?"Start with a connected example or upload an HTML file. You can preview it privately before publishing.":"Pages appear here when someone shares them with you."}</p>
-      {!live.length&&list.data.permissions.create&&<Link className="secondary" to={base+"/new?template=page"}>Try the deal review example</Link>}</div>}
+      <p>{live.length?"Try a different title.":editor?"Create a private draft using a template or a blank page. You can also upload HTML.":"Pages appear here when someone shares them with you."}</p>
+      {!live.length&&list.data.permissions.create&&<Link className="secondary" to={base+"/new?template=blank"}>Build a blank page</Link>}</div>}
     <Preferences/>
   </section>;
 }
@@ -83,6 +86,7 @@ export function Published(){
   const {slug}=useParams();
   const {list,permitted,base}=useList();
   const [revision,setRevision]=useState(0);
+  const [source,view]=useState(false);
   if(!permitted)return <NotFoundPage/>;
   if(list.isError)return <ErrorState error={list.error}/>;
   if(list.isPending)return <Loading/>;
@@ -91,31 +95,35 @@ export function Published(){
   return <section className="studio stack">
     <header className="studio-heading"><div><Link className="studio-back" to="/pages">← Pages</Link><h1>{p.live_title}</h1></div>
       <div className="studio-actions">{p.manager&&<Link className="secondary" to={base+"/"+p.id}>Manage</Link>}
+        <button className="secondary" onClick={()=>view(true)}>View HTML</button>
         <button className="secondary" onClick={()=>{void list.refetch();setRevision(n=>n+1);}}>Refresh data</button></div>
     </header>
+    {source&&<LiveHtml id={p.id} close={()=>view(false)}/>}
     <PageFrame key={revision} title={p.live_title??p.title} spec={{id:p.id,number:p.live}}/>
   </section>;
 }
 export function Studio({admin:inAdmin=false}:{admin?:boolean}){
   const {item}=useParams();
+  const {search:query}=useLocation();
   const {admin,list,permitted,base}=useList();
   const [filter,setFilter]=useState("all");
   const [search,setSearch]=useState("");
   if(!permitted||(!admin&&inAdmin))return <NotFoundPage/>;
-  if(admin&&!inAdmin)return <Navigate replace to={base+(item?"/"+item:"")}/>;
+  if(admin&&!inAdmin)return <Navigate replace to={base+(item?"/"+item:"")+query}/>;
   if(list.isError)return <ErrorState error={list.error}/>;
   if(list.isPending)return <Loading/>;
   const {items,permissions}=list.data;
   if(!permissions.create&&!permissions.approve&&!permissions.update&&!permissions.admin)return <NotFoundPage/>;
+  if(item==="templates")return permissions.create?<Gallery base={base}/>:<NotFoundPage/>;
   if(item) {
     if(item==="new"?!permissions.create:!items.some(p=>p.id===item&&p.manager))return list.isFetching?<Loading/>:<NotFoundPage/>;
-    return <Editor key={item} id={item==="new"?undefined:item} permissions={permissions} base={base}/>;
+    return <Editor key={item+query} id={item==="new"?undefined:item} permissions={permissions} base={base} used={items.map(p=>p.slug)}/>;
   }
   const visible=items.filter(p=>p.manager&&(filter==="all"||filter===p.kind)&&(p.title+" "+p.slug).toLowerCase().includes(search.trim().toLowerCase()));
   return <section className="studio stack">
-    <header className="studio-heading"><div><h1>Page studio</h1><p>Connect an HTML file to Terr, review its permissions and decide who can use it.</p></div>
+    <header className="studio-heading"><div><h1>Page studio</h1><p>Build pages, widgets and actions. Preview drafts before sharing them.</p></div>
       <div className="studio-actions"><Link className="secondary" to="/pages">View pages</Link>
-      {permissions.create&&<Link className="button" to={base+"/new"}><SymbolIcon kind="upload"/>Upload HTML</Link>}</div>
+      {permissions.create&&<CreateLinks base={base}/>}</div>
     </header>
     {permissions.create&&<section aria-label="Connected examples" className="studio-grid">
       {Object.values(templates).map(d=><Link className="panel studio-example" key={d.slug} to={base+"/new?template="+d.manifest.kind}>

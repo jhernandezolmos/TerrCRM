@@ -4,14 +4,14 @@ import { useNavigate } from "react-router";
 import { ApiError, describeError, pageFrameConfig, read, type CommandResult } from "../../api.js";
 import type { FrameSpec, Payload, Scope } from "./types.js";
 
-export function Modal({title,children,dismiss,side=false}:{title:string;children:ReactNode;dismiss:()=>void;side?:boolean}){
+export function Modal({title,children,dismiss,side=false,wide=false}:{title:string;children:ReactNode;dismiss:()=>void;side?:boolean;wide?:boolean}){
   const ref=useRef<HTMLDialogElement>(null);
   useEffect(()=>{
     const dialog=ref.current!;
     dialog.showModal();
     return ()=>dialog.close();
   },[]);
-  return <dialog aria-label={title} className={"studio-dialog"+(side?" studio-drawer":"")} ref={ref} onCancel={e=>{e.preventDefault();dismiss();}}>
+  return <dialog aria-label={title} className={"studio-dialog"+(side?" studio-drawer":wide?" studio-wide":"")} ref={ref} onCancel={e=>{e.preventDefault();dismiss();}}>
     <div className="studio-dialog-title"><h2>{title}</h2><button className="studio-icon" aria-label="Close dialog" type="button" onClick={dismiss}>×</button></div>
     {children}
   </dialog>;
