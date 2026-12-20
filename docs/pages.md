@@ -4,10 +4,52 @@
 private sharing, publishing, placements, scoped storage and the runtime bridge. The six beta tools are opt-in.
 The editor and renderer are implemented. Omy and remaining checks are tracked in [milestones.md](milestones.md).
 
+### Organize your library
+
+**Pages** lists published pages you can use. **Page studio** lists the pages, widgets and actions
+you can manage. Both views use your own folders and favorites in this workspace.
+
+- Use the **star** to add or remove a favorite. Open **Favorites** for a short list or **Unfiled** to find items without a folder.
+- Choose **+** beside **My folders**, or **New folder** on a phone. Use the folder icon on any item to move it.
+  **Select items → Move selected** handles up to 200 at once, including moves to a new folder.
+- Open a folder to rename or remove it. Removal moves its contents to **Unfiled** and preserves pages,
+  favorites, publishing and sharing. Each item can live in one folder and also be a favorite.
+- Search a title, description, address or folder. Sort by last update or title. In Studio, filter by kind and status.
+  **Drafts** includes live items with newer work. On phones, **Filters** opens these controls.
+- Choose **View HTML** in Pages for the published file. In Studio it opens the latest saved version.
+  **Duplicate as draft** in Studio starts an unsaved copy with its own address. Review the copied
+  source and requested permissions. The original keeps its history, placements, audience and stored values.
+
+**My saved page data** includes your folders, favorites and private page settings. Clearing this data
+leaves the pages themselves intact. Each device uses the same workspace library. If two edits conflict,
+the second tab refreshes so you can check the first change before trying again.
+
 ### Use Page studio
 
-Open **Pages → Upload HTML**, or go to **Admin → Pages**. Select a self-contained HTML file, paste markup
-or choose the deal review, account brief or call example. Choose **Connect data**, an object and its fields.
+Open **Pages → New from template** or **Admin → Pages → New from template**. Search titles, objects
+or commands and filter by kind. Choose **Use template** for a separate, unsaved draft or **Blank page** to
+start with an empty layout.
+
+| Kind | Templates | Editing |
+|---|---|---|
+| Page | Sales overview, Account directory, Task tracker, Meeting agenda, Team handbook | Visual blocks or HTML |
+| Page | Deal review | HTML |
+| Widget | Account brief, Contact card, Deal snapshot | HTML for a record sidebar |
+| Action | Log a call, Create a follow-up | HTML for a record button. A person reviews each write. |
+
+**Layout** supports headings, text, callouts, record counts and tables. Select an accent, reorder blocks,
+pick visible fields and arrange the columns. Removing the last block using a command also removes its
+read request. Text is plain and visible to every viewer. Keep private details in connected records.
+**Save & preview** checks the draft and loads live data with your own access.
+
+**View HTML** on a template, in the editor or on a live page opens the full file as text. Use **Copy HTML**
+or **Download HTML**. The file includes the manifest and placeholders for live data. On a published page,
+you get the published source even when a newer draft exists. In the editor, **HTML → Edit as HTML**
+keeps the markup and leaves visual editing after confirmation. A layout comment in the original file
+lets an unchanged download reopen as blocks. Custom markup and changed permissions stay in HTML mode.
+
+For an existing file, open **Pages → Upload HTML**. Select a self-contained HTML file or paste markup.
+Choose **Connect data**, an object and its fields.
 The block goes at the end of the body, at a `<!-- terr-data -->` marker, or into the element ID you enter.
 Use **Save & preview** for a private version. Preview never writes. Review the source, permissions and audience
 before publishing. **Manage** controls placements, sharing and storage. Later drafts leave the published version
@@ -18,6 +60,33 @@ A record widget uses `data-terr-mode="record"`. Counts display 200+ for larger l
 by the connection picker. Custom objects use `record.list` or `record.get` with the object API name.
 The limited JavaScript environment supports the controls described in the editor guide. External libraries,
 network access, native DOM scripting, external images and inline event attributes are unavailable.
+
+### Example HTML file
+
+Save this as `companies.html` and choose **Upload HTML**. The table reads accounts when TerrCRM renders
+the page for a signed-in viewer. Only fields that viewer can read receive values.
+
+```html
+<section class="t-stack t-card">
+  <h2>Companies</h2>
+  <div data-terr-object="account" data-terr-mode="list"
+       data-terr-fields="name,industry" data-terr-limit="12"></div>
+</section>
+<script type="application/json" id="terr-manifest">
+{
+  "kind": "page",
+  "description": "Look up companies and industries.",
+  "reads": ["account.list"],
+  "writes": [],
+  "objects": [],
+  "slots": [],
+  "storage": { "user": false, "page": false, "record": false }
+}
+</script>
+```
+
+The [template catalog](../apps/web/src/pages/studio/catalog.ts) combines [visual layouts](../apps/web/src/pages/studio/design.ts)
+and [HTML examples](../apps/web/src/pages/studio/templates.ts). **View HTML** shows the generated file for each one.
 
 ### Deploy the static renderer
 

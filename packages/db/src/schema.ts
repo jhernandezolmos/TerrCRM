@@ -1055,3 +1055,9 @@ export const integrationRuns=pgTable("integration_runs",{
 export const inboundContactKeys=pgTable("inbound_contact_keys",{
   tenantId:uuid("tenant_id").notNull(),id:uuid("id").notNull(),keyHash:bytea("key_hash").notNull(),contactId:uuid("contact_id")
 },t=>[primaryKey({columns:[t.tenantId,t.id]})]);
+
+// 0038 Private folders and favorites for Pages and Page studio
+export const pageLibraries=pgTable("page_libraries",{
+  tenantId:uuid("tenant_id").notNull(),id:uuid("id").notNull(),settings:jsonb("settings").notNull(),
+  version:integer("version").notNull().default(1),updatedAt:ts("updated_at").notNull().defaultNow()
+}, t=>[primaryKey({columns:[t.tenantId,t.id]})]);

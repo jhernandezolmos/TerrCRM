@@ -2,6 +2,7 @@ import { defineCommand, TerrError, uuidv7, type CommandContext, type CommandDefi
 import { z } from "zod";
 import { mapDbError } from "../records.js";
 import { deny, human } from "./commands.js";
+import { pageLibrary } from "./library.js";
 import { invalid, scope } from "./manifest.js";
 import type { Check } from "./runtime.js";
 
@@ -79,6 +80,7 @@ export function storageCommands(check: Check): CommandDefinition[] {
       auditRead: true,
       auditResult: (r: { items: unknown[] }) => ({ count: r.items.length }),
       handler: async ({ db }) => ({
+        library: await pageLibrary(db),
         items: (
           await db.query(
             "select page_id,key,value,version,updated_at from page_data where scope='user' and user_id=app.user_id() order by page_id,key",
@@ -93,9 +95,12 @@ export function storageCommands(check: Check): CommandDefinition[] {
       authorizedInHandler: true,
       event: "page.preferences_cleared",
       input: z.object({ confirm: z.literal(true) }).strict(),
-      handler: async ({ db }) => ({
-        count: (await db.query("delete from page_data where scope='user' and user_id=app.user_id() returning id")).rows.length,
-      }),
+      handler: async ({ db }) => {
+        // Keep the new version so another tab cannot restore cleared preferences with a stale edit.
+        await db.query("update page_libraries set settings=$1,version=version+1,updated_at=now() where id=app.user_id()",
+          [JSON.stringify({ favorites: [], folders: [] })]);
+        return { count: (await db.query("delete from page_data where scope='user' and user_id=app.user_id() returning id")).rows.length };
+      },
     }),
     defineCommand({
       ...human,

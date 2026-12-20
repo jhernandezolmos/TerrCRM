@@ -2,6 +2,12 @@
 
 Order: J0 → A0 → A → A.5 → B → C → D → E → P → S (= MVP). Stop after each for Juan's review.
 
+P follow-up (2026-12-20) — Moving a single selected item shows its current folder and lets you choose Unfiled, just like the folder button on the item.
+
+P follow-up (2026-12-20) — [Pages libraries](pages.md) support private folders, favorites, bulk moves, search, filters, sorting and duplicate drafts. Migration 0038 stores one versioned library per workspace member. Personal export and erasure cover these preferences (D44).
+
+P follow-up (2026-12-20) — [Page studio](pages.md) has 11 searchable templates, a visual layout editor for pages and a source viewer with copy and download. A live page shows only its published source. The existing permission review and isolated preview still apply.
+
 Admin and business work (2026-12-16) — [Delivery checklist](admin-business.md). Object Manager supports editing labels, default sharing and custom fields, including relationship targets and picklist choices on creation.
 
 D10 follow-up (2026-12-16) — Separate CRM and Admin navigation. Workspace, members, objects and connections use permission-aware routes. Business users retain custom records and personal connection controls.
