@@ -10,7 +10,7 @@ export function AddAssistant() {
     <div>
       <label className="call-check check-row"><input type="checkbox" checked={add} onChange={event => setAdd(event.target.checked)}/>
         <RecordIcon name="omy"/>Add Omy</label>
-      <p className="lede">Highlight decisions and follow-ups from a transcript. The microphone stays off.</p>
+      <p className="lede">Highlight decisions and follow-ups from a transcript. To invite Omy as a guest, open the saved call and choose Invite Omy.</p>
     </div>
     {add && <label>Review template
       <select name="assistant">{callTemplates.map(t => <option key={t} value={t}>{templates[t].label}</option>)}</select>
@@ -37,6 +37,7 @@ export function Dialog({ title, close, children, wide }: Props) {
 }
 
 interface AssistantProps {
+  attending: boolean;
   template: CallTemplate | null;
   busy: boolean;
   close: () => void;
@@ -44,7 +45,7 @@ interface AssistantProps {
   error: ReactNode;
 }
 
-export function ConfigureAssistant({ template, busy, close, save, error }: AssistantProps) {
+export function ConfigureAssistant({ template, busy, close, save, error, attending }: AssistantProps) {
   const [choice, setChoice] = useState<CallTemplate>(template ?? "general");
   return <Dialog title={template ? "Omy settings" : "Add Omy"} close={close}>
     <p>Omy uses local rules to find key moments in the transcript. You can check every quote and decide which follow-ups become tasks.</p>
@@ -55,14 +56,14 @@ export function ConfigureAssistant({ template, busy, close, save, error }: Assis
         <span><strong>{templates[t].label}</strong><small>{templates[t].detail}</small></span>
       </label>)}
     </fieldset>
-    <p className="lede">{template
+    <p className="lede">{attending ? "Ask Omy to leave the meeting and wait for processing to finish before removing Omy." : template
       ? "Removing Omy hides the highlights. Your transcript, regular notes and saved tasks stay on the record."
-      : "Adding Omy doesn’t join an online meeting or turn on the microphone."}</p>
+      : "To have Omy join as a participant, choose Invite Omy on a call with an empty transcript."}</p>
     {error}
     <div className="toolbar">
       <button className="button" disabled={busy || choice === template} onClick={() => save(choice)}>
         <RecordIcon name="omy"/>{template ? "Save template" : "Add Omy"}</button>
-      {template && <button className="quiet danger" disabled={busy} onClick={() => save(null)}>Remove Omy</button>}
+      {template && !attending && <button className="quiet danger" disabled={busy} onClick={() => save(null)}>Remove Omy</button>}
       <button className="quiet" disabled={busy} onClick={close}>Cancel</button>
     </div>
   </Dialog>;

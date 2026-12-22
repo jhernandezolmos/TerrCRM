@@ -743,6 +743,21 @@ rules. Versioned writes prevent lost edits. A transcript revision keeps citation
 different words after a correction. Call audit and event metadata omit speech. See [calls.md](calls.md)
 for the access rules, review workflow and limits.
 
+## D46 — 2026-12-22 — Opt-in meeting participant
+
+Juan asked for a visible guest that can join a Google Meet, Zoom or Microsoft Teams link. The
+implementation uses the Recall.ai EU bot API and native meeting captions. Provider selection is
+for review. Enabling a live workspace requires approval of the provider, agreement, data use and
+spend. GitHub changes and test runs use fictional data and no vendor account.
+
+**Invite Omy** is an explicit, immediate action with participant agreement. **Add Omy** still works
+locally (D45). One human command reserves an invitation and consumes one daily allowance before
+a single provider request. A workspace allowlist, finite usage limits, a public HTTPS callback and
+signed events are required for normal operation. Losing the join response triggers no automatic
+retry. The guest has no CRM tools. Only a private command may deliver the final text, subject to
+current record rights and a transcript revision check. See [calls.md](calls.md) for provider data,
+retention, limits and recovery.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

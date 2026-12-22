@@ -5,6 +5,7 @@ import { domainRegistry } from "@terr/domain";
 import { embedderFromEnv } from "@terr/llm";
 import pg from "pg";
 import { createMailCalendar } from "./mail-calendar.js";
+import { createRecall } from "./recall.js";
 import { loadConfig } from "./config.js";
 import { buildServer } from "./server.js";
 
@@ -37,7 +38,9 @@ const services = {
 };
 // OAuth for MCP clients (D34): issuer = the public origin, the one resource = /mcp.
 const oauth = systemPool ? new OAuthServer({ pool: systemPool, issuer: config.TERR_PUBLIC_URL, resource: `${config.TERR_PUBLIC_URL}/mcp` }) : undefined;
-const app = await buildServer({ config, registry: domainRegistry(), services, ...(pool ? { pool } : {}), ...(auth ? { auth } : {}), ...(oauth ? { oauth } : {}) });
+const provider = createRecall(config);
+const app = await buildServer({ config, registry: domainRegistry(), services,
+  ...(provider && systemPool ? { meetings: { provider, system: systemPool } } : {}), ...(pool ? { pool } : {}), ...(auth ? { auth } : {}), ...(oauth ? { oauth } : {}) });
 await app.listen({ port: config.TERR_PORT, host: config.TERR_HOST });
 log.info("api listening", { port: config.TERR_PORT, db: Boolean(pool), auth: Boolean(auth) });
 

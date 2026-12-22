@@ -145,13 +145,21 @@ Pages, widgets and actions (`docs/pages.md`) are a shareable object (`page`): sh
 apply, `approve` = publish and place. A placed widget shows only to people who can read both the record and the widget. Page code reads and writes only through the bridge, **as the viewer**, so every rule here applies to what a
 page shows; restricted fields are never returned to pages.
 
-### 2.6b Call transcripts (D45)
+### 2.6b Call transcripts and meeting participants (D45, D46)
 
 Verbatim speech is separate from the activity timeline. A person needs direct activity access through
 the activity’s scope or sharing defaults, plus visibility of type, status and body. Linking another
 record does not grant transcript access. Editing requires activity update and body edit access. A
 download also checks activity export scope. Task links require visibility of both the transcript and
 the task. [Call assistance](calls.md) uses local browser rules with no external agent access.
+
+A human editor may separately invite a named guest in an opted-in workspace. The API checks
+agreement, the daily reservation count and a configured caption duration before dispatch. The
+provider receives the attendee link and an opaque ticket. It gets no CRM session or record access.
+Signed status events use a private command registry. The system role can read only the fields
+needed to route active tickets to the inviting member. Transcript writes recheck membership,
+activity access, body edit rights and revision. No raw link, passcode, provider response, signed
+download URL or caption text is written to the participant audit or outbox.
 
 ### 2.7 AI clients and agents
 Effective rights of an MCP call or Omy step:

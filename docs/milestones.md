@@ -2,6 +2,8 @@
 
 Order: J0 → A0 → A → A.5 → B → C → D → E → P → S (= MVP). Stop after each for Juan's review.
 
+D follow-up (2026-12-22) — [Invite Omy](calls.md) from a Google Meet, Zoom or work/school Teams link. The optional EU connector uses signed status events and native meeting captions. Migration 0040 stores reservations and daily usage. Simulated provider tests cover admission, departure, matching, consent, duplicate protection and preserving edits. No live service was enabled. Real meeting admission, billing and external retention are NOT VERIFIED (D46).
+
 D follow-up (2026-12-20) — [Calls and meetings](calls.md) support adding Omy, reviewing cited highlights, searching speaker turns and linking reviewed tasks. Migration 0039 isolates transcripts from the timeline. Live caption tests use simulated microphone and tab audio. Real audio capture is NOT VERIFIED (D45).
 
 Field permissions (2026-12-20) — Standard and custom record creation now checks supplied fields for edit access just like updates. This covers the nested activity and task writes from call review.

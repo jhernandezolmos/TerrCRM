@@ -1,3 +1,5 @@
+import { isLive, type ParticipantState } from "@terr/core/calls";
+import { InviteOmy, participantLabels } from "./calls/Meeting.js";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
@@ -42,15 +44,16 @@ function Tasks({ canUpdate }: { canUpdate: boolean }) {
   </section>;
 }
 
-interface CallStatus { id: string; attached: boolean; transcribed: boolean; editable: boolean }
+interface CallStatus { id: string; participant?: ParticipantState; attached: boolean; transcribed: boolean; editable: boolean }
 
 function CallLinks({ status, text, calendar }: { status: CallStatus; text: string; calendar: string }) {
   const to = recordPath("activity", status.id);
   const state = { calendar, searchText: text };
   return <div className="call-links">
     {(status.attached || status.editable) && <Link to={to} state={{ ...state, callSection: status.attached ? "summary" : "assistant" }}>
-      <RecordIcon name="omy"/>{status.attached ? "Omy added" : "Add Omy"}</Link>}
-    {(status.transcribed || status.editable) && <Link to={to} state={{ ...state, callSection: "transcript" }}>
+      <RecordIcon name="omy"/>{status.participant && isLive(status.participant) ? "Omy · " + participantLabels[status.participant] :
+        status.attached ? "Omy added" : "Add Omy"}</Link>}
+    {(status.transcribed || (status.editable && !isLive(status.participant))) && <Link to={to} state={{ ...state, callSection: "transcript" }}>
       <RecordIcon name="voice"/>{status.transcribed ? "Transcript" : "Add transcript"}</Link>}
   </div>;
 }
@@ -76,6 +79,7 @@ function Activities({ type, label }: { type: "note" | "call" | "meeting"; label:
   const ids = items.map(r => r.id);
   const statuses = useQuery({
     queryKey: ["call-status", ids],
+    refetchInterval: query => Array.from(query.state.data?.values() ?? []).some(item => isLive(item.participant)) ? 10000 : false,
     enabled: type !== "note" && ids.length > 0 && text.trim() === q,
     queryFn: async () => {
       const byId = new Map<string, CallStatus>();
@@ -136,8 +140,11 @@ function ListPage({ view, permissions }: { view: ReturnType<typeof workLists>[nu
   return <section className="stack record-list work-list">
     <header className="toolbar list-heading">
       <h1><span className="object-symbol"><RecordIcon name={kind === "task" ? "task" : view.type === "call" ? "phone" : view.type === "meeting" ? "date" : "note"}/></span>{view.label}</h1>
-      {allowedAction(permissions, kind, "create") && <button className="button" disabled={creating}
-        onClick={() => { setCreating(true); setSaved(undefined); }}><RecordIcon name="plus"/>{view.action}</button>}
+      {allowedAction(permissions, kind, "create") && <div className="toolbar call-list-actions">
+        {(view.type === "call" || view.type === "meeting") && allowedAction(permissions, kind, "update") &&
+          <InviteOmy target={{ type: view.type }} disabled={creating}/>}
+        <button className="button" disabled={creating}
+        onClick={() => { setCreating(true); setSaved(undefined); }}><RecordIcon name="plus"/>{view.action}</button></div>}
     </header>
     <WorkNavigation permissions={permissions}/>
     {creating && <WorkForm kind={kind} day={today && kind === "task" ? dayKey(new Date()) : undefined}

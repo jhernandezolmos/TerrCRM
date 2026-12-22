@@ -8,6 +8,7 @@ import { registerAuthRoutes } from "./auth-routes.js";
 import { commandRoutes } from "./command-routes.js";
 import { mcpRoutes } from "./mcp-routes.js";
 import { oauthRoutes } from "./oauth-routes.js";
+import { registerMeetingHook, type Meetings } from "./meeting-bots.js";
 import { webRoutes } from "./web-routes.js";
 import type { Config } from "./config.js";
 
@@ -20,13 +21,14 @@ export interface ServerDeps {
   registry?: CommandRegistry;
   /** Handed to command handlers (e.g. the semantic search query embedder). */
   services?: CommandServices;
+  meetings?: Meetings;
   /** The OAuth authorization server for MCP clients (D34; terr_system). Needs auth for its sign-in page. */
   oauth?: OAuthServer;
   /** Sign-in attempts per IP; default 10/min, burst 5. Only the browser-test server passes this. */
   authRate?: { perMinute: number; burst: number };
 }
 
-export async function buildServer({ config, pool, auth, registry, services, oauth, authRate }: ServerDeps): Promise<FastifyInstance> {
+export async function buildServer({ config, pool, auth, registry, services, meetings, oauth, authRate }: ServerDeps): Promise<FastifyInstance> {
   // Fastify's own logger is off: request bodies may hold PII. Use @terr/core createLogger with ids only.
   // Only Caddy (loopback / Docker's private network) may set X-Forwarded-For; otherwise a client could fake
   // its IP and dodge the per-IP rate limits.
@@ -52,7 +54,10 @@ export async function buildServer({ config, pool, auth, registry, services, oaut
 
   if (auth) registerAuthRoutes(app, { config, auth, ...(pool ? { pool } : {}), ...(authRate ? { authRate } : {}) });
   if (auth && oauth) await app.register(oauthRoutes, { config, auth, oauth });
-  if (auth && pool && registry) await app.register(commandRoutes, { prefix: "/api", config, auth, pool, registry, ...(services ? { services } : {}) });
+  if (auth && pool && registry) {
+    if (meetings) await app.register(registerMeetingHook, { pool, ...meetings });
+    await app.register(commandRoutes, { prefix: "/api", config, auth, pool, registry, services, provider: meetings?.provider });
+  }
 
   app.get("/readyz", async (_req, reply) => {
     if (!pool) return reply.code(503).send({ status: "no_database" });

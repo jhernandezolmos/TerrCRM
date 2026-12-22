@@ -91,3 +91,69 @@ export function parseTranscript(raw: string, format?: "vtt" | "srt" | "txt"): Tr
   }
   return turns.length ? { turns } : { error: "Add words after the timestamps." };
 }
+
+/** A link goes only to the meeting participant service. Keep just the
+ * attendee parameters needed for the meeting, never a host or account token. */
+export const meetingPlatforms = { meet: "Google Meet", zoom: "Zoom", teams: "Microsoft Teams" } as const;
+export type MeetingPlatform = keyof typeof meetingPlatforms;
+export const captionLanguages = ["default", "en", "es", "de", "fr", "it", "pt", "nl"] as const;
+export type CaptionLanguage = typeof captionLanguages[number];
+
+export function meetingLink(input: string): { platform: MeetingPlatform; url: string } | null {
+  const value = input.trim();
+  if (value.length > 4096 || !/^https:\/\/[a-z0-9.-]+\//i.test(value) ||
+      /[\s\\#<>"\p{Cc}]/u.test(value) || /\/(?:\.|%2e){1,2}(?:\/|\?|$)/i.test(value)) return null;
+  try {
+    const link = new URL(value);
+    const host = link.hostname;
+    const path = link.pathname.replace(/\/$/, "");
+    const clean = new URL(link.origin + path);
+    if (host === "meet.google.com" && /^\/(?:meet\/)?[a-z]{3}-[a-z]{4}-[a-z]{3}$/i.test(path)) {
+      return { platform: "meet", url: clean.href };
+    }
+    const keep = (key: string) => {
+      const values = link.searchParams.getAll(key);
+      if (!values.length) return true;
+      if (values.length > 1 || !/^[\w.~/+=-]{1,512}$/.test(values[0]!)) return false;
+      clean.searchParams.set(key, values[0]!);
+      return true;
+    };
+    if (/^(?:[a-z0-9-]+\.)?(?:zoom\.us|zoom\.com|zoom-x\.de)$/.test(host)
+        && /^\/(?:(?:j|wc(?:\/join)?)\/\d{9,11}(?:\/join)?|my\/[\w.-]{1,128})$/.test(path)
+        && ![...link.searchParams.keys()].some(k => /^(?:zak|tk|start)$/i.test(k)) && keep("pwd")) {
+      return { platform: "zoom", url: clean.href };
+    }
+    if (host === "teams.microsoft.com" || host === "teams.cloud.microsoft") {
+      if (/^\/meet\/\d{6,20}$/.test(path) && keep("p")) return { platform: "teams", url: clean.href };
+      if (/^\/l\/meetup-join\/19:[\w=+.-]{1,1024}@thread\.(?:v2|skype|tacv2)\/\d+$/i.test(decodeURIComponent(path))) {
+        const context = link.searchParams.get("context");
+        if (context) {
+          const parsed = JSON.parse(context);
+          const ids: Record<string, string> = {};
+          for (const key of ["Tid", "Oid"]) {
+            if (typeof parsed?.[key] === "string" && /^[\da-f-]{36}$/i.test(parsed[key])) ids[key] = parsed[key];
+          }
+          if (Object.keys(ids).length) clean.searchParams.set("context", JSON.stringify(ids));
+        }
+        return { platform: "teams", url: clean.href };
+      }
+    }
+  } catch { /* A paste may contain an incomplete URL. */ }
+  return null;
+}
+
+export const liveStates = ["requesting", "uncertain", "joining", "waiting", "admitted", "denied", "capturing", "leaving", "processing"] as const;
+export const participantStates = [...liveStates, "saved", "preserved", "empty", "too_long", "failed"] as const;
+export type ParticipantState = typeof participantStates[number];
+export function isLive(state?: ParticipantState | null) {
+  return liveStates.some(value => value === state);
+}
+export interface CallParticipant {
+  id: string;
+  platform: MeetingPlatform;
+  state: ParticipantState;
+}
+export type MeetingAction = { ticket: string } & (
+  | { kind: "join"; url: string; language: CaptionLanguage }
+  | { kind: "leave" | "check"; bot: string | null }
+);

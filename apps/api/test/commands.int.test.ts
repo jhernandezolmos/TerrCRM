@@ -5,12 +5,13 @@
  */
 import { AuthService, base32Decode, hotp, totpStep } from "@terr/auth";
 import { decryptSecret,encryptSecret,signWebhook,uuidv7 } from "@terr/core";
-import { migrate, seedDefaultRoles } from "@terr/db";
+import { loadActor, migrate, runCommand, seedDefaultRoles, withActor } from "@terr/db";
 import { domainRegistry } from "@terr/domain";
 import type { FastifyInstance } from "fastify";
 import { randomBytes } from "node:crypto";
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { meetingFixture } from "./meeting-fixture.js";
 import { loadConfig } from "../src/config.js";
 import { buildServer } from "../src/server.js";
 
@@ -199,4 +200,136 @@ it("accepts only signed inbound deliveries once and revokes the destination on p
   expect((await send("runs",{id:saved.id})).items).toHaveLength(1);
   await send("pause",{id:saved.id,version:active.version});
   expect((await receive(sign())).statusCode).toBe(403);
+});
+
+describe("meeting participant commands and signed deliveries", () => {
+  const request = {
+    target: { subject: "Workshop invitation", type: "meeting" },
+    consent: true, language: "en", assistant: "general", url: "https://zoom.us/j/98765432101?pwd=unique-meeting-canary",
+  };
+  const path = "/api/meetings/events";
+  const config = loadConfig({ TERR_PUBLIC_URL: ORIGIN });
+  let demo: ReturnType<typeof meetingFixture>;
+  let baseline: number;
+  let live: FastifyInstance;
+  const send = (name: string, input: object, cookie = rep.cookie) => live.inject({
+    method: "POST", url: "/api/commands/" + name, payload: input, headers: { cookie: COOKIE + "=" + cookie, origin: ORIGIN },
+  });
+  const post = (body: ReturnType<typeof demo.event>) => live.inject({ method: "POST", url: path, ...body });
+  const get = async (id: string) => (await send("call.get", { id })).json().result;
+  beforeEach(async () => {
+    // Each case has a fresh provider, with space for exactly two new reservations.
+    baseline = (await su.query("select invitations from call_bot_usage where tenant_id=$1", [T1])).rows[0]?.invitations ?? 0;
+    demo = meetingFixture(T1, baseline + 2);
+    live = await buildServer({ config, auth, pool: appRole, registry: domainRegistry(), meetings: { provider: demo.provider, system } });
+  });
+  afterEach(async () => { await live.close(); });
+
+  it("defaults off, requires a human editor, validates the link, and refuses unsigned callbacks", async () => {
+    expect((await cmd("call.meeting_options", {}, rep.cookie)).json().result.enabled).toBe(false);
+    expect((await cmd("call.invite", request, rep.cookie)).statusCode).toBe(403);
+    expect((await call("POST", path, {})).statusCode).toBe(404);
+    expect((await send("call.meeting_options", {})).json().result.enabled).toBe(true);
+    expect((await send("call.invite", { ...request, consent: false })).statusCode).toBe(400);
+    expect((await send("call.invite", { ...request, url: "https://example.test/invalid" })).statusCode).toBe(400);
+    expect((await send("call.participant_event", {})).statusCode).toBe(404);
+    const person = (await loadActor(appRole, { tenantId: T1, userId: rep.userId }))!;
+    const services = { meetingBot: { ...demo.provider, defer: () => { throw new Error("Should not send"); } } };
+    for (const actor of [
+      { ...person, actorType: "agent" as const }, { ...person, actorType: "oauth_client" as const },
+      { ...person, pageId: uuidv7() }, { ...person, readOnly: true },
+      { ...person, fieldRules: new Map([["activity.body", "hidden" as const]]) },
+      { ...person, fieldRules: new Map([["activity.body", "read" as const]]) },
+    ]) {
+      await expect(runCommand(appRole, domainRegistry(), actor, "call.invite", request, {}, { services }))
+        .rejects.toMatchObject({ code: "forbidden" });
+    }
+    const event = demo.event(uuidv7(), uuidv7(), "bot.in_waiting_room");
+    expect((await post({ ...event, payload: event.payload + " " })).statusCode).toBe(403);
+    expect((await post(demo.event(uuidv7(), uuidv7(), "bot.done", new Date(), Date.now() - 301_000))).statusCode).toBe(403);
+    expect((await post(event)).statusCode).toBe(204);
+    expect(demo.calls).toEqual([]);
+  });
+
+  it("dispatches once after commit, checks the event route, and automatically saves a signed result exactly once", async () => {
+    const attempts = await Promise.all([send("call.invite", request), send("call.invite", request)]);
+    expect(attempts.map(r => r.statusCode).sort()).toEqual([200, 409]);
+    const { ticket, id } = attempts.find(r => r.statusCode === 200)!.json().result;
+    const [bot, record] = Array.from(demo.meetings.entries())[0]!;
+    expect(record.ticket).toBe(ticket);
+    expect(demo.calls).toEqual(["/api/v1/bot/"]);
+    expect((await su.query("select id from activities where subject='Workshop invitation'")).rows).toEqual([{ id }]);
+    expect(await get(id)).toMatchObject({ version: 1, participant: { id: ticket, platform: "zoom", state: "joining" } });
+    expect((await send("call.leave", { id, ticket: uuidv7() })).statusCode).toBe(409);
+    clock += 31_000;
+    const owner = await signedIn("call-owner@example.test", "owner");
+    expect((await send("activity.delete", { id, version: 1 }, owner.cookie)).statusCode).toBe(409);
+    expect((await send("call.assistant", { id, version: 1, assistant: null })).statusCode).toBe(409);
+    expect((await post(demo.event(uuidv7(), ticket, "bot.fatal"))).statusCode).toBe(204);
+    expect((await post(demo.event(bot, ticket, "bot.in_waiting_room", new Date(), Date.now(), "svix-"))).statusCode).toBe(204);
+    expect((await get(id)).participant.state).toBe("waiting");
+    expect((await post(demo.event(bot, ticket, "bot.in_call_recording"))).statusCode).toBe(204);
+    await post(demo.event(bot, ticket, "bot.joining_call", new Date(0)));
+    expect((await get(id)).participant.state).toBe("capturing");
+    const authorized = (await loadActor(appRole, { tenantId: T1, userId: rep.userId }))!;
+    const other = { ...authorized, tenantId: uuidv7() };
+    for (const table of ["call_participants", "call_bot_usage"]) {
+      expect((await appRole.query("select * from " + table)).rows).toHaveLength(0);
+      expect((await withActor(appRole, other, db => db.query("select * from " + table))).rows).toHaveLength(0);
+      expect((await withActor(appRole, authorized, db => db.query("select * from " + table + " where id=$1",
+        [table === "call_participants" ? ticket : T1]))).rows).toHaveLength(1);
+    }
+    await expect(withActor(appRole, authorized, db => db.query(
+      "insert into call_bot_usage(tenant_id,id,period,invitations) values($1,$1,current_date,1)", [other.tenantId])))
+      .rejects.toMatchObject({ code: "42501" });
+    await expect(withActor(appRole, authorized, db => db.query(
+      "insert into call_participants(tenant_id,id,call_id,created_by,revision,platform,meeting_key,state) values($1,$2,$3,app.user_id(),0,'meet',$4,'requesting')",
+      [other.tenantId, uuidv7(), id, randomBytes(32)]))).rejects.toMatchObject({ code: "42501" });
+    expect((await system.query("select id from call_participants where id=$1", [ticket])).rows).toHaveLength(1);
+    await expect(system.query("select meeting_key from call_participants")).rejects.toMatchObject({ code: "42501" });
+    record.left = true;
+    const done = demo.event(bot, ticket, "transcript.done");
+    expect((await post(done)).statusCode).toBe(204);
+    expect(await get(id)).toMatchObject({ participant: { state: "saved" }, version: 2, revision: 1,
+      transcript: "[00:35] Nora: We agreed to pilot the new schedule.\n[00:48] Leo: I’ll send the workshop schedule on Friday." });
+    expect((await system.query("select id from call_participants where id=$1", [ticket])).rows).toHaveLength(0);
+    const count = demo.calls.length;
+    expect((await send("call.clear_transcript", { id, version: 2, confirm: true })).statusCode).toBe(200);
+    expect((await post(done)).statusCode).toBe(204);
+    expect((await post(demo.event(bot, ticket, "bot.done"))).statusCode).toBe(204);
+    expect(demo.calls.length).toBe(count);
+    expect(await get(id)).toMatchObject({ version: 3, transcript: null });
+    expect((await send("activity.delete", { id, version: 1 }, owner.cookie)).statusCode).toBe(200);
+    for (const source of ["data from audit_log", "payload from outbox", "* from call_participants"]) {
+      const content = JSON.stringify((await su.query("select " + source)).rows);
+      expect(content).not.toContain("unique-meeting-canary");
+      expect(content).not.toContain("zoom.us/j/");
+      expect(content).not.toContain("pilot the new schedule");
+    }
+  });
+
+  it("recovers a lost POST response without resending the invitation and honors the daily cap across calls", async () => {
+    demo.interrupt();
+    const existing = (await send("activity.create", { type: "call", subject: "Existing call" })).json().result;
+    const retry = { ...request, target: { id: existing.id, version: 0 } };
+    const invited = await send("call.invite", retry);
+    expect(invited.statusCode).toBe(200);
+    const { id, ticket } = invited.json().result;
+    expect((await get(id)).participant.state).toBe("uncertain");
+    expect((await send("call.invite", retry)).statusCode).toBe(409);
+    expect((await send("call.check_participant", { id, ticket })).statusCode).toBe(200);
+    expect((await get(id)).participant.state).toBe("waiting");
+    expect((await send("call.leave", { id, ticket })).statusCode).toBe(200);
+    expect((await get(id)).participant.state).toBe("leaving");
+    expect((await send("call.clear_transcript", { id, version: 1, confirm: true })).statusCode).toBe(200);
+    expect((await send("call.check_participant", { id, ticket })).statusCode).toBe(200);
+    expect(await get(id)).toMatchObject({ transcript: null, participant: { state: "preserved" } });
+    expect(demo.meetings.size).toBe(1);
+    const pair = await Promise.all(["abc-defg-hij", "xyz-efgh-ijk"].map(code => send("call.invite",
+      { ...request, url: "https://meet.google.com/" + code })));
+    expect(pair.map(r => r.statusCode).sort()).toEqual([200, 503]);
+    expect(pair.find(r => r.statusCode === 503)?.json().error).toBe("budget_exhausted");
+    expect(demo.meetings.size).toBe(2);
+    expect((await su.query("select invitations from call_bot_usage where tenant_id=$1", [T1])).rows[0].invitations).toBe(baseline + 2);
+  });
 });

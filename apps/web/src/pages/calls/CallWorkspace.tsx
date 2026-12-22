@@ -1,4 +1,4 @@
-import { parseTranscript, type CallTemplate } from "@terr/core/calls";
+import { isLive, parseTranscript, type CallParticipant, type CallTemplate } from "@terr/core/calls";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
@@ -8,6 +8,7 @@ import { ErrorState, Loading } from "../../ui/states.js";
 import { downloadBlob } from "../ExportCsv.js";
 import { WorkForm } from "../WorkForm.js";
 import { ConfigureAssistant, Dialog } from "./Assistant.js";
+import { InviteOmy, Participant } from "./Meeting.js";
 import { FollowUps, Summary } from "./Review.js";
 import { Transcript, sourceLabel, type LinkedTask, type ReviewActions } from "./Transcript.js";
 import { TranscriptEditor } from "./TranscriptEditor.js";
@@ -23,6 +24,7 @@ interface Call {
   downloadable: boolean;
   can_create_task: boolean;
   tasks: LinkedTask[];
+  participant: CallParticipant | null;
 }
 
 type Tab = "summary" | "transcript" | "followups";
@@ -56,6 +58,7 @@ function CallRecord({ call, initial, refresh }: { call: Call; initial: unknown; 
       });
     }
   }, [initial, location, navigate]);
+  const attending = isLive(call.participant?.state);
   const [tab, setTab] = useState<Tab>(initial === "transcript" || (!call.assistant && initial !== "assistant") ? "transcript" : "summary");
   const [source, setSource] = useState<{ revision: number; index?: number; speaker?: string }>();
   const currentSource = source?.revision === call.revision ? source : undefined;
@@ -152,6 +155,8 @@ function CallRecord({ call, initial, refresh }: { call: Call; initial: unknown; 
         {call.assistant && <RecordIcon name="next"/>}
       </button> : call.assistant && <small>Omy · {templates[call.assistant].label}</small>}
     </div>
+    {call.participant && <Participant key={call.participant.id} id={call.id}
+      participant={call.participant} editable={call.editable} refresh={refresh}/>}
     {!draft && !dialog && errorNote}
     {message && <p role="status" className="call-saved"><RecordIcon name="check"/>{message}</p>}
     {draft ? <TranscriptEditor original={draft.original} stale={draft.version !== call.version || !call.editable}
@@ -159,11 +164,15 @@ function CallRecord({ call, initial, refresh }: { call: Call; initial: unknown; 
       save={transcript => void change("call.save_transcript", draft.version, { transcript, consent: true },
         "Transcript saved.", call.assistant ? "summary" : "transcript")}/> :
       tab === "followups" ? <FollowUps key={call.revision} actions={actions} suggested={analysis?.actions}/> :
+      !turns.length && attending ? null :
       !turns.length ? <div className="call-empty">
         <span><RecordIcon name="voice"/></span>
         <div><h3>{call.assistant ? "Omy is ready for a transcript" : "No transcript yet"}</h3>
-          <p className="lede">{call.editable ? "Paste the conversation, import a TXT, VTT or SRT file, or start on-device captions." : "A call editor can add one."}</p></div>
-        {call.editable && <button className="button" disabled={busy} onClick={edit}><RecordIcon name="plus"/>Add transcript</button>}
+          <p className="lede">{call.editable ? "Invite Omy with a meeting link, or add a transcript from text, a file or live captions." : "A call editor can add one."}</p></div>
+        {call.editable && <div className="toolbar call-list-actions">
+          <InviteOmy target={{ id: call.id, version: call.version, assistant: call.assistant }} disabled={busy}/>
+          <button className="button" disabled={busy} onClick={edit}><RecordIcon name="plus"/>Add transcript</button>
+        </div>}
       </div> : tab === "transcript" ? <>
         <Transcript key={call.revision} source={currentSource?.index} selectedSpeaker={currentSource?.speaker} turns={turns} actions={actions}/>
         <div className="toolbar call-tools">
@@ -184,7 +193,7 @@ function CallRecord({ call, initial, refresh }: { call: Call; initial: unknown; 
           : "A call editor can add Omy to highlight key moments."}</p></div>
         <button className="quiet" onClick={() => select("transcript")}>View transcript</button>
       </div>}
-    {dialog?.kind === "assistant" && <ConfigureAssistant template={dialog.template} busy={busy} close={() => prompt()} error={errorNote}
+    {dialog?.kind === "assistant" && <ConfigureAssistant attending={attending} template={dialog.template} busy={busy} close={() => prompt()} error={errorNote}
       save={assistant => void change("call.assistant", dialog.version, { assistant }, !assistant ? "Omy removed." :
         dialog.template ? "Review template updated." : "Omy added.", assistant ? "summary" : "transcript")}/>}
     {dialog?.kind === "clear" && <Dialog title="Clear transcript?" close={() => prompt()}>

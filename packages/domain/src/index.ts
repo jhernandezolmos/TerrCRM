@@ -9,6 +9,8 @@ import { runtimeCommands } from "./pages/runtime.js";
 import { pageCommands } from "./pages/commands.js";
 import { libraryCommands } from "./pages/library.js";
 import { accountSpec } from "./accounts.js";
+import { meetingCommands } from "./meetings.js";
+export { meetingDeliveryRegistry } from "./meetings.js";
 import { callCommands } from "./calls.js";
 import { activityCommands } from "./activities.js";
 import { contactLinkCommands, contactSpec } from "./contacts.js";
@@ -76,7 +78,7 @@ export function domainRegistry(): CommandRegistry {
   const registry = new CommandRegistry();
   const defs: CommandDefinition[] = [];
   for (const spec of [accountSpec, contactSpec, dealSpec, customRecordSpec]) defs.push(...recordCommands(spec));
-  defs.push(...contactLinkCommands(), ...dealCommands(), ...pipelineCommands(), ...activityCommands(), ...callCommands(), ...taskCommands(), ...fieldCommands(), ...recordTypeCommands(), ...objectCommands(), ...recordLinkCommands(), ...languageCommands(), ...duplicateCommands(), ...importCommands(), ...semanticSearchCommands(), ...dsrCommands(), ...configCommands(), ...memberCommands(), ...accessCommands(), ...layoutCommands(), ...viewCommands(), ...reportCommands(), ...mailCalendarCommands(), ...attachmentCommands(), ...agendaCommands(), calendarFileCommand(), ...dataCommands(), ...lookupCommands(), ...proposalCommands(), ...aiPolicyCommands(), ...mcpTokenCommands(), schemaDescribeCommand());
+  defs.push(...contactLinkCommands(), ...dealCommands(), ...pipelineCommands(), ...activityCommands(), ...callCommands(), ...meetingCommands(), ...taskCommands(), ...fieldCommands(), ...recordTypeCommands(), ...objectCommands(), ...recordLinkCommands(), ...languageCommands(), ...duplicateCommands(), ...importCommands(), ...semanticSearchCommands(), ...dsrCommands(), ...configCommands(), ...memberCommands(), ...accessCommands(), ...layoutCommands(), ...viewCommands(), ...reportCommands(), ...mailCalendarCommands(), ...attachmentCommands(), ...agendaCommands(), calendarFileCommand(), ...dataCommands(), ...lookupCommands(), ...proposalCommands(), ...aiPolicyCommands(), ...mcpTokenCommands(), schemaDescribeCommand());
   defs.push(...workflowCommands(),...integrationCommands());
   defs.push(...pageCommands(), ...libraryCommands(), ...placementCommands(), ...runtimeCommands());
   for (const obj of SHAREABLE_OBJECTS) defs.push(...sharingCommands(obj));

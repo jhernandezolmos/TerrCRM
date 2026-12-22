@@ -104,7 +104,9 @@ function Item({kind,id}:{kind:WorkKind;id:string}){
     <div className="record-grid no-timeline">
       <article className="panel record-properties">
         <h2>Properties</h2>
-        <Properties row={row} object={kind} sections={layout.data?.layout?.sections}/>
+        {/* "done" means a logged activity. A participant may still be in the meeting. */}
+        <Properties row={kind==="activity"&&row.status==="done"&&(row.type==="call"||row.type==="meeting") ?
+          {...row,status:"Logged"} : row} object={kind} sections={layout.data?.layout?.sections}/>
       </article>
       <aside className="stack record-context">
         {mutable&&kind==="task"&&row.status!=null&&<form className="panel stack" onSubmit={e=>{

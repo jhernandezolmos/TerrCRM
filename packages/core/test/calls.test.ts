@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clockTime, parseTranscript, turnLimit } from "../src/calls.js";
+import { clockTime, meetingLink, parseTranscript, turnLimit } from "../src/calls.js";
 
 describe("transcript sources", () => {
   it("keeps Unicode names, handles optional times and preserves free text and action labels", () => {
@@ -46,5 +46,39 @@ describe("transcript sources", () => {
       expect(parseTranscript(raw).error).toBeTruthy();
     }
     expect(parseTranscript("Plain text with the wrong extension", "srt").error).toBeTruthy();
+  });
+});
+
+describe("attendee links", () => {
+  it("recognizes direct business links and retains only necessary meeting parameters", () => {
+    expect(meetingLink(" https://meet.google.com/abc-defg-hij?authuser=3&hs=123 ")).toEqual({
+      platform: "meet", url: "https://meet.google.com/abc-defg-hij",
+    });
+    expect(meetingLink("https://us02web.zoom.us/j/12345678901?from=desktop&pwd=sample.2")).toEqual({
+      platform: "zoom", url: "https://us02web.zoom.us/j/12345678901?pwd=sample.2",
+    });
+    for (const host of ["teams.microsoft.com", "teams.cloud.microsoft"]) {
+      const modern = "https://" + host + "/meet/123456789012?p=demo";
+      expect(meetingLink(modern)).toEqual({ platform: "teams", url: modern });
+      const base = "https://" + host + "/l/meetup-join/19%3ameeting_abc%40thread.v2/0";
+      const Tid = "00000000-0000-7000-8000-000000000001";
+      const old = base + "?context=" + encodeURIComponent(JSON.stringify({ Tid, extra: "unrelated" }));
+      const parsed = meetingLink(old)!;
+      expect(parsed.platform).toBe("teams");
+      expect(new URL(parsed.url).searchParams.get("context")).toBe(JSON.stringify({ Tid }));
+      expect(meetingLink(parsed.url)).toEqual(parsed);
+    }
+  });
+
+  it("rejects foreign sites, ambiguous forms, private addresses and privileged invite credentials", () => {
+    for (const value of [
+      "https://example.test/abc-defg-hij", "https://meet.google.com.attacker.test/abc-defg-hij",
+      "https://user@meet.google.com/abc-defg-hij", "http://meet.google.com/abc-defg-hij", "https://meet.google.com:9000/abc-defg-hij",
+      "https://meet.google.com/%2e%2e/abc-defg-hij", "https://meet.google.com/abc-defg-hij#extra",
+      "https://zoom.us/j/123456789?pwd=a&pwd=b", "https://zoom.us/s/123456789?zak=host",
+      "https://company.zoom.us/j/123456789?zak=host", "https://zoom.us/j/123456789?tk=attendee",
+      "https://127.0.0.1/j/1234567890", "https://teams.live.com/meet/123456789", "https://teams.microsoft.com/l/message/private",
+      "https://teams.microsoft.com/l/meetup-join/%/0", "https://meet.google.com/abc-defg-hij?" + "x".repeat(4096),
+    ]) expect(meetingLink(value), value).toBeNull();
   });
 });

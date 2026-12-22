@@ -15,7 +15,7 @@ type Session = {
   transcript: string | null; updated_at: Date | null; editable: boolean; downloadable: boolean;
 };
 
-async function access({ actor, db }: Access) {
+export async function access({ actor, db }: Access) {
   if (!actor.userId || actor.actorType !== "user" || actor.limit || actor.pageId || actor.workflow ||
     actor.integration || actor.proposalId || !can(actor, "activity", "read")) return null;
   const fields = await sensitivities(db, "activity");
@@ -32,7 +32,7 @@ const downloadable = `(case app.perm_rank('activity','export')
   when 3 then true when 2 then a.owner_id=app.user_id() or a.team_id=any(app.team_ids())
   when 1 then a.owner_id=app.user_id() else false end) is true`;
 
-async function session(ctx: Access, id: string, write = false) {
+export async function session(ctx: Access, id: string, write = false) {
   const rights = await access(ctx);
   if (!rights) throw new TerrError("forbidden", "Call access required.");
   const { rows } = await ctx.db.query<Session>(
@@ -50,13 +50,18 @@ function conflict() {
   return new TerrError("conflict", "This call has changed. Check the latest transcript before continuing.");
 }
 
-async function change(ctx: CommandContext, input: { id: string; version: number },
+export async function change(ctx: CommandContext, input: { id: string; version: number },
   patch: { assistant: CallTemplate | null } | { transcript: string | null }) {
   const current = await session(ctx, input.id, true);
   if (current.version !== input.version) throw conflict();
+  if ("assistant" in patch && !patch.assistant && (await ctx.db.query(
+    "select id from call_participants where call_id=$1 and meeting_key is not null", [input.id])).rows.length) {
+    throw new TerrError("conflict", "Ask Omy to leave the meeting before removing it.");
+  }
   const assistant = "assistant" in patch ? patch.assistant : current.assistant;
   const transcript = "transcript" in patch ? patch.transcript : current.transcript;
-  const revision = current.revision + (transcript !== current.transcript ? 1 : 0);
+  // Clearing even an empty call revokes outstanding transcript delivery.
+  const revision = current.revision + (transcript !== current.transcript || ("transcript" in patch && !transcript) ? 1 : 0);
   // Never delete the version on clear. A stale first save must not restore erased text.
   const values = [input.id, assistant, transcript, revision];
   const result = await ctx.db.query<{ id: string; version: number; revision: number }>(input.version === 0 ?
@@ -104,10 +109,11 @@ export function callCommands(): CommandDefinition[] {
       if (!rights) return { items: [] };
       const { rows } = await ctx.db.query(
         `select a.id,c.assistant is not null as attached,c.transcript is not null as transcribed,
+          (select p.state from call_participants p where p.call_id=a.id order by p.created_at desc,p.id desc limit 1) as participant,
           ($2 and app.can_edit('activity',a.id,a.owner_id,a.team_id)) is true as editable
          from activities a left join call_sessions c on (c.tenant_id,c.id)=(a.tenant_id,a.id)
          where a.id=any($1::uuid[]) and ${parent}`, [input.ids, rights.edit]);
-      return { items: rows };
+      return { items: rows.map(({participant, ...row}) => participant ? { ...row, participant } : row) };
     },
   });
   const get = defineCommand({
@@ -116,7 +122,9 @@ export function callCommands(): CommandDefinition[] {
     auditRead: true, auditResult: (r: Session) => ({ id: r.id, version: r.version }),
     handler: async (ctx, i) => {
       const row = await session(ctx, i.id);
-      return { ...row, ...await tasks(ctx, row) };
+      const { rows } = await ctx.db.query(
+        "select id,platform,state from call_participants where call_id=$1 order by created_at desc,id desc limit 1", [i.id]);
+      return { ...row, participant: rows[0] ?? null, ...await tasks(ctx, row) };
     },
   });
   const configure = defineCommand({

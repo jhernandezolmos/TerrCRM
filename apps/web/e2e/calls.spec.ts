@@ -293,3 +293,102 @@ test("a cited turn on a later page stays attached to its transcript revision", a
   await expect(area.locator(".chosen")).toHaveCount(0);
   await expect(area.getByText("61–65 of 65")).toHaveCount(0);
 });
+
+test("invite a visible meeting guest, follow its admission and receive cited captions after leaving", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto("/calendar/meetings");
+  await page.getByRole("button", { name: "Invite Omy" }).click();
+  const dialog = page.getByRole("dialog", { name: "Invite Omy to a meeting" });
+  await dialog.getByLabel("Subject", { exact: true }).fill("Harbor workshop planning");
+  const url = dialog.getByLabel("Meeting link", { exact: true });
+  const invite = dialog.getByRole("button", { name: "Invite now" });
+  await url.fill("https://meet.google.com.example.test/no");
+  await expect(invite).toBeDisabled();
+  await url.fill("https://us02web.zoom.us/j/98765432101?pwd=fictional");
+  await expect(dialog.getByText(/Zoom · Admit/)).toBeVisible();
+  await expect(invite).toBeDisabled();
+  const agreement = dialog.getByRole("checkbox");
+  await agreement.check();
+  await url.fill("https://teams.microsoft.com/meet/123456789012?p=fictional");
+  await expect(agreement).not.toBeChecked();
+  await expect(dialog.getByText(/Microsoft Teams · Admit/)).toBeVisible();
+  await url.fill("https://meet.google.com/abc-defg-hij");
+  await dialog.getByLabel("Spoken language").selectOption("en");
+  await dialog.getByLabel("Review template").selectOption("discovery");
+  await agreement.check();
+  await layout(page, "bot-invite");
+  const requested = page.waitForResponse(r => r.url().endsWith("/commands/call.invite"));
+  await invite.click();
+  const response = await requested;
+  expect(response.status()).toBe(200);
+  expect(await response.text()).not.toContain("meet.google.com");
+  const { id } = (await response.json()).result;
+  await expect(page).toHaveURL(new RegExp("/work/activity/" + id + "$"));
+  const area = workspace(page);
+  await expect(area.getByText(/Google Meet · Joining meeting/)).toBeVisible();
+  await expect(area.getByRole("button", { name: "Invite Omy" })).toHaveCount(0);
+  const check = area.getByRole("button", { name: "Check status" });
+  await check.click();
+  await expect(area.getByText(/In the waiting room/)).toBeVisible();
+  await layout(page, "bot-waiting");
+  await page.reload();
+  await check.click();
+  await expect(area.getByText(/Google Meet · In the meeting/)).toBeVisible();
+  await layout(page, "bot-admitted");
+  await area.getByRole("button", { name: "Ask Omy to leave" }).click();
+  await page.getByRole("button", { name: "Leave now" }).click();
+  await expect(area.getByText(/Leaving meeting/)).toBeVisible();
+  await check.click();
+  await expect(area.getByRole("region", { name: "Decisions" })).toContainText("We agreed to pilot");
+  await area.getByRole("button", { name: /Show source at 00:35/ }).click();
+  await expect(area.getByRole("article", { name: "00:35 · Nora" })).toBeFocused();
+  await area.getByRole("button", { name: /Follow-ups/ }).click();
+  await expect(area.getByRole("button", { name: /Create task from 00:48/ })).toBeVisible();
+  await page.getByRole("link", { name: /Back to meetings/ }).click();
+  await expect(page.getByRole("article").filter({ hasText: "Harbor workshop planning" })
+    .getByRole("link", { name: "Transcript" })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("abc-defg-hij");
+});
+
+test("invite Omy on an existing call without overwriting an earlier transcript", async ({ page }) => {
+  const id = await fixture(page, "Warehouse review");
+  await page.goto("/work/activity/" + id);
+  const area = workspace(page);
+  await area.getByRole("button", { name: "Invite Omy" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Subject", { exact: true })).toHaveCount(0);
+  await dialog.getByLabel("Meeting link", { exact: true }).fill("https://zoom.us/j/98765432101?pwd=demo");
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByRole("button", { name: "Invite now" }).click();
+  await expect(area.getByText(/Zoom · Joining meeting/)).toBeVisible();
+  await area.getByRole("button", { name: /Omy · General/ }).click();
+  await expect(page.getByRole("button", { name: "Remove Omy" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  const save = await postCommand(page.request, "call.save_transcript", {
+    id, version: 1, transcript: "Eli: This is my corrected transcript.", consent: true,
+  });
+  expect(save.ok()).toBe(true);
+  await area.getByRole("button", { name: "Ask Omy to leave" }).click();
+  await page.getByRole("button", { name: "Leave now" }).click();
+  await expect(area.getByText(/Leaving meeting/)).toBeVisible();
+  await area.getByRole("button", { name: "Check status" }).click();
+  await expect(area.getByText(/Your edits were kept/)).toBeVisible();
+  await expect(area.getByRole("article")).toContainText("This is my corrected transcript.");
+  await expect(area.getByRole("button", { name: "Invite Omy" })).toHaveCount(0);
+});
+
+test("an unconfigured workspace explains setup and still allows local transcripts", async ({ page }) => {
+  await page.route("**/api/commands/call.meeting_options", route =>
+    route.fulfill({ json: { status: "executed", result: { enabled: false } } }));
+  const id = await fixture(page, "Local review");
+  await page.goto("/work/activity/" + id);
+  const area = workspace(page);
+  await area.getByRole("button", { name: "Invite Omy" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Meeting invitations are off")).toBeVisible();
+  await expect(dialog.getByLabel("Meeting link")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Invite now" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await area.getByRole("button", { name: "Add transcript" }).click();
+  await expect(area.getByLabel("Transcript text")).toBeEditable();
+});

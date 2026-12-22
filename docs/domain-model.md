@@ -101,6 +101,11 @@ Everything that happened or was written about a record.
   `call_sessions` holds the optional review template and transcript under the activity’s composite key.
   Direct activity and field access are required. The timeline, search index and activity body omit this text.
   `call_followups` links reviewed tasks to the activity and source turn for the current transcript revision.
+- **Meeting guest** (D46, migration 0040). `call_participants` tracks the invitation, status and
+  original transcript revision. A keyed fingerprint enforces one active reservation per room and
+  tenant. The raw meeting link stays out of CRM storage. `call_bot_usage` stores the per-tenant
+  count for a UTC date. The ordinary activity status describes whether the item has been logged.
+  The participant status describes attendance.
 
 ### 4.6 `tasks` [plan]
 `subject` (required), `description`, `due_date`, `due_time` (null), `priority` (`low | normal | high`),

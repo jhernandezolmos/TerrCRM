@@ -1,5 +1,6 @@
 // Match the design kit's 24-unit stroke icons. Adjacent text supplies the name.
 const paths = {
+  video: "M3 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM15 10l7-4v12l-7-4",
   voice: "M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4",
   omy: "M10 4c1 6 2 7 8 8-6 1-7 2-8 8-1-6-2-7-8-8 6-1 7-2 8-8Zm9-2v5m-2.5-2.5h5M19 16v5m-2.5-2.5h5",
   mic: "M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 10v2a7 7 0 0 0 14 0v-2m-7 9v3m-3 0h6",
