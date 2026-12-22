@@ -1061,3 +1061,22 @@ export const pageLibraries=pgTable("page_libraries",{
   tenantId:uuid("tenant_id").notNull(),id:uuid("id").notNull(),settings:jsonb("settings").notNull(),
   version:integer("version").notNull().default(1),updatedAt:ts("updated_at").notNull().defaultNow()
 }, t=>[primaryKey({columns:[t.tenantId,t.id]})]);
+
+// 0039 Call assistance is kept out of the activity timeline and full-text index.
+export const callSessions = pgTable("call_sessions", {
+  tenantId: uuid("tenant_id").notNull(),
+  id: uuid("id").notNull(),
+  assistant: text("assistant", { enum: ["general", "discovery", "support"] }),
+  transcript: text("transcript"),
+  revision: integer("revision").notNull().default(0),
+  version: integer("version").notNull().default(1),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.tenantId, t.id] })]);
+
+export const callFollowups = pgTable("call_followups", {
+  tenantId: uuid("tenant_id").notNull(),
+  id: uuid("id").notNull(),
+  callId: uuid("call_id").notNull(),
+  revision: integer("revision").notNull(),
+  turn: integer("turn").notNull(),
+}, t => [primaryKey({ columns: [t.tenantId, t.id] })]);

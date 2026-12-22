@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { read } from "../api.js";
@@ -42,6 +42,19 @@ function Tasks({ canUpdate }: { canUpdate: boolean }) {
   </section>;
 }
 
+interface CallStatus { id: string; attached: boolean; transcribed: boolean; editable: boolean }
+
+function CallLinks({ status, text, calendar }: { status: CallStatus; text: string; calendar: string }) {
+  const to = recordPath("activity", status.id);
+  const state = { calendar, searchText: text };
+  return <div className="call-links">
+    {(status.attached || status.editable) && <Link to={to} state={{ ...state, callSection: status.attached ? "summary" : "assistant" }}>
+      <RecordIcon name="omy"/>{status.attached ? "Omy added" : "Add Omy"}</Link>}
+    {(status.transcribed || status.editable) && <Link to={to} state={{ ...state, callSection: "transcript" }}>
+      <RecordIcon name="voice"/>{status.transcribed ? "Transcript" : "Add transcript"}</Link>}
+  </div>;
+}
+
 function Activities({ type, label }: { type: "note" | "call" | "meeting"; label: string }) {
   const location = useLocation();
   const [params, setParams] = useSearchParams();
@@ -60,6 +73,19 @@ function Activities({ type, label }: { type: "note" | "call" | "meeting"; label:
     getNextPageParam: page => page.next,
   });
   const items = result.data?.pages.flatMap(page => page.items) ?? [];
+  const ids = items.map(r => r.id);
+  const statuses = useQuery({
+    queryKey: ["call-status", ids],
+    enabled: type !== "note" && ids.length > 0 && text.trim() === q,
+    queryFn: async () => {
+      const byId = new Map<string, CallStatus>();
+      for (let i = 0; i < ids.length; i += 200) {
+        const batch = await read<{items:CallStatus[]}>("call.status", { ids: ids.slice(i, i + 200) });
+        for (const item of batch.items) byId.set(item.id, item);
+      }
+      return byId;
+    },
+  });
   return <section className="panel stack" aria-label={label + " list"}>
     <div className="toolbar work-filters">
       <input type="search" aria-label={"Search " + label.toLowerCase()} placeholder="Search subject or notes"
@@ -84,6 +110,8 @@ function Activities({ type, label }: { type: "note" | "call" | "meeting"; label:
           {!!row.direction && <small>{labelOf(String(row.direction))}</small>}
           {row.duration_minutes != null && <small>{Number(row.duration_minutes)} min</small>}
           {!!row.outcome && <small>{String(row.outcome)}</small>}
+          {type !== "note" && statuses.data?.has(row.id) && <CallLinks status={statuses.data.get(row.id)!}
+            text={text} calendar={location.pathname + location.search}/>}
         </div>
       </article>)}</div>}
     {result.hasNextPage && <button className="quiet" disabled={result.isFetchingNextPage} onClick={() => void result.fetchNextPage()}>
@@ -107,7 +135,7 @@ function ListPage({ view, permissions }: { view: ReturnType<typeof workLists>[nu
   const today = new URLSearchParams(search).get("period") === "today";
   return <section className="stack record-list work-list">
     <header className="toolbar list-heading">
-      <h1><span className="object-symbol"><RecordIcon name={kind === "task" ? "task" : "note"}/></span>{view.label}</h1>
+      <h1><span className="object-symbol"><RecordIcon name={kind === "task" ? "task" : view.type === "call" ? "phone" : view.type === "meeting" ? "date" : "note"}/></span>{view.label}</h1>
       {allowedAction(permissions, kind, "create") && <button className="button" disabled={creating}
         onClick={() => { setCreating(true); setSaved(undefined); }}><RecordIcon name="plus"/>{view.action}</button>}
     </header>

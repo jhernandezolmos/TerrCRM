@@ -97,6 +97,10 @@ Everything that happened or was written about a record.
   contact and a deal at once [D16]. Visibility: a user sees an activity if they can read **any** linked record
   (RLS `exists` over links) [D16; performance measured in B11].
 - `language`: detected or set, used for search configuration and for Omy.
+- **[Call transcripts](calls.md)** (D45, migration 0039) belong to a completed call or meeting.
+  `call_sessions` holds the optional review template and transcript under the activity’s composite key.
+  Direct activity and field access are required. The timeline, search index and activity body omit this text.
+  `call_followups` links reviewed tasks to the activity and source turn for the current transcript revision.
 
 ### 4.6 `tasks` [plan]
 `subject` (required), `description`, `due_date`, `due_time` (null), `priority` (`low | normal | high`),

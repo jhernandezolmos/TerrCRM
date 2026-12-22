@@ -257,6 +257,13 @@ export function recordCommands(spec: RecordSpec): CommandDefinition[] {
     rbacAction: "create",
     input: createInput,
     defaultPolicy: "propose",
+    // The same write rules apply on initial entry and edits, including nested
+    // creates (e.g. a call follow-up). Link inputs and duplicate confirmation
+    // are command options. Custom keys remain fields even if names coincide.
+    touchedFields: raw => [
+      ...changedFields(raw).filter(key => !Object.hasOwn(spec.createExtras ?? {}, key)),
+      ...Object.keys(raw.custom ?? {}),
+    ],
     handler: async ({ actor, db }, raw) => {
       const obj = objectOf(raw);
       try {

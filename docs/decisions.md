@@ -729,6 +729,20 @@ page visibility and discard inaccessible references from responses, including pe
 entries and events carry the operation or counts without names or contents. Erasure advances the version
 to prevent a stale edit from repopulating a cleared library. No additional MCP tools.
 
+## D45 — 2026-12-20 — Human-controlled call transcripts and local Omy review
+
+Implementation choice for review. A person can attach Omy to a call or meeting and choose a review
+template. Browser rules select verbatim excerpts and link them to the transcript. A person reviews
+each task before normal task creation. This path grants no tools to an external principal, uses no
+language model and has no conferencing provider. Live captions require participant agreement and
+local speech recognition. A dedicated window can request one source, a microphone or a selected tab.
+
+The timeline can be visible through any linked record. That reach is too broad for verbatim speech.
+Migration 0039 stores transcripts separately under forced RLS, direct activity access and body field
+rules. Versioned writes prevent lost edits. A transcript revision keeps citations from pointing to
+different words after a correction. Call audit and event metadata omit speech. See [calls.md](calls.md)
+for the access rules, review workflow and limits.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

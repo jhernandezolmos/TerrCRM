@@ -7,6 +7,12 @@
     "dist"
   ],
   "exports": {
+    "./calls": {
+      "@terr/source": "./src/calls.ts",
+      "browser": "./src/calls.ts",
+      "types": "./dist/calls.d.ts",
+      "default": "./dist/calls.js"
+    },
     ".": {
       "@terr/source": "./src/index.ts",
       "types": "./dist/index.d.ts",

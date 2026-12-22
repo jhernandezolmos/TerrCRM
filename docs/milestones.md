@@ -2,6 +2,10 @@
 
 Order: J0 → A0 → A → A.5 → B → C → D → E → P → S (= MVP). Stop after each for Juan's review.
 
+D follow-up (2026-12-20) — [Calls and meetings](calls.md) support adding Omy, reviewing cited highlights, searching speaker turns and linking reviewed tasks. Migration 0039 isolates transcripts from the timeline. Live caption tests use simulated microphone and tab audio. Real audio capture is NOT VERIFIED (D45).
+
+Field permissions (2026-12-20) — Standard and custom record creation now checks supplied fields for edit access just like updates. This covers the nested activity and task writes from call review.
+
 P follow-up (2026-12-20) — Moving a single selected item shows its current folder and lets you choose Unfiled, just like the folder button on the item.
 
 P follow-up (2026-12-20) — [Pages libraries](pages.md) support private folders, favorites, bulk moves, search, filters, sorting and duplicate drafts. Migration 0038 stores one versioned library per workspace member. Personal export and erasure cover these preferences (D44).

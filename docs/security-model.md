@@ -145,6 +145,14 @@ Pages, widgets and actions (`docs/pages.md`) are a shareable object (`page`): sh
 apply, `approve` = publish and place. A placed widget shows only to people who can read both the record and the widget. Page code reads and writes only through the bridge, **as the viewer**, so every rule here applies to what a
 page shows; restricted fields are never returned to pages.
 
+### 2.6b Call transcripts (D45)
+
+Verbatim speech is separate from the activity timeline. A person needs direct activity access through
+the activity’s scope or sharing defaults, plus visibility of type, status and body. Linking another
+record does not grant transcript access. Editing requires activity update and body edit access. A
+download also checks activity export scope. Task links require visibility of both the transcript and
+the task. [Call assistance](calls.md) uses local browser rules with no external agent access.
+
 ### 2.7 AI clients and agents
 Effective rights of an MCP call or Omy step:
 **(user's role ∪ sets) ∩ OAuth client scope / agent role ∩ MCP tool profile ∩ field sensitivity**.
