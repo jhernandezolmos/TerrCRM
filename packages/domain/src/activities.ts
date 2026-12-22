@@ -39,7 +39,19 @@ export const activitySpec: RecordSpec = {
 };
 
 export function activityCommands(): CommandDefinition[] {
-  const [create, ...rest] = recordCommands(activitySpec);
+  const [create, ...generic] = recordCommands(activitySpec);
+  // Keep the controls for asking a live guest to leave reachable. Lock
+  // the same activity as an invitation before testing its reservation.
+  const rest = generic.map((def): CommandDefinition => def.name !== "activity.delete" ? def : {
+    ...def, handler: async (ctx, input) => {
+      const { id } = input as { id: string };
+      await ctx.db.query("select id from activities where id=$1 and deleted_at is null for update", [id]);
+      if ((await ctx.db.query("select 1 from call_participants where call_id=$1 and meeting_key is not null", [id])).rows.length) {
+        throw new TerrError("conflict", "Ask Omy to leave and wait for processing to finish before deleting this activity.");
+      }
+      return def.handler(ctx, input);
+    },
+  });
   const done = { ...create!, name: "activity.create" };
 
   /** Omy's drafts: `auto` by default (drafts change nothing outside Terr; a human completes them). */

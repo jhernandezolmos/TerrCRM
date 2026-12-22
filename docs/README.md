@@ -9,6 +9,7 @@
 | [architecture.md](architecture.md) | Components, data flow, security model | the design changes |
 | [security-model.md](security-model.md) | Roles, permission sets, sharing, field rules, record types (D5) | the access model changes |
 | [domain-model.md](domain-model.md) | CRM objects, fields, relationships, languages, import, search: the milestone B spec (D10) | the data model changes |
+| [calls.md](calls.md) | Invite Omy to an online meeting, capture or import a transcript and create reviewed tasks (D45, D46) | call assistance or transcript access changes |
 | [tenancy-and-sandboxes.md](tenancy-and-sandboxes.md) | Tenants, per-company configuration, starter templates, sandboxes, change sets, platform operator (D11) | tenancy or sandboxes change |
 | [pages.md](pages.md) | Terr Pages: AI-drafted pages, widgets and actions with live data, human publish (D6, D8) | the Pages design changes |
 | [workflows-and-integrations.md](workflows-and-integrations.md) | Milestone W workflows, integrations and mapping checks (D42) | Work items or delivery scope change |

@@ -202,6 +202,8 @@ describe("account.get / list", () => {
     const asRep = await result(REP_A, "account.get", { id: acc.id });
     expect(asRep).toMatchObject({ name: "Taxed" });
     expect(asRep).not.toHaveProperty("vat_id");
+    await expect(run(REP_A, "account.create", { name: "Restricted tax field", vat_id: "DE123456789" }))
+      .rejects.toMatchObject({ code: "forbidden", details: ["vat_id"] });
   });
 
   it("pages with a cursor and filters by owner", async () => {

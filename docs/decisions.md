@@ -729,6 +729,35 @@ page visibility and discard inaccessible references from responses, including pe
 entries and events carry the operation or counts without names or contents. Erasure advances the version
 to prevent a stale edit from repopulating a cleared library. No additional MCP tools.
 
+## D45 — 2026-12-20 — Human-controlled call transcripts and local Omy review
+
+Implementation choice for review. A person can attach Omy to a call or meeting and choose a review
+template. Browser rules select verbatim excerpts and link them to the transcript. A person reviews
+each task before normal task creation. This path grants no tools to an external principal, uses no
+language model and has no conferencing provider. Live captions require participant agreement and
+local speech recognition. A dedicated window can request one source, a microphone or a selected tab.
+
+The timeline can be visible through any linked record. That reach is too broad for verbatim speech.
+Migration 0039 stores transcripts separately under forced RLS, direct activity access and body field
+rules. Versioned writes prevent lost edits. A transcript revision keeps citations from pointing to
+different words after a correction. Call audit and event metadata omit speech. See [calls.md](calls.md)
+for the access rules, review workflow and limits.
+
+## D46 — 2026-12-22 — Opt-in meeting participant
+
+Juan asked for a visible guest that can join a Google Meet, Zoom or Microsoft Teams link. The
+implementation uses the Recall.ai EU bot API and native meeting captions. Provider selection is
+for review. Enabling a live workspace requires approval of the provider, agreement, data use and
+spend. GitHub changes and test runs use fictional data and no vendor account.
+
+**Invite Omy** is an explicit, immediate action with participant agreement. **Add Omy** still works
+locally (D45). One human command reserves an invitation and consumes one daily allowance before
+a single provider request. A workspace allowlist, finite usage limits, a public HTTPS callback and
+signed events are required for normal operation. Losing the join response triggers no automatic
+retry. The guest has no CRM tools. Only a private command may deliver the final text, subject to
+current record rights and a transcript revision check. See [calls.md](calls.md) for provider data,
+retention, limits and recovery.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

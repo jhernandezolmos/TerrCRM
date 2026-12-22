@@ -10,5 +10,5 @@ export default defineConfig({
     port: 5173,
     proxy: Object.fromEntries(["/api", "/auth", "/me", "/oauth", "/mcp", "/.well-known", "/healthz", "/readyz"].map((p) => [p, api])),
   },
-  build: { sourcemap: false },
+  build: { sourcemap: false, rolldownOptions: { input: { crm: "index.html", captions: "captions.html" } } },
 });

@@ -8,6 +8,8 @@ import type { Row } from "./pages/record-data.js";
 function affects(commandName: string, key: string) {
   const [object, action] = commandName.split(".");
   if (key==="global-search"||key==="work-item"||key==="work-links") return true;
+  if (object==="call") return (action==="follow_up" ? ["call","task","reminders","home-tasks","agenda"] : ["activity","agenda","call-status"]).includes(key);
+  if (key==="call"||key==="call-status") return ["activity","task","access","member","field","proposal"].includes(object??"");
   if (object==="attachment") return key==="attachments";
   if (key==="attachments"&&["share","unshare","update","remove"].includes(action??""))return true;
   if (object==="dashboard") return key==="dashboard";

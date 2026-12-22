@@ -1,4 +1,5 @@
 import type { ExecuteOptions, CommandOutcome } from "./execute.js";
+import type { MeetingAction } from "../calls.js";
 import type { MailCalendarService } from "../mail-calendar.js";
 import type { z } from "zod";
 import type { ActorContext, RbacAction } from "../context.js";
@@ -27,6 +28,13 @@ export interface Queryable {
 /** Services a handler may need besides the database (absent when the deployment has none). */
 export interface CommandServices {
   mailCalendar?: MailCalendarService;
+  /** Request-scoped. The API sends the reserved instruction only AFTER commit. */
+  meetingBot?: {
+    enabled(tenantId: string): boolean;
+    fingerprint(tenantId: string, url: string): Buffer;
+    checkBudget(invitations: number): void;
+    defer(action: MeetingAction): void;
+  };
   /** API seals the credential or upload. Only the internal runner needs to open it. */
   sealInbound?(value:string,context:string):string;
   openInbound?(value:string,context:string):string;

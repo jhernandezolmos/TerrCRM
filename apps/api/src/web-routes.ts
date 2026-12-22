@@ -29,13 +29,19 @@ export const WEB_CSP = [
   "frame-ancestors 'none'",
 ].join("; ");
 
-function securityHeaders(reply: FastifyReply, csp: string): void {
+function securityHeaders(reply: FastifyReply, csp: string, captions = false): void {
   reply.header("content-security-policy", csp);
   reply.header("x-content-type-options", "nosniff");
   // same-origin, not no-referrer: with no-referrer browsers post forms with `Origin: null` (see the Caddyfile).
   reply.header("referrer-policy", "same-origin");
   reply.header("cross-origin-opener-policy", "same-origin");
-  reply.header("permissions-policy", "camera=(), microphone=(), geolocation=(), payment=()");
+  const source = captions ? (reply.request.url === "/captions.html?source=tab" ? "tab" : "mic") : null;
+  reply.header("permissions-policy", [
+    "camera=()", "geolocation=()", "payment=()",
+    source === "mic" ? "microphone=(self)" : "microphone=()",
+    source === "tab" ? "display-capture=(self)" : "display-capture=()",
+    captions ? "on-device-speech-recognition=(self)" : "on-device-speech-recognition=()",
+  ].join(", "));
 }
 
 export function isApiPath(url: string): boolean {
@@ -67,7 +73,10 @@ export async function webRoutes(app: FastifyInstance, { webDir, pagesOrigin, crm
     serveDotFiles: false,
     // @fastify/static 11 hands over the Fastify reply.
     setHeaders: (reply: FastifyReply, path: string) => {
-      securityHeaders(reply,csp);
+      // Captions can request either a tab or a microphone, never both.
+      // It has no network connection to the API or any speech service.
+      const captions = path === join(root, "captions.html");
+      securityHeaders(reply, captions ? WEB_CSP.replace("connect-src 'self'", "connect-src 'none'") + "; frame-src 'none'" : csp, captions);
       // Vite puts a content hash in every asset name: cache those for a year; pages are checked each time.
       reply.header("cache-control", path.startsWith(join(root, "assets")) ? "public, max-age=31536000, immutable" : "no-cache");
     },

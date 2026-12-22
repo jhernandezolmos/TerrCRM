@@ -1,9 +1,10 @@
+import { CallWorkspace } from "./calls/CallWorkspace.js";
 import { Manual } from "./workflows/Manual.js";
 import { adminAccess } from "../ui/adminAccess.js";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link,useLocation,useParams } from "react-router";
-import { read,describeError } from "../api.js";
+import { ApiError,read,describeError } from "../api.js";
 import { useAccess } from "../session.js";
 import { useWrite } from "../write.js";
 import { ErrorState,Loading } from "../ui/states.js";
@@ -72,8 +73,10 @@ function Item({kind,id}:{kind:WorkKind;id:string}){
   const result=useQuery({queryKey:["work-item",kind,id],queryFn:()=>read<Row>(kind+".get",{id})});
   const {save,busy,feedback}=useWrite();
   const layout=useLayout(kind,String(result.data?.record_type_id??""),!!result.data);
-  if(result.isError)return <ErrorState error={result.error}/>;
-  if(result.isPending||layout.isPending)return <Loading/>;
+  // A transient background refresh must not unmount an unsaved transcript.
+  const interrupted=result.isError&&result.error instanceof ApiError&&["network","unavailable","rate_limited","server"].includes(result.error.kind);
+  if(result.isError&&(!result.data||!interrupted))return <ErrorState error={result.error}/>;
+  if(!result.data||layout.isPending)return <Loading/>;
   const row=result.data;
   const mutable=may("update")&&!editing;
   return <section className="stack record-detail work-item">
@@ -82,7 +85,7 @@ function Item({kind,id}:{kind:WorkKind;id:string}){
     <header className="panel record-heading">
       <div className="record-intro">
         <div className="record-identity">
-          <span className="object-symbol"><RecordIcon name={kind==="task"?"task":"note"}/></span>
+          <span className="object-symbol"><RecordIcon name={kind==="task"?"task":row.type==="call"?"phone":row.type==="meeting"?"date":"note"}/></span>
           <div><p className="eyebrow">{labelOf(String(row.type??kind))}</p><h1>{String(row.subject||labelOf(String(row.type||kind)))}</h1></div>
         </div>
         <div className="toolbar record-actions">
@@ -92,12 +95,18 @@ function Item({kind,id}:{kind:WorkKind;id:string}){
         </div>
       </div>
     </header>
+    {interrupted&&<p role="alert">Couldn’t refresh the record. Check your connection before saving.
+      <button className="quiet" onClick={()=>void result.refetch()}>Retry</button></p>}
     {editing&&<WorkForm row={row} kind={kind} onClose={()=>setEditing(false)} onSaved={()=>setEditing(false)}/>}
+    {kind==="activity"&&row.status==="done"&&(row.type==="call"||row.type==="meeting")&&
+      <CallWorkspace id={id} initial={state?.callSection}/>}
     {layout.isError&&<ErrorState error={layout.error}/>}
     <div className="record-grid no-timeline">
       <article className="panel record-properties">
         <h2>Properties</h2>
-        <Properties row={row} object={kind} sections={layout.data?.layout?.sections}/>
+        {/* "done" means a logged activity. A participant may still be in the meeting. */}
+        <Properties row={kind==="activity"&&row.status==="done"&&(row.type==="call"||row.type==="meeting") ?
+          {...row,status:"Logged"} : row} object={kind} sections={layout.data?.layout?.sections}/>
       </article>
       <aside className="stack record-context">
         {mutable&&kind==="task"&&row.status!=null&&<form className="panel stack" onSubmit={e=>{

@@ -22,6 +22,7 @@ import { createMailCalendar } from "../src/mail-calendar.js";
 import { loadConfig } from "../src/config.js";
 import { processWorkflowRuns } from "../../worker/src/workflows.js";
 import { processImportJobs } from "../../worker/src/imports.js";
+import { meetingFixture } from "./meeting-fixture.js";
 import { buildServer } from "../src/server.js";
 
 const adminUrl = process.env.TERR_TEST_DATABASE_URL;
@@ -131,6 +132,7 @@ const server = await buildServer({
   config: loadConfig({ TERR_PUBLIC_URL: ORIGIN, TERR_PAGES_ORIGIN:pagesOrigin, TERR_WEB_DIR: resolve(webDir, "dist") }),
   auth,
   pool: app,
+  meetings: { provider: meetingFixture(TENANT).provider, system },
   registry: domainRegistry(),
   // Several people sign in from one address within a minute; the default limit (5) would refuse the sixth call.
   authRate: { perMinute: 120, burst: 60 },

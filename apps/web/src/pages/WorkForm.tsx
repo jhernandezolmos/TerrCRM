@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRef,useState,type FormEvent } from "react";
 import { read } from "../api.js";
+import { useAccess } from "../session.js";
+import { AddAssistant } from "./calls/Assistant.js";
 import { useWrite } from "../write.js";
 import { ErrorState,Loading } from "../ui/states.js";
 import { Lookup } from "./Lookup.js";
 import { RecordFields,customPatch,useDescription } from "./RecordFields.js";
-import { labelOf,type Definition,type Row } from "./record-data.js";
+import { allowedAction,labelOf,type Definition,type Row } from "./record-data.js";
 
 export type WorkKind="task"|"activity";
 export interface RecordLink {object_type:string;record_id:string}
@@ -40,10 +42,12 @@ function localTime(value:unknown){
 }
 export interface WorkDraft {subject:string;occurred_at?:string;duration_minutes?:number}
 interface Props {
+  fromCall?:{id:string;version:number;turn:number};
   draft?:WorkDraft;sample?:boolean;activityType?:"note"|"call"|"meeting";
   kind:WorkKind;row?:Row;day?:string;linked?:RecordLink;onClose:()=>void;onSaved:(row:Row)=>void;
 }
-export function WorkForm({kind,row,day,linked,onClose,onSaved,draft,sample,activityType}:Props){
+export function WorkForm({kind,row,day,linked,onClose,onSaved,draft,sample,activityType,fromCall}:Props){
+  const access=useAccess();
   const {busy,feedback,save}=useWrite();
   const [initial]=useState(row);
   const [type,setType]=useState(String(initial?.type??activityType??"meeting"));
@@ -81,6 +85,10 @@ export function WorkForm({kind,row,day,linked,onClose,onSaved,draft,sample,activ
     const custom=customPatch(schema,data,touched.current);
     if(Object.keys(custom).length)patch.custom=custom;
     if(!Object.keys(patch).length)return setWarning("Change a field before saving.");
+    if(!initial&&task&&fromCall)return void save("call.follow_up",{...fromCall,task:patch},onSaved);
+    if(!initial&&!task&&type!=="note"&&data.has("assistant")){
+      return void save("call.log",{activity:patch,assistant:data.get("assistant")},onSaved);
+    }
     void save(kind+(initial?".update":".create"),{...patch,...(initial?{id:initial.id,version:initial.version}:{})},onSaved);
   }
   return <form className="panel stack record-editor work-form" onSubmit={submit} onChange={e=>{
@@ -111,6 +119,9 @@ export function WorkForm({kind,row,day,linked,onClose,onSaved,draft,sample,activ
       {!task&&type!=="note"&&writable("outcome")&&<label>Outcome<input name="outcome" maxLength={200} defaultValue={text("outcome")}/></label>}
       {writable(body)&&<label className="full-field">{task?"Description":"Notes"}<textarea name={body} maxLength={task?10000:100000} defaultValue={text(body)}/></label>}
     </div>
+    {!sample&&!initial&&!task&&type!=="note"&&writable("body")&&access.state==="ready"&&
+      allowedAction(access.me.permissions,"activity","update")&&<AddAssistant/>}
+    {fromCall&&<p className="lede">Review the wording before saving. Anyone with access to the task can see its subject and description.</p>}
     {!sample&&!initial&&!linked&&<LinkFields/>}
     {linked&&<p className="lede">This item will be visible to people with access to the linked record.</p>}
     {!sample&&<RecordFields description={schema} values={(initial?.custom??{}) as Record<string,unknown>} typeId={text("record_type_id")} creating={!initial}/>}

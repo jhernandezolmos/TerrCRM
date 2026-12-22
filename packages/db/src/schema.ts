@@ -1061,3 +1061,35 @@ export const pageLibraries=pgTable("page_libraries",{
   tenantId:uuid("tenant_id").notNull(),id:uuid("id").notNull(),settings:jsonb("settings").notNull(),
   version:integer("version").notNull().default(1),updatedAt:ts("updated_at").notNull().defaultNow()
 }, t=>[primaryKey({columns:[t.tenantId,t.id]})]);
+
+// 0039 Call assistance is kept out of the activity timeline and full-text index.
+export const callSessions = pgTable("call_sessions", {
+  tenantId: uuid("tenant_id").notNull(),
+  id: uuid("id").notNull(),
+  assistant: text("assistant", { enum: ["general", "discovery", "support"] }),
+  transcript: text("transcript"),
+  revision: integer("revision").notNull().default(0),
+  version: integer("version").notNull().default(1),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.tenantId, t.id] })]);
+
+export const callFollowups = pgTable("call_followups", {
+  tenantId: uuid("tenant_id").notNull(),
+  id: uuid("id").notNull(),
+  callId: uuid("call_id").notNull(),
+  revision: integer("revision").notNull(),
+  turn: integer("turn").notNull(),
+}, t => [primaryKey({ columns: [t.tenantId, t.id] })]);
+
+// 0040 Opt-in meeting participant reservations and daily invitation limit.
+export const callParticipants = pgTable("call_participants", {
+  tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull(), callId: uuid("call_id").notNull(),
+  createdBy: uuid("created_by").notNull(), createdAt: ts("created_at").notNull().defaultNow(),
+  revision: integer("revision").notNull(), platform: text("platform").notNull(),
+  meetingKey: bytea("meeting_key"), botId: uuid("bot_id"), providerAt: ts("provider_at"), state: text("state").notNull(),
+}, t => [primaryKey({ columns: [t.tenantId, t.id] })]);
+
+export const callBotUsage = pgTable("call_bot_usage", {
+  tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull(),
+  period: date("period").notNull(), invitations: integer("invitations").notNull(),
+}, t => [primaryKey({ columns: [t.tenantId, t.id] })]);
