@@ -2,7 +2,7 @@
 
 Order: J0 → A0 → A → A.5 → B → C → D → E → P → S (= MVP). Stop after each for Juan's review.
 
-D follow-up (2026-12-25) — [Presentations](presentations.md): create an editable PowerPoint file from a record with templates, field placeholders, a live preview and private saved templates. Migration 0041 (D47). Opening the file in Microsoft PowerPoint is NOT VERIFIED.
+D follow-up (2026-12-25) — [Presentations](presentations.md): create an editable PowerPoint or Word file from a record with templates, field placeholders, a live preview, card and free layouts, images, conditions, and private or workspace templates. Migrations 0041 and 0042 (D47). Opening the files in Microsoft Office is NOT VERIFIED.
 
 P follow-up (2026-12-20) — Moving a single selected item shows its current folder and lets you choose Unfiled, just like the folder button on the item.
 

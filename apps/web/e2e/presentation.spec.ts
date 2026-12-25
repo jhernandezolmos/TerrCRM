@@ -32,7 +32,7 @@ test.describe("owner",()=>{
     await page.getByRole("button",{name:"Keep editing"}).click();
 
     await page.getByRole("button",{name:"Save as template"}).click();
-    await page.getByLabel("Private template name").fill("Visit plan");
+    await page.getByLabel("Template name").fill("Visit plan");
     await page.getByRole("button",{name:"Save template"}).click();
     await expect(page.getByText("Template saved.")).toBeVisible();
     const started=page.waitForEvent("download");
@@ -48,6 +48,7 @@ test.describe("owner",()=>{
     const second=await create("account.create",{name:"Hilltop Hall",industry:"Sport"});
     await page.goto("/present/account/"+second.id);
     await page.getByRole("combobox",{name:"Template"}).selectOption({label:"Visit plan"});
+    await expect(page.getByRole("button",{name:"Delete template"})).toBeVisible();
     await slides.getByRole("button",{name:/Next steps/}).click();
     await expect(preview.getByText("Visit Hilltop Hall Sport")).toBeVisible();
     for(const width of [1440,768,320]){
@@ -58,6 +59,82 @@ test.describe("owner",()=>{
     await page.getByRole("button",{name:"Delete template"}).click();
     await page.getByRole("button",{name:"Confirm delete"}).click();
     await expect(page.getByRole("combobox",{name:"Template"}).getByRole("option",{name:"Visit plan"})).toHaveCount(0);
+  });
+});
+
+test.describe("slide layouts",()=>{
+  test.use({storageState:storageFor("owner")});
+  test("place elements freely, add an image, hide a slide by condition, share the template and download Word",async({page})=>{
+    const response=await postCommand(page.request,"account.create",{name:"Canvas Hall",industry:"Sport"});
+    const {result}=await response.json() as {result:{id:string}};
+    await page.goto("/present/account/"+result.id);
+    const slides=page.getByRole("navigation",{name:"Slides"}),preview=page.getByRole("region",{name:"Preview"}),form=page.getByRole("region",{name:"Edit slide"});
+    const add=page.getByRole("combobox",{name:"Add a slide"});
+    await add.selectOption("cards");
+    await form.getByRole("combobox",{name:"Style"}).selectOption("steps");
+    await form.getByRole("textbox",{name:"Heading",exact:true}).first().fill("Plan {{industry}}");
+    await expect(preview.getByText("Plan Sport")).toBeVisible();
+    await form.getByRole("button",{name:"Edit freely"}).click();
+    await expect(form.getByRole("heading",{name:"Free layout slide"})).toBeVisible();
+    const box=preview.getByRole("button",{name:/Plan/});
+    await box.scrollIntoViewIfNeeded();
+    const before=(await box.boundingBox())!;
+    await page.mouse.move(before.x+20,before.y+10);await page.mouse.down();
+    await page.mouse.move(before.x+60,before.y+40,{steps:4});await page.mouse.move(before.x+120,before.y+70,{steps:4});await page.mouse.up();
+    const after=(await box.boundingBox())!;
+    expect(after.x-before.x).toBeGreaterThan(90);expect(after.y-before.y).toBeGreaterThan(50);
+    const left=form.getByRole("spinbutton",{name:"Left"}),x=Number(await left.inputValue());
+    await box.press("ArrowRight");
+    expect(Number(await left.inputValue())).toBeCloseTo(x+.1,2);
+    const width=Number(await form.getByRole("spinbutton",{name:"Width"}).inputValue());
+    const handle=(await preview.locator(".slide-resize").boundingBox())!;
+    await page.mouse.move(handle.x+10,handle.y+10);await page.mouse.down();await page.mouse.move(handle.x+70,handle.y+30,{steps:4});await page.mouse.up();
+    expect(Number(await form.getByRole("spinbutton",{name:"Width"}).inputValue())).toBeGreaterThan(width+.3);
+    // One undo per action: resize, arrow key, drag.
+    for(let i=0;i<3;i++)await page.getByRole("button",{name:"Undo"}).click();
+    expect((await box.boundingBox())!.x).toBeCloseTo(before.x,0);
+    await page.getByRole("button",{name:"Redo"}).click();
+    expect((await box.boundingBox())!.x).toBeGreaterThan(before.x+90);
+
+    // A real picture, drawn here so no binary file is needed in the repository.
+    const png=Buffer.from(await page.evaluate(()=>{const c=document.createElement("canvas");c.width=400;c.height=200;const d=c.getContext("2d")!;d.fillStyle="#2a7";d.fillRect(0,0,400,200);return c.toDataURL("image/png").split(",")[1]!;}),"base64");
+    await add.selectOption("image");
+    await form.getByLabel("Choose image").setInputFiles({name:"site.png",mimeType:"image/png",buffer:png});
+    await expect(preview.locator("img")).toHaveJSProperty("naturalWidth",400);
+    await page.getByLabel("Add logo").setInputFiles({name:"logo.png",mimeType:"image/png",buffer:png});
+    await expect(preview.locator("img")).toHaveCount(2);
+    await page.getByLabel("Replace logo").setInputFiles({name:"bad.png",mimeType:"image/png",buffer:Buffer.from("no")});
+    await expect(page.getByRole("alert")).toContainText("can’t be read");
+
+    await add.selectOption("text");
+    await form.getByRole("textbox",{name:"Title",exact:true}).fill("Only finance");
+    await form.getByRole("combobox",{name:"When"}).selectOption("industry");
+    await form.getByRole("combobox",{name:"Condition"}).selectOption("eq");
+    await form.getByLabel("Value").fill("Finance");
+    await expect(slides.getByText("Hidden for this record")).toBeVisible();
+
+    await page.getByRole("button",{name:"Save as template"}).click();
+    await page.getByLabel("Template name").fill("House deck");
+    await page.getByLabel("Share with the workspace").check();
+    await page.getByRole("button",{name:"Save template"}).click();
+    await expect(page.getByText("Template saved.")).toBeVisible();
+    const get=async(name:string)=>{const started=page.waitForEvent("download");await page.getByRole("button",{name}).click();const file=await started;return {name:file.suggestedFilename(),text:(await readFile(await file.path())).toString("latin1")};};
+    const deck=await get("Download PowerPoint"),word=await get("Download Word");
+    expect(deck.name).toBe("Canvas-Hall.pptx");expect(word.name).toBe("Canvas-Hall.docx");
+    for(const file of [deck,word]){expect(file.text).toContain("Plan Sport");expect(file.text).toContain("media/image1.png");expect(file.text).not.toContain("Only finance");}
+    await page.reload();
+    await page.getByRole("combobox",{name:"Template"}).selectOption({label:"House deck"});
+    await expect(page.getByRole("button",{name:"Delete template"})).toBeVisible();
+    await slides.getByRole("button",{name:/Highlights/}).click();
+    for(const w of [1440,320]){
+      await page.setViewportSize({width:w,height:900});
+      await preview.getByRole("button",{name:/Plan/}).click();
+      if(process.env.TERR_LAYOUT_PREVIEW)await page.screenshot({path:test.info().outputPath("free-"+w+".png"),fullPage:true});
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);
+    }
+    await page.getByRole("button",{name:"Delete template"}).click();
+    await page.getByRole("button",{name:"Confirm delete"}).click();
+    await expect(page.getByRole("option",{name:"House deck"})).toHaveCount(0);
   });
 });
 

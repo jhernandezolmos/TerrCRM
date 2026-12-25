@@ -1062,9 +1062,9 @@ export const pageLibraries=pgTable("page_libraries",{
   version:integer("version").notNull().default(1),updatedAt:ts("updated_at").notNull().defaultNow()
 }, t=>[primaryKey({columns:[t.tenantId,t.id]})]);
 
-// 0041 Private presentation templates
+// 0041, 0042 Presentation templates. No user means a workspace template.
 export const presentationTemplates=pgTable("presentation_templates",{
-  tenantId:uuid("tenant_id").notNull(),id:uuid("id").notNull(),userId:uuid("user_id").notNull(),objectType:text("object_type").notNull(),
+  tenantId:uuid("tenant_id").notNull(),id:uuid("id").notNull(),userId:uuid("user_id"),objectType:text("object_type").notNull(),
   name:text("name").notNull(),deck:jsonb("deck").notNull(),version:integer("version").notNull().default(1),
   updatedAt:ts("updated_at").notNull().defaultNow()
 }, t=>[primaryKey({columns:[t.tenantId,t.id]})]);

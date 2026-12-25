@@ -137,10 +137,12 @@ describe("presentations",()=>{
     const saved=await result<{id:string;version:number}>(owner,"presentation.save_template",{object,name:"Mine",deck});
     await fails(run(owner,"presentation.save_template",{object,name:"MINE",deck}),"conflict");
     await fails(run(owner,"presentation.save_template",{object,name:"Bad",deck:{...deck,slides:[{kind:"html",title:"x"}]}}),"validation_failed");
-    expect(await result(owner,"presentation.templates",{object})).toMatchObject({items:[{...saved,name:"Mine",deck}]});
+    expect(await result(owner,"presentation.templates",{object})).toEqual({items:[{...saved,name:"Mine",shared:false}]});
+    expect(await result(owner,"presentation.template",{object,id:saved.id})).toEqual({...saved,deck});
     const {user_id}=await result<{user_id:string}>(owner,"member.invite",{email:"other@example.test",display_name:"Other",role:"admin"});
     const other=await actor(user_id);
     expect(await result(other,"presentation.templates",{object})).toEqual({items:[]});
+    await fails(run(other,"presentation.template",{object,id:saved.id}),"not_found");
     await fails(run(other,"presentation.remove_template",{object,...saved}),"conflict");
     expect((await app.query("select id from presentation_templates")).rows).toHaveLength(0);
     for(const [by,where,user] of [[other,tenant,OWNER],[owner,id(0x99b),OWNER]] as const)
@@ -152,5 +154,38 @@ describe("presentations",()=>{
     const audit=JSON.stringify((await su.query("select data from audit_log where command like 'presentation.%template'")).rows);
     expect(audit).not.toContain("Private title");
     expect(audit).not.toContain("Mine");
+  });
+  it("lets administrators share a template with the workspace and everyone else only use it",async()=>{
+    const owner=await actor(OWNER);
+    const object="account",deck={theme:"forest",footer:"",slides:[{kind:"cover",title:"{{name}}",subtitle:""}]};
+    const {user_id}=await result<{user_id:string}>(owner,"member.invite",{email:"rep@example.test",display_name:"Rep",role:"sales_rep"});
+    const rep=await actor(user_id);
+    await fails(run(rep,"presentation.save_template",{object,name:"House style",shared:true,deck}),"forbidden");
+    const shared=await result<{id:string;version:number}>(owner,"presentation.save_template",{object,name:"House style",shared:true,deck});
+    await fails(run(owner,"presentation.save_template",{object,name:"house STYLE",shared:true,deck}),"conflict");
+    expect(await result(rep,"presentation.templates",{object})).toEqual({items:[{...shared,name:"House style",shared:true}]});
+    expect(await result(rep,"presentation.template",{object,id:shared.id})).toMatchObject({deck});
+    // A private template may use the same name, and a private save never touches the shared one.
+    await result(rep,"presentation.save_template",{object,name:"House style",deck});
+    await fails(run(rep,"presentation.save_template",{object,...shared,name:"Taken",deck}),"conflict");
+    await fails(run(rep,"presentation.remove_template",{object,...shared}),"conflict");
+    await expect(withActor(app,rep,db=>db.query(`insert into presentation_templates(tenant_id,id,object_type,name,deck)
+      values($1,$2,'account','Forced','{}')`,[tenant,id(0x99c)]))).rejects.toMatchObject({code:"42501"});
+    expect((await withActor(app,rep,db=>db.query("update presentation_templates set name='Forced' where id=$1",[shared.id]))).rowCount).toBe(0);
+    const outsider=await loadActor(app,{tenantId:(await su.query<{id:string}>("select id from tenants where name='Other'")).rows[0]!.id,userId:OUTSIDER});
+    expect(await result(outsider!,"presentation.templates",{object})).toEqual({items:[]});
+    const noAccounts={...rep,permissions:new Set(["contact:read:all"]) as unknown as ActorContext["permissions"]};
+    await fails(run(noAccounts,"presentation.templates",{object}),"forbidden");
+    await result(owner,"presentation.remove_template",{object,...shared});
+  });
+  it("accepts only embedded PNG and JPEG images that the slides can find",async()=>{
+    const owner=await actor(OWNER);
+    const png="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    const save=(data:string,image:string|null="i1")=>run(owner,"presentation.save_template",{object:"account",name:"Images "+data.length+image,
+      deck:{theme:"violet",footer:"",images:{i1:{data,w:1,h:1}},slides:[{kind:"image",title:"",body:"",image,side:"left"}]}});
+    expect((await save(png)).status).toBe("executed");
+    for(const bad of ["https://example.test/a.png","data:image/svg+xml;base64,PHN2Zz4=",png.replace("png","jpeg"),png+'" onload="x',"data:image/png;base64,iVBORw0KGgo"+"A".repeat(420_000)])await fails(save(bad),"validation_failed");
+    await fails(save(png,"i2"),"validation_failed");
+    await fails(save(png,"constructor"),"validation_failed");
   });
 });

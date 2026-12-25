@@ -729,13 +729,17 @@ page visibility and discard inaccessible references from responses, including pe
 entries and events carry the operation or counts without names or contents. Erasure advances the version
 to prevent a stale edit from repopulating a cleared library. No additional MCP tools.
 
-## D47 — 2026-12-25 — PowerPoint files from CRM records
+## D47 — 2026-12-25 — PowerPoint and Word files from CRM records
 
 Juan asked for presentation creation in Terr, modelled on an earlier project of his. Implementation choices for review:
-- Structured slides (title, text, key facts, table, timeline) in place of a free canvas.
+- Structured slides plus a free layout. Juan asked for the layouts and other features after the first version: cards, images,
+  logo, free positioning, conditions, totals, undo, shared templates and Word.
 - Creating a file is an export. It needs export and read permission per object, and is audited without values.
-- Templates are private per member, like saved views (migration 0041). Human-only, with no MCP tools or AI text.
-- Our own small file writer. `pptxgenjs` fails the licence gate through `pako` (`MIT AND Zlib`). Allowing Zlib is
+- Templates are private per member, like saved views (migration 0041). Schema administrators can also keep workspace
+  templates, like record layouts (migration 0042). Human-only, with no MCP tools.
+- AI text is not built. It would send customer data to a model, so provider, budget and tenant policy need Juan's decision.
+- Images live inside the template, re-encoded in the browser. There is no file storage or link to fetch.
+- Our own small file writers. `pptxgenjs` fails the licence gate through `pako` (`MIT AND Zlib`). Allowing Zlib is
   Juan's decision, and the gate is unchanged.
 
 D45, D46 and migrations 0039 and 0040 are used by the open call assistant pull request. See [presentations.md](presentations.md).
