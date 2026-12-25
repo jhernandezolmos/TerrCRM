@@ -262,10 +262,11 @@ export function RecordPage(props: Context & { id:string; rows:Row[] }) {
             <div><p className="eyebrow">{labelOf(object??kind)}</p><h1>{titleOf(row)}</h1></div>
           </div>
           {!edit && !confirm && !row.deleted_at && <Slots slot="record.header" object={object??kind} record={id}/>}
-          {!edit && !confirm && (can("update")||can("delete")) && <div className="toolbar record-actions">
+          {!edit && !confirm && (can("update")||can("delete")||can("export")) && <div className="toolbar record-actions">
             {can("update")&&<button className="button" onClick={() => setEdit(true)}><RecordIcon name="edit"/>Edit details</button>}
             {!row.deleted_at&&access.state==="ready"&&adminAccess(access.me).access&&<Manual key={row.id} object={object??kind} row={row}/>}
             {can("delete")&&<button className="quiet danger" onClick={() => setConfirm(true)}><RecordIcon name="remove"/>Delete</button>}
+            {!row.deleted_at&&can("export")&&<Link className="quiet" to={"/present/"+(object??kind)+"/"+id}><RecordIcon name="slides"/>Create presentation</Link>}
           </div>}
           {confirm && <div className="toolbar record-actions" role="group" aria-label="Confirm deletion">
             <span>Move to deleted records?</span>

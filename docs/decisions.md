@@ -729,6 +729,36 @@ page visibility and discard inaccessible references from responses, including pe
 entries and events carry the operation or counts without names or contents. Erasure advances the version
 to prevent a stale edit from repopulating a cleared library. No additional MCP tools.
 
+## D47 — 2026-12-25 — PowerPoint and Word files from CRM records
+
+Juan asked for presentation creation in Terr, modelled on an earlier project of his. Implementation choices for review:
+- Structured slides plus a free layout. Juan asked for the layouts and other features after the first version: cards, images,
+  logo, free positioning, conditions, totals, undo, shared templates and Word.
+- Creating a file is an export. It needs export and read permission per object, and is audited without values.
+- Templates are private per member, like saved views (migration 0041). Schema administrators can also keep workspace
+  templates, like record layouts (migration 0042). Human-only, with no MCP tools.
+- AI text uses the workspace's own model (D48).
+- Images live inside the template, re-encoded in the browser. There is no file storage or link to fetch.
+- Our own small file writers. `pptxgenjs` fails the licence gate through `pako` (`MIT AND Zlib`). Allowing Zlib is
+  Juan's decision, and the gate is unchanged.
+
+D45, D46 and migrations 0039 and 0040 are used by the open call assistant pull request. See [presentations.md](presentations.md).
+
+## D48 — 2026-12-25 — Bring your own AI model
+
+Juan chose "BYOM" for AI text in presentations. Each workspace connects its own OpenAI-compatible endpoint and key, so
+the customer picks and pays the provider. Terr calls no vendor on its own account. Implementation choices for review:
+- One connection per workspace, off by default, `ai_policy` administrators only (migration 0043). Use follows the AI egress
+  policy (D31) and export rights. Record values are sent only when the person asks for it, per draft.
+- This extends rule 9 with a `custom` backend. The rule's text in AGENTS.md is unchanged and needs Juan's edit. Bedrock and
+  Mistral on Terr's own account still need his go.
+- The monthly limit is a reservation in Postgres. The in-memory `BudgetGuard` cannot hold across calls and restarts.
+- The API makes the call between two short transactions. No prompt or answer is stored.
+- Private origins only from the operator's list, because any workspace admin can enter an address.
+- Omy does not use this connection yet.
+
+See [own-ai-model.md](own-ai-model.md).
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

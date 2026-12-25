@@ -20,6 +20,7 @@ import { createBrowserRouter, Navigate, Outlet, useLocation, useRouteError, type
 import { useAccess } from "./session.js";
 import { AppShell } from "./ui/AppShell.js";
 import { ErrorState, Loading } from "./ui/states.js";
+import { PresentationPage } from "./pages/presentations/Presentation.js";
 import { Reports } from "./pages/Reports.js";
 import { HomePage } from "./pages/Home.js";
 import { NotFoundPage } from "./pages/NotFound.js";
@@ -92,6 +93,7 @@ export const routes: RouteObject[] = [
       { path: "deals/:id?", element: <Records kind="deal" /> },
       { path: "objects", element: <Objects /> },
       { path: "objects/:object/:id?", element: <Records kind="record" /> },
+      { path: "present/:object/:id", element: <PresentationPage /> },
       { path: "approvals", element: <Approvals /> },
       { path: "connections", element: <AdminSection section="legacy" /> },
       { path: "admin", element: <AdminSection section="workspace" /> },

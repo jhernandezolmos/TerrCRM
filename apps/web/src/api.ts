@@ -59,7 +59,7 @@ async function request<T>(method: "GET" | "POST", path: string, body?: unknown):
       headers: {
         accept: "application/json",
         ...(body === undefined ? {} : { "content-type": "application/json" }),
-        ...(documentContext && path.startsWith("/api/commands/") ? { "x-terr-context": documentContext } : {}),
+        ...(documentContext && /^\/api\/(commands|ai)\//.test(path) ? { "x-terr-context": documentContext } : {}),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
@@ -107,6 +107,16 @@ export async function read<T>(name: string, input: object = {}): Promise<T> {
   const out = await command<T>(name, input);
   if (out.status !== "executed") throw new ApiError("server", 202, "pending_approval", "A read was sent for approval");
   return out.result;
+}
+
+/** The writing assistant (D48). Never retried: a second call costs tokens again. */
+export async function postAi<T>(path: "/api/ai/test" | "/api/ai/draft", body: object = {}): Promise<T> {
+  return (await request<T>("POST", path, body)).body;
+}
+/** The AI routes explain a refused key, a used-up limit or a busy model themselves. */
+export function describeAiError(e: unknown): string {
+  return e instanceof ApiError && e.code && e.message !== e.code && ["model_unavailable", "budget_exhausted", "rate_limited", "forbidden", "not_found", "validation_failed"].includes(e.code)
+    ? e.message : describeError(e);
 }
 
 export async function pageFrameConfig():Promise<{origin:string|null;build:string|null}> {

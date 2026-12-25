@@ -32,8 +32,8 @@ export interface ChatResponse {
   finishReason: string;
 }
 
-/** Backends (HANDOVER-aws §5.4). All but mock speak OpenAI-compatible Chat Completions. */
-export type BackendId = "mock" | "ollama" | "bedrock" | "mistral-eu" | "qwen";
+/** Backends (HANDOVER-aws §5.4). `custom` is a workspace's own endpoint (D48). All but mock speak OpenAI-compatible Chat Completions. */
+export type BackendId = "mock" | "ollama" | "bedrock" | "mistral-eu" | "qwen" | "custom";
 
 export interface LlmProvider {
   readonly backend: BackendId;

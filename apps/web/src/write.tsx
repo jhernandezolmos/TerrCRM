@@ -10,6 +10,8 @@ function affects(commandName: string, key: string) {
   if (key==="global-search"||key==="work-item"||key==="work-links") return true;
   if (object==="attachment") return key==="attachments";
   if (key==="attachments"&&["share","unshare","update","remove"].includes(action??""))return true;
+  if (object==="presentation") return key==="presentation-templates";
+  if (object==="ai_connection") return key==="ai-connection"||key==="ai-status";
   if (object==="dashboard") return key==="dashboard";
   if (key==="reports"||key==="report-fields") return true;
   if (action === "share" || action === "unshare") return key === "sharing";

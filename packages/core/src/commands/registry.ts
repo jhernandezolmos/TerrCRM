@@ -25,7 +25,13 @@ export interface Queryable {
 }
 
 /** Services a handler may need besides the database (absent when the deployment has none). */
+/** Where one model call goes (D48). Handed to the API's AI route only; holds the opened key. */
+export interface AiCall {baseURL:string;model:string;apiKey?:string}
 export interface CommandServices {
+  /** Only the AI route supplies this. Without it the `ai_text` call steps refuse to run. */
+  openAiCall?(call:AiCall):void;
+  /** Non-public model origins the operator allows, such as http://ollama:11434. */
+  aiPrivateOrigins?:readonly string[];
   mailCalendar?: MailCalendarService;
   /** API seals the credential or upload. Only the internal runner needs to open it. */
   sealInbound?(value:string,context:string):string;

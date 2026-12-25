@@ -152,6 +152,7 @@ Effective rights of an MCP call or Omy step:
 - Agent writes follow the command's policy and usually become proposals (human-only approval). Who may approve,
   edits, conflicts and auditing: D32. MCP connections with direct writes (D39) skip the commands' default but not
   the tenant's `command_policies`; Omy always proposes.
+- **Own AI model (D48):** a workspace admin's endpoint, sealed key, monthly token limit. Calls run through the AI egress policy below. See [own-ai-model.md](own-ai-model.md).
 - **AI egress policy (D31, [new]):** tenant admins allow objects, fields (`ai_access`) and records
   (`ai_excluded`, excluded record types) for the `external` channel (MCP, API tokens, Omy's LLM payloads); people in
   the UI are unaffected. Enforced in the MCP catalogue, the command layer and RLS (`app.channel`). Built in C2

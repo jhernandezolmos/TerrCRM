@@ -24,6 +24,7 @@ const paths = {
   lock: "M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 5v2",
   check: "M4 13l5 5L20 6",
   file:"M14 2H5v20h14V7zm0 0v5h5M9 12h6m-6 4h6",
+  slides: "M3 4h18v12H3zM12 16v5m-4 0h8M7 12V9m5 3V7m5 5v-2",
   download: "M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4",
 };
 export function RecordIcon({name}:{name:keyof typeof paths}){
