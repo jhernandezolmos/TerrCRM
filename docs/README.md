@@ -11,6 +11,7 @@
 | [domain-model.md](domain-model.md) | CRM objects, fields, relationships, languages, import, search: the milestone B spec (D10) | the data model changes |
 | [tenancy-and-sandboxes.md](tenancy-and-sandboxes.md) | Tenants, per-company configuration, starter templates, sandboxes, change sets, platform operator (D11) | tenancy or sandboxes change |
 | [pages.md](pages.md) | Terr Pages: AI-drafted pages, widgets and actions with live data, human publish (D6, D8) | the Pages design changes |
+| [presentations.md](presentations.md) | PowerPoint files from CRM records (D47) | slides, access or the file format change |
 | [workflows-and-integrations.md](workflows-and-integrations.md) | Milestone W workflows, integrations and mapping checks (D42) | Work items or delivery scope change |
 | [decisions.md](decisions.md) | Decision log (D-numbered) + open J0 questions | a decision is made or a question answered |
 | [milestones.md](milestones.md) | Status of every milestone | an item or milestone finishes |

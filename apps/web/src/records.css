@@ -345,6 +345,7 @@
   .record-detail .record-intro > .studio-action { flex: 1 1 100%; }
   .record-detail .record-actions { flex: 1 1 100%; }
   .record-detail .record-actions button { flex: 1 1 auto; }
+  .record-detail .record-actions a { flex: 1 1 100%; }
   .record-detail .record-identity { gap: var(--terr-space-3); }
   .record-detail .record-identity .object-symbol { width: 44px; height: 44px; }
   .record-detail .record-identity svg { width: 22px; height: 22px; }
