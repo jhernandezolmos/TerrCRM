@@ -30,6 +30,7 @@ const embedder = embedderFromEnv();
 const inbound=config.TERR_INTEGRATION_KEY?parseKey("TERR_INTEGRATION_KEY",config.TERR_INTEGRATION_KEY):undefined;
 const services = {
   ...(inbound?{openInbound:(value:string,context:string)=>decryptSecret(inbound,value,context),sealInbound:(value:string,context:string)=>encryptSecret(inbound,value,context)}:{}),
+  aiPrivateOrigins:(config.TERR_AI_PRIVATE_ORIGINS??"").split(",").map(v=>v.trim()).filter(Boolean).map(v=>new URL(v).origin),
   mailCalendar:createMailCalendar(config),
   ...(embedder ? { embedQuery: async (text: string) => ({ model: embedder.model, vector: (await embedder.embed([text]))[0]! }) } : {}),
   // Admins add people (member.invite, D12).

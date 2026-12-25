@@ -27,10 +27,11 @@
 .slide-handle[aria-pressed=true] { border: 2px solid var(--terr-color-brand-violet); touch-action: none; }
 .slide-resize { position: absolute; transform: translate(-50%,-50%); touch-action: none; width: 20px; height: 20px; border: 2px solid var(--terr-color-brand-violet); border-radius: 50%; background: white; cursor: nwse-resize; }
 .slide-hidden { display: grid; place-items: center; aspect-ratio: 16/9; padding: var(--terr-space-2); text-align: center; border: 1px dashed var(--terr-color-border-subtle); border-radius: var(--terr-radius-small); }
-.presentation .file-button { position: relative; display: inline-flex; flex-direction: row; align-items: center; justify-content: center; min-height: 44px; margin: 0; font-weight: 600; min-width: 0; cursor: pointer; }
+.presentation label.file-button { position: relative; display: inline-flex; flex-direction: row; align-items: center; justify-content: center; min-height: 44px; margin: 0; font-weight: 600; min-width: 0; cursor: pointer; }
 .presentation .file-button input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
 .presentation .file-button:focus-within { outline: 2px solid var(--terr-color-brand-violet); outline-offset: 2px; }
 .presentation .pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--terr-space-3); }
+.ai-text { white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--terr-space-3); background: var(--terr-color-background-subtle); border-radius: var(--terr-radius-small); }
 .color-select { display: flex; align-items: center; gap: var(--terr-space-2); }
 .color-select > span { flex: none; width: 22px; height: 22px; border: 1px solid var(--terr-color-border-subtle); border-radius: 50%; }
 .slide-preview table { border-collapse: collapse; table-layout: fixed; }

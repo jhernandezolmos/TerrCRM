@@ -9,6 +9,7 @@ import { useWrite } from "../../write.js";
 import { downloadBlob } from "../ExportCsv.js";
 import { recordPath } from "../Lookup.js";
 import { formattedDate } from "../record-data.js";
+import { AiDraft,AiTarget } from "./AiDraft.js";
 import { DOCX_TYPE,docxFile } from "./docx.js";
 import { ColorSelect,FreeCanvas,MAX_ELEMENTS,nameOf,place } from "./FreeCanvas.js";
 import { addPicture,readPicture } from "./images.js";
@@ -26,11 +27,13 @@ export function PresentationPage(){
   const access=useAccess();
   const data=useQuery({queryKey:["presentation",object,id],queryFn:()=>read<RecordData>("presentation.data",{object,id,purpose:"preview"}),refetchOnWindowFocus:false});
   const templates=useQuery({queryKey:["presentation-templates",object],queryFn:()=>read<{items:Template[]}>("presentation.templates",{object})});
+  const ai=useQuery({queryKey:["ai-status"],queryFn:()=>read<{ready:false}|{ready:true;host:string;model:string}>("ai_text.status")});
+  const target=useMemo(()=>ai.data?.ready?{object,id,host:ai.data.host,model:ai.data.model}:null,[ai.data,object,id]);
   const back=<Link to={recordPath(object,id)}>← Back to record</Link>;
   if(data.isError)return <section className="stack">{back}<ErrorState error={data.error}/></section>;
   if(templates.isError)return <section className="stack">{back}<ErrorState error={templates.error}/></section>;
   if(access.state!=="ready"||!data.data||!templates.data)return <Loading label="Preparing slides…"/>;
-  return <Workspace key={object+id} object={object} id={id} data={data.data} me={access.me} saved={templates.data.items}/>;
+  return <AiTarget value={target}><Workspace key={object+id} object={object} id={id} data={data.data} me={access.me} saved={templates.data.items}/></AiTarget>;
 }
 
 function Workspace({object,id,data,me,saved}:{object:string;id:string;data:RecordData;me:Me;saved:Template[]}){
@@ -235,6 +238,7 @@ function TextInput({label,value,max,data,rows,change}:{label:string;value:string
       const next=(value&&!/\s$/.test(value)?value+" ":value)+"{{"+e.target.value+"}}";
       if(next.length<=max)change(next);
     }}><option value="">Insert field…</option>{options.map(o=><option key={o.key} value={o.key}>{o.name}</option>)}</select>
+    {!!rows&&<AiDraft label={label} value={value} max={max} use={change}/>}
   </div>;
 }
 

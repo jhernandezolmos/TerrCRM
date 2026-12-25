@@ -5,7 +5,7 @@
  * their test credentials to apps/web/e2e/.state.json (gitignored; test values only), then serves the api and the
  * built web app on http://localhost:4317. Drops the database on exit.
  */
-import { encryptSecret } from "@terr/core";
+import { decryptSecret, encryptSecret } from "@terr/core";
 import { processIntegrationRuns } from "../../worker/src/integrations.js";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
@@ -23,6 +23,7 @@ import { loadConfig } from "../src/config.js";
 import { processWorkflowRuns } from "../../worker/src/workflows.js";
 import { processImportJobs } from "../../worker/src/imports.js";
 import { buildServer } from "../src/server.js";
+import { fakeModel, says } from "./fake-model.js";
 
 const adminUrl = process.env.TERR_TEST_DATABASE_URL;
 if (!adminUrl) {
@@ -80,7 +81,10 @@ const other = "00000000-0000-7000-8000-0000000e2e02";
 await su.query("insert into tenants (id, name) values ($1, 'Second Workspace')", [other]);
 await seedDefaultRoles(su, other);
 await su.query("insert into memberships (tenant_id, user_id, role) values ($1, $2, 'read_only')", [other, newcomer.userId]);
+const model=await fakeModel();
+model.answer=()=>says("- {{record_name}} wants a better {{industry}} offer\n- Agree the next step");
 const state = {
+  model: model.origin,
   invite: newcomer.token,
   origin: ORIGIN,
   tenant: { id: TENANT, name: TENANT_NAME },
@@ -134,7 +138,7 @@ const server = await buildServer({
   registry: domainRegistry(),
   // Several people sign in from one address within a minute; the default limit (5) would refuse the sixth call.
   authRate: { perMinute: 120, burst: 60 },
-  services: { sealInbound:(v,c)=>encryptSecret(inboundKey,v,c), mailCalendar:createMailCalendar(loadConfig({ TERR_PUBLIC_URL: ORIGIN })), inviteUser: (email: string, name: string, by: string) => auth.inviteToTenant(email, name, by) },
+  services: { sealInbound:(v,c)=>encryptSecret(inboundKey,v,c), openInbound:(v,c)=>decryptSecret(inboundKey,v,c), aiPrivateOrigins:[model.origin], mailCalendar:createMailCalendar(loadConfig({ TERR_PUBLIC_URL: ORIGIN })), inviteUser: (email: string, name: string, by: string) => auth.inviteToTenant(email, name, by) },
 });
 // Run the actual import worker against the isolated test database when the UI queues a job.
 let pending=Promise.resolve();
@@ -154,6 +158,7 @@ process.stdout.write(`e2e api on ${ORIGIN}\n`);
 
 async function stop() {
   renderer.close();
+  await model.close();
   await server.close();
   await pending;
   await Promise.all([app.end(), system.end(), su.end()]);

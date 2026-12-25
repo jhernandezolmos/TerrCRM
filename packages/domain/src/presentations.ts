@@ -70,8 +70,8 @@ async function names(ctx:Context,rows:Partial<Row>[]){
 }
 
 /** Rows a person may both see and export, or null without that access. Conditions are fixed SQL with bound ids. */
-async function load(ctx:Context,object:string,condition:(bind:(v:unknown)=>string)=>string,limit:number):Promise<Loaded[]|null>{
-  const scope=can(ctx.actor,object,"export");
+async function load(ctx:Context,object:string,condition:(bind:(v:unknown)=>string)=>string,limit:number,action:"export"|"read"="export"):Promise<Loaded[]|null>{
+  const scope=can(ctx.actor,object,action);
   if(!scope||!can(ctx.actor,object,"read"))return null;
   const {columns,args,bind,from,where}=await viewPlan(ctx,object,viewCriteria.parse({}));
   where.push(condition(bind));
@@ -111,6 +111,19 @@ async function load(ctx:Context,object:string,condition:(bind:(v:unknown)=>strin
 }
 const nameOf=(row:Partial<Row>)=>String(row.name||[row.first_name,row.last_name].filter(Boolean).join(" ")||"");
 
+/** The record's fields for a language model (D48). The caller is the AI channel, whose limit is the person's export scope. */
+export async function aiFields(ctx:Context,object:string,id:string):Promise<PresentationField[]>{
+  if(object==="task"||object==="activity")throw new TerrError("validation_failed","choose an account, contact, deal or custom record");
+  const main=await load(ctx,object,bind=>`r.id=${bind(id)}`,1,"read");
+  if(!main)throw new TerrError("forbidden","Your workspace’s AI settings or your access don’t allow this object.");
+  if(!main[0])throw new TerrError("not_found","This record is kept away from AI, or you can’t export it.");
+  const {fields,row}=main[0];
+  if((object==="contact"||object==="deal")&&typeof row.account_id==="string"){
+    const parent=(await load(ctx,"account",bind=>`r.id=${bind(row.account_id)}`,1,"read"))?.[0];
+    if(parent)fields.push(...parent.fields.map(f=>({...f,key:"account."+f.key})));
+  }
+  return fields.filter(f=>!/(^|\.)owner$/.test(f.key));
+}
 const common={objectType:"presentation",objectTypeOf:(input:{object:string})=>input.object,humanOnly:true,defaultPolicy:"auto"} as const;
 const identity={id:z.uuid(),version:z.int().positive()};
 export function presentationCommands():CommandDefinition[]{

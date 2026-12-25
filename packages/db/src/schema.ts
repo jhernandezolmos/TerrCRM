@@ -1068,3 +1068,14 @@ export const presentationTemplates=pgTable("presentation_templates",{
   name:text("name").notNull(),deck:jsonb("deck").notNull(),version:integer("version").notNull().default(1),
   updatedAt:ts("updated_at").notNull().defaultNow()
 }, t=>[primaryKey({columns:[t.tenantId,t.id]})]);
+
+// 0043 Bring your own model (D48)
+export const aiConnections=pgTable("ai_connections",{
+  tenantId:uuid("tenant_id").primaryKey(),baseUrl:text("base_url").notNull(),model:text("model").notNull(),keyEnc:text("key_enc"),
+  monthlyTokens:integer("monthly_tokens").notNull(),enabled:boolean("enabled").notNull().default(false),
+  version:integer("version").notNull().default(1),updatedAt:ts("updated_at").notNull().defaultNow(),updatedBy:uuid("updated_by").notNull()
+});
+export const aiCalls=pgTable("ai_calls",{
+  tenantId:uuid("tenant_id").notNull(),id:uuid("id").notNull(),userId:uuid("user_id").notNull(),purpose:text("purpose").notNull(),
+  tokens:bigint("tokens",{mode:"number"}).notNull(),settled:boolean("settled").notNull().default(false),createdAt:ts("created_at").notNull().defaultNow()
+},t=>[primaryKey({columns:[t.tenantId,t.id]})]);

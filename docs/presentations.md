@@ -47,7 +47,7 @@ placeholders, field names, images and the text you typed, never the merged value
 - Templates are private to one member, or belong to the workspace (migrations 0041 and 0042, forced RLS). Template names and text stay out of the audit log.
   The server accepts only embedded PNG and JPEG data, never SVG or links. Typed text and images can contain personal data and contact erasure does not search it. The save form warns about this.
 - People only. There are no MCP tools and Omy cannot use these commands.
-- The file is built in the browser. Nothing is sent to another service. A downloaded file is outside CRM access rules.
+- The file is built in the browser. Nothing is sent to another service unless someone asks the workspace's own AI model for a draft. A downloaded file is outside CRM access rules.
 
 ## File format
 
@@ -58,4 +58,6 @@ Text, shapes, tables and images are native and editable. The same layout result 
 Checked on 2026-12-25 with fictional data: Office Open XML schema validation, python-pptx and LibreOffice.
 Opening the files in Microsoft PowerPoint or Word, Keynote or Google Slides is **NOT VERIFIED**.
 
-Not included: AI text, charts, formulas, uploaded PowerPoint templates, live links and PDF.
+**Write with AI** drafts longer texts with the workspace's own model, see [own-ai-model.md](own-ai-model.md).
+
+Not included: charts, formulas, uploaded PowerPoint templates, live links and PDF.

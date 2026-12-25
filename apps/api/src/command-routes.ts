@@ -14,6 +14,7 @@ import { TokenBucketLimiter } from "@terr/mcp";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
+import { aiRoutes } from "./ai-routes.js";
 import { requireActor } from "./auth-routes.js";
 import type { Config } from "./config.js";
 
@@ -75,6 +76,8 @@ export async function commandRoutes(app: FastifyInstance, { config, auth, pool, 
       .sort((a, b) => a.name.localeCompare(b.name));
     return { items: catalogue };
   });
+
+  await aiRoutes(app, { config, auth, pool, registry, ...(services ? { services } : {}) });
 
   const run = async (req: FastifyRequest, reply: FastifyReply, name: string, input: unknown) => {
     // CSRF: the session is a cookie, so a call must come from our own origin (browsers always send Origin on POST).

@@ -12,6 +12,8 @@ export interface E2EPerson {
 }
 export interface E2EState {
   origin: string;
+  /** The fake AI model on loopback (D48). */
+  model: string;
   invite: string;
   tenant: { id: string; name: string };
   owner: E2EPerson;
