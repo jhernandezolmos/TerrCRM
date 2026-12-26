@@ -142,7 +142,7 @@ A user shares one record with **another user or a team**, giving **read** or **e
 
 ### 2.6a Terr Pages (D6, D8)
 Pages, widgets and actions (`docs/pages.md`) are a shareable object (`page`): sharing default `private`, manual shares
-apply, `approve` = publish and place. A placed widget shows only to people who can read both the record and the widget. Page code reads and writes only through the bridge, **as the viewer**, so every rule here applies to what a
+apply, `approve` = publish and place. An owner submits for review, and `approve` plus `share` can open an item to everyone (D49). A placed widget shows only to people who can read both the record and the widget. Page code reads and writes only through the bridge, **as the viewer**, so every rule here applies to what a
 page shows; restricted fields are never returned to pages.
 
 ### 2.7 AI clients and agents

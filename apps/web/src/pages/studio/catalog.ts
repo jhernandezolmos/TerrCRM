@@ -43,6 +43,7 @@ const followUp:Draft={
 const { blank, ...pages }=starters;
 export const catalog: Record<string,Draft>={
   ...pages, page:templates.page,
+  salesDesk:templates.app,
   widget:templates.widget,
   contact:sidebar("Contact card","contact-card","Keep a contact’s job title, phone and email close at hand.","contact","first_name,last_name,title,phone,email"),
   deal:sidebar("Deal snapshot","deal-snapshot","Show the amount, next step and expected close in the deal sidebar.","deal","name,amount,currency,close_date,next_step"),

@@ -56,7 +56,7 @@ export function Review({p,busy,permissions,dismiss,perform,problem}:{dismiss:()=
     <p><strong>{p.title}</strong> · {labelOf(p.kind)} · {p.summary}</p>
     <div><h3>Who can use it</h3>
       {audience.isError?<ErrorState error={audience.error}/>:permissions.share&&audience.isPending?<Loading/>:<p>
-        Owner and page administrators{share?.shares.map(s=>", "+targetName(share,s.grantee_type,s.grantee_id)).join("")}
+        {p.audience==="everyone"?"Everyone in the workspace who can use Pages, the owner":"Owner"} and page administrators{share?.shares.map(s=>", "+targetName(share,s.grantee_type,s.grantee_id)).join("")}
         {!permissions.share?" and anyone already granted access.":"."}</p>}
       <p>Each viewer keeps their own CRM access. Anyone with access can read the HTML source.</p>
     </div>
@@ -75,14 +75,17 @@ export function Review({p,busy,permissions,dismiss,perform,problem}:{dismiss:()=
         {id:p.id,version:p.version,number:p.number,sha256:p.sha256,reviewed:true})}>{previous?"Restore this version":"Publish now"}</button></div>
   </Modal>;
 }
-function Audience({p,perform,busy}:Settings) {
+function Audience({p,perform,busy,permissions}:Settings) {
   const audience=useAudience(p.id,true);
   const [selected,select]=useState("");
   if(audience.isPending)return <Loading/>;
   if(audience.isError)return <ErrorState error={audience.error}/>;
   const a=audience.data;
+  const everyone=p.audience==="everyone";
   return <section className="studio-group">
     <div><h2>Audience</h2><p>Only published versions are shared. Access to CRM records stays unchanged.</p></div>
+    <label className="studio-check"><input type="checkbox" checked={everyone} disabled={busy||!permissions.approve}
+      onChange={()=>void perform("page.set_audience",{id:p.id,version:p.version,audience:everyone?"people":"everyone"})}/> Everyone in the workspace who can use Pages</label>
     <div className="studio-pair">
       <label>Member or team<select value={selected} onChange={e=>select(e.target.value)}>
         <option value="">Choose a recipient</option>{a.targets.filter(t=>!a.shares.some(s=>s.grantee_type===t.kind&&s.grantee_id===t.id))
@@ -92,7 +95,7 @@ function Audience({p,perform,busy}:Settings) {
         if(await perform("page.share",{recordId:p.id,granteeType,granteeId,access:"read"}))select("");
       }}>Share for viewing</button>
     </div>
-    {!a.shares.length?<p>Private to the owner and page administrators.</p>:a.shares.map(s=><div className="studio-heading" key={s.grantee_id+s.grantee_type}>
+    {!a.shares.length?!everyone&&<p>Private to the owner and page administrators.</p>:a.shares.map(s=><div className="studio-heading" key={s.grantee_id+s.grantee_type}>
       <span>{targetName(a,s.grantee_type,s.grantee_id)} · {labelOf(s.grantee_type)}{s.expires_at?" until "+formattedDate(s.expires_at):""}</span>
       <button className="quiet" disabled={busy} onClick={()=>void perform("page.unshare",{recordId:p.id,granteeType:s.grantee_type,granteeId:s.grantee_id})}>Remove access</button>
     </div>)}

@@ -15,7 +15,7 @@ type Icon = ComponentProps<typeof RecordIcon>["name"];
 interface Option extends Destination { group: string; type?: string; icon: Icon }
 const sectionIcons: Record<string, Icon> = {
   "/accounts": "account", "/contacts": "contact", "/deals": "deal", "/objects": "record",
-  "/calendar": "date", "/pages": "file", "/approvals": "check",
+  "/calendar": "date", "/pages": "file", "/apps": "library", "/approvals": "check",
 };
 interface Match { id: string; object: string; name: string; label: string }
 

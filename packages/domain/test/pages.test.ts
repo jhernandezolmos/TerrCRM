@@ -51,9 +51,22 @@ describe("Pages input boundary", () => {
       "page",
       page,
     );
-    expect(checked.tree.scripts).toEqual(["await terr.context()"]);
+    expect(checked.tree.scripts).toEqual([{ code: "await terr.context()", module: false, name: "script-1.js", lazy: false }]);
     expect(checked.tree.children).toEqual([{ tag: "h1", attrs: {}, children: ["name@example.org"] }]);
     expect(checked.warnings).toHaveLength(1);
+  });
+  it("accepts modules that import built-in libraries or files of the same item, and nothing else", () => {
+    const check = (html: string) => () => inspect(html, "app", { ...page, kind: "app" });
+    const card = '<script type="module" data-module="ui/card.js">export default 1</script>';
+    expect(check(`${card}<script type="module">import a from "./ui/card"; import {html} from "htm/preact";</script>`)).not.toThrow();
+    expect(check(`${card}<script type="module" data-entry="ui/main.js">import a from "./card.js"; export * from "react";</script>`)).not.toThrow();
+    for (const bad of ["lodash", "https://invalid.example/x.js", "./missing.js", "data:text/javascript,1", "//invalid.example/x.js"])
+      expect(check(`<script type="module">import x from "${bad}";</script>`), bad).toThrow(/unavailable/);
+    expect(check(card + card)).toThrow(/own name/);
+    expect(check('<script type="module" src="./x.js"></script>')).toThrow();
+    expect(() => inspect('<svg viewBox="0 0 9 9" xmlns="http://www.w3.org/2000/svg"><path d="M0 0h9" fill="url(#a)"/></svg>', "page", page)).not.toThrow();
+    for (const bad of ['<svg><image href="//invalid.example/a"/></svg>', '<svg><path fill="url(//invalid.example/a)"/></svg>', "<svg><foreignObject></foreignObject></svg>", "<svg onload='x()'></svg>"])
+      expect(() => inspect(bad, "page", page), bad).toThrow();
   });
   it("exposes exactly six beta tools for write-propose, never publishing, storage or placements", () => {
     const registry = domainRegistry();

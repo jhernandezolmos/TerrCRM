@@ -759,6 +759,21 @@ the customer picks and pays the provider. Terr calls no vendor on its own accoun
 
 See [own-ai-model.md](own-ai-model.md).
 
+## D49 — 2026-12-26 — Apps, a review queue and a fuller script environment
+
+Juan asked for Pages without the narrow JavaScript limits, apps that business users can add as HTML, an administration screen
+like Microsoft's "Manage apps", and "can't leak data, so no script injection". This amends D8 ("not a framework"). Choices for review:
+- **Isolation stays.** Page code still runs in QuickJS and never in the browser's own engine. Native code in a sandboxed frame
+  has ways out that a CSP does not close, such as WebRTC. The interpreter now holds a full DOM and sends changes to the renderer.
+- **One allow-list** (`packages/domain/src/pages/allowed.ts`) for uploads and for every change a script makes. HTML built at run
+  time is parsed in an inert document and rebuilt from the list. `eval` and `Function` are removed.
+- **Modules and components:** Preact (MIT) and htm (Apache-2.0) are built in, and `react` imports resolve to Preact. No npm at run time.
+- **New kind `app`** and migration 0044. Owners submit, withdraw and resubmit. Only `page:approve` publishes or sends back.
+  A new draft leaves the queue. An "everyone" audience needs `page:approve` and `page:share`, checked in SQL too.
+- Agents and MCP clients still only draft. Submitting is a person's step.
+
+See [pages.md](pages.md#apps).
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

@@ -41,7 +41,7 @@ test("isolates guest JS, limits capabilities and renders script results",async({
   await page.goto("/admin/pages/new");
   await page.getByLabel("Title",{exact:true}).fill("Safe call");
   await page.getByLabel("HTML, inline CSS").fill(`<div id="result">Starting</div><script>
-    const APIs=[typeof window,typeof parent,typeof fetch,typeof XMLHttpRequest,typeof WebSocket,typeof Worker,typeof Image,typeof navigator,typeof location,typeof document.cookie,typeof document.defaultView,typeof open];
+    const APIs=[typeof top,typeof parent,typeof fetch,typeof XMLHttpRequest,typeof WebSocket,typeof Worker,typeof Image,typeof RTCPeerConnection,typeof location,typeof document.cookie,typeof localStorage,typeof open,typeof eval];
     const c=await terr.context();
     document.getElementById("result").textContent=APIs.every(x=>x==="undefined")?c.kind+" isolated":"unsafe";
   </script>`);

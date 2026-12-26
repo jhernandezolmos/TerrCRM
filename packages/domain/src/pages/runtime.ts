@@ -59,7 +59,7 @@ function checkRecord(c: FrameContext, command: string, i: Record<string, unknown
 export function runtimeCommands(now: () => number = () => Date.now()): CommandDefinition[] {
   const tickets = new Map<string, Ticket>();
   const frames = new Map<string, Ticket>();
-  const limiter = new TokenBucketLimiter({ now });
+  const limiter = new TokenBucketLimiter({ now, perMinute: 120, burst: 30 });
   const put = (map: Map<string, Ticket>, ticket: Ticket) => {
     for (const [k, v] of map) {
       if (v.expires > now()) break;

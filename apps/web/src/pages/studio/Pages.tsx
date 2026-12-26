@@ -18,7 +18,7 @@ import { Modal, PageFrame } from "./PageFrame.js";
 import { download } from "./templates.js";
 import type { PageList } from "./types.js";
 
-function useList(){
+export function useList(){
   const access=useAccess();
   const me=access.state==="ready"?access.me:undefined;
   const permitted=!!me&&allowedAction(me.permissions,"page","read");

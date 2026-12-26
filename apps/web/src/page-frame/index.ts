@@ -3,7 +3,8 @@
 import tokens from "../../../../design/terr-app/system/tokens.css?raw";
 import kit from "../../../../design/terr-app/system/pages-kit.css?raw";
 import style from "./renderer.css?raw";
-import type { Payload, TreeNode } from "../pages/studio/types.js";
+import type { Payload } from "../pages/studio/types.js";
+import { add } from "./dom.js";
 import { connect } from "./bindings.js";
 import { play, type Request, type Notify } from "./vm.js";
 
@@ -11,16 +12,10 @@ const nonce=window.location.hash.slice(1);
 const valid=/^[a-z0-9-]{24,64}$/i.test(nonce);
 const pending=new Map<number,{resolve:(value:unknown)=>void;reject:(reason:Error)=>void}>();
 let serial=0;
-function add(parent:HTMLElement,node:TreeNode) {
-  if(typeof node==="string"){parent.append(document.createTextNode(node));return;}
-  const child=document.createElement(node.tag);
-  for(const [name,value] of Object.entries(node.attrs))child.setAttribute(name,value);
-  if(["input","form","textarea"].includes(node.tag))child.setAttribute("autocomplete","off");
-  parent.append(child);
-  for(const sub of node.children)add(child,sub);
-}
 let lastGesture=0;
 window.addEventListener("submit",e=>e.preventDefault(),true);
+window.addEventListener("dragover",e=>{if(e.dataTransfer?.types.includes("Files"))e.preventDefault();});
+window.addEventListener("drop",e=>e.preventDefault());
 for(const event of ["click","keydown","submit"])window.addEventListener(event,e=>{
   if(e.isTrusted)lastGesture=Date.now();
 },true);
@@ -38,6 +33,8 @@ async function render(port:MessagePort,data:Payload) {
   document.head.append(css);
   document.body.replaceChildren(root);
   for(const node of tree.children)add(root,node);
+  const full=context.kind==="app";
+  document.documentElement.classList.toggle("terr-app",full);
   let frame=0;
   let previous=-1;
   function size() {
@@ -51,12 +48,13 @@ async function render(port:MessagePort,data:Payload) {
   }
   const notify:Notify=(type,value)=>{
     if(type==="resize")return size();
+    if(type==="log"&&!data.preview)return;
     if(type==="open"&&!userAction())return;
     if(type==="toast"&&typeof value!=="string")return;
     port.postMessage({type,data:typeof value==="string"?value.slice(0,160):value});
   };
   const request:Request=(method,...args)=>new Promise((resolve,reject)=>{
-    if(pending.size>=10||serial>=2000)return reject(new Error("Too many requests."));
+    if(pending.size>=30||serial>=20000)return reject(new Error("Too many requests."));
     if(["run","storage_set"].includes(method)&&(data.preview || !userAction()))return reject(new Error("Use a button in a published item to make changes."));
     const id=++serial;
     pending.set(id,{resolve,reject});
@@ -78,7 +76,7 @@ function hello(e:MessageEvent) {
   port.onmessage=({data})=>{
     if(data?.type==="document"&&!started) {
       started=true;
-      void render(port,data.payload).catch(()=>port.postMessage({type:"error"}));
+      void render(port,data.payload).catch(()=>port.postMessage({type:"error",data:"The page could not start."}));
     } else if(data?.type==="response") {
       const pair=pending.get(data.id);
       if(!pair)return;

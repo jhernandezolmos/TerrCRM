@@ -2,6 +2,8 @@
 
 Order: J0 → A0 → A → A.5 → B → C → D → E → P → S (= MVP). Stop after each for Juan's review.
 
+P follow-up (2026-12-26) — [Apps](pages.md#apps): business users add HTML apps with modules and components and send them for review; administrators approve, send back, open to everyone or block them in Manage apps. Migration 0044 (D49). The renderer must be deployed again. Tested in Chromium only; Firefox and WebKit are NOT VERIFIED for the new script environment.
+
 E follow-up (2026-12-25) — [Bring your own AI model](own-ai-model.md): a workspace connects its own endpoint and people draft slide text with it. Migration 0043 (D48). Tested with a fake model; real providers are NOT VERIFIED.
 
 D follow-up (2026-12-25) — [Presentations](presentations.md): create an editable PowerPoint or Word file from a record with templates, field placeholders, a live preview, card and free layouts, images, conditions, and private or workspace templates. Migrations 0041 and 0042 (D47). Opening the files in Microsoft Office is NOT VERIFIED.

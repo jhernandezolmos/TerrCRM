@@ -117,7 +117,7 @@ export function Permissions({value:m,change,kit}:{value:Manifest;change:(m:Manif
   const {data}=useObjects();
   const record=m.slots.some(s=>s.startsWith("record."));
   return <div className="studio-settings">
-    {m.kind!=="page"&&<fieldset><legend>Available locations</legend>
+    {!!kit.slots[m.kind].length&&<fieldset><legend>Available locations</legend>
       <div className="studio-checks">{kit.slots[m.kind].map(slot=><label key={slot}><input type="checkbox" checked={m.slots.includes(slot)}
         onChange={()=>{
           const slots=choice(m.slots,slot);

@@ -1,6 +1,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;background:transparent;color:var(--terr-color-text-primary);font:400 14px/1.5 var(--terr-font-ui,system-ui,sans-serif);overflow-wrap:anywhere}
 body>main{display:flow-root;min-width:0}
+.terr-app,.terr-app body{height:100%}.terr-app body>main{min-height:100%}
 [hidden]{display:none!important}
 img{max-width:100%;height:auto}
 input,button,textarea,select{font:inherit;max-width:100%}

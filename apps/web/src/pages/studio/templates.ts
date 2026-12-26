@@ -1,8 +1,8 @@
 import type { Kind, Manifest, Slot } from "./types.js";
 export type Draft={title:string;slug:string;html:string;manifest:Manifest};
 export function defaults(kind:Kind):Manifest{
-  const slots:Slot[]=kind==="page"?[]:kind==="widget"?["record.sidebar"]:["record.header"];
-  return {kind,description:"",objects:kind==="page"?[]:["account"],slots,reads:[],writes:[],storage:{page:false,user:false,record:false}};
+  const slots:Slot[]=kind==="page"||kind==="app"?[]:kind==="widget"?["record.sidebar"]:["record.header"];
+  return {kind,description:"",objects:kind==="page"||kind==="app"?[]:["account"],slots,reads:[],writes:[],storage:{page:false,user:false,record:false}};
 }
 export const slugFor=(title:string)=>title.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").slice(0,80).replace(/^-+|-+$/g,"");
 export function blank(kind:Kind):Draft {
@@ -37,6 +37,53 @@ const page:Draft={
   </div>
 </body>
 </html>`,
+};
+const app:Draft={
+  title:"Sales desk",slug:"sales-desk",
+  manifest:{...defaults("app"),description:"Search your deals, see open value by month and open a record.",reads:["deal.list"]},
+  html:`<style>
+  .desk{display:grid;gap:16px;padding:20px;max-width:1100px;margin:auto}
+  .bar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
+  .cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+  .deal{display:grid;gap:4px;text-align:left;cursor:pointer;font:inherit}
+  svg text{font-size:11px;fill:currentColor}
+</style>
+<div id="app"></div>
+<script type="module" data-module="chart.js">
+  import { html } from "htm/preact";
+  export function Months({data}) {
+    const top=Math.max(1,...data.map(d=>d.total));
+    return html\`<svg viewBox="0 0 \${data.length*90} 130" height="130" role="img" aria-label="Deal value by closing month">
+      \${data.map((d,i)=>html\`<g key=\${d.month}><rect x=\${i*90+10} y=\${105-d.total/top*90} width="60" height=\${d.total/top*90} rx="4" fill="#6951c6"/>
+        <text x=\${i*90+40} y="122" text-anchor="middle">\${d.month}</text></g>\`)}</svg>\`;
+  }
+</script>
+<script type="module">
+  import { html, render, useEffect, useMemo, useState } from "htm/preact";
+  import { Months } from "./chart.js";
+  function App() {
+    const [deals,setDeals]=useState(null),[search,setSearch]=useState(""),[error,setError]=useState("");
+    useEffect(()=>{ terr.query("deal.list",{limit:200}).then(r=>setDeals(r.items),e=>setError(e.message)); },[]);
+    const shown=useMemo(()=>(deals??[]).filter(d=>d.name.toLowerCase().includes(search.toLowerCase())),[deals,search]);
+    const currency=shown.find(d=>d.currency)?.currency;
+    const months=useMemo(()=>{
+      const all={};
+      for(const d of shown)if(d.close_date&&d.currency===currency)all[d.close_date.slice(0,7)]=(all[d.close_date.slice(0,7)]??0)+Number(d.amount??0);
+      return Object.keys(all).sort().slice(0,8).map(month=>({month,total:all[month]}));
+    },[shown]);
+    if(error)return html\`<p role="alert">\${error}</p>\`;
+    if(!deals)return html\`<p>Loading deals…</p>\`;
+    return html\`<main class="desk">
+      <div class="bar"><div><h1>Sales desk</h1><p class="t-muted">\${shown.length} of \${deals.length} deals you can see</p></div>
+        <label class="t-field">Search<input class="t-input" type="search" value=\${search} onInput=\${e=>setSearch(e.target.value)}/></label></div>
+      \${months.length>0&&html\`<section class="t-card"><h2>Value by closing month (\${currency})</h2><\${Months} data=\${months}/></section>\`}
+      <div class="cards">\${shown.map(d=>html\`<button key=\${d.id} class="t-card deal" onClick=\${()=>terr.open({object:"deal",id:d.id})}>
+        <strong>\${d.name}</strong><span>\${d.amount==null?"No amount":Number(d.amount).toLocaleString(undefined,d.currency?{style:"currency",currency:d.currency}:{})}</span>
+        <small class="t-muted">\${d.close_date?"Closes "+new Date(d.close_date).toLocaleDateString():"No closing date"}</small></button>\`)}</div>
+    </main>\`;
+  }
+  render(html\`<\${App}/>\`,document.getElementById("app"));
+</script>`,
 };
 const widget:Draft={
   title:"Account brief",slug:"account-brief",
@@ -76,7 +123,7 @@ const action:Draft={
   });
 </script>`,
 };
-export const templates={page,widget,action};
+export const templates={page,app,widget,action};
 const embedded=/<script\b(?=[^>]*\bid\s*=\s*["']terr-manifest["'])(?=[^>]*\btype\s*=\s*["']application\/json["'])[^>]*>([\s\S]*?)<\/script\s*>/i;
 const list=(v:unknown):string[]=>{
   if(!Array.isArray(v)||v.some(x=>typeof x!=="string"))throw Error("Check the lists in the embedded manifest.");
@@ -90,7 +137,7 @@ export function importText(source:string,filename:string,existing:Draft):Draft {
   if(match){
     let raw:Partial<Manifest>;
     try {raw=JSON.parse(match[1]!);}catch{throw Error("Fix the JSON in the embedded terr-manifest block.");}
-    if(!raw||!raw.kind||!Object.hasOwn(templates,raw.kind))throw Error("Choose page, widget or action in terr-manifest.");
+    if(!raw||!raw.kind||!Object.hasOwn(templates,raw.kind))throw Error("Choose page, app, widget or action in terr-manifest.");
     const slots=list(raw.slots??[]);
     if(slots.some(x=>!["home","record.sidebar","record.header","list.toolbar"].includes(x)))throw Error("Unknown placement in the manifest.");
     manifest={kind:raw.kind,description:typeof raw.description==="string"?raw.description:"",reads:list(raw.reads??[]),

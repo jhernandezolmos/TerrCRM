@@ -136,9 +136,9 @@ test.describe("responsive sections",()=>{
     await links.getByRole("link").last().press("Tab");
     await expect(page.getByRole("button",{name:"Search CRM"})).toBeFocused();
     await expect(links).toHaveCount(0);
-    await page.setViewportSize({width:1440,height:940});
+    await page.setViewportSize({width:1600,height:940});
     await expect(more).toHaveCount(0);
-    await expect(nav.getByRole("link")).toHaveCount(9);
+    await expect(nav.getByRole("link")).toHaveCount(10);
     expect(errors).toEqual([]);
   });
 

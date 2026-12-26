@@ -431,13 +431,49 @@ describe("Placements and scoped data", () => {
     const logged = JSON.stringify([log, out]);
     for (const secret of ["stored-marker", "Fixture marker P17", handle]) expect(logged).not.toContain(secret);
   });
+  it("lets a business user submit an app, and only an approver publish, send back, open to everyone or block it (D49)", async () => {
+    const app1 = draft("rep-app", { kind: "app", manifest: { kind: "app", reads: ["account.list"] } });
+    const s = await result<Saved>(rep, "page.create_draft", app1);
+    const get = (by: ActorContext) => result<Record<string, unknown> & { version: number }>(by, "page.get", { id: s.id });
+    await fails(result(rep, "page.publish", { id: s.id, version: 1, number: 1, sha256: s.sha256, reviewed: true }), "forbidden");
+    await fails(result(rep, "page.send_back", { id: s.id, version: 1, note: "x" }), "forbidden");
+    await fails(result(rep, "page.set_audience", { id: s.id, version: 1, audience: "everyone" }), "forbidden");
+    await fails(result(observer, "page.submit", { id: s.id, version: 1, number: 1 }), "forbidden");
+    // The database refuses too, without the command layer.
+    for (const set of ["status='published',live=1,released='{1}'", "audience='everyone'", "review_note='x'"])
+      await expect(withActor(app, rep, (db) => db.query(`update pages set ${set} where id=$1`, [s.id])), set).rejects.toMatchObject({ code: "42501" });
+    await result(rep, "page.submit", { id: s.id, version: 1, number: 1 });
+    const waiting = (await result<{ items: Record<string, unknown>[] }>(owner, "page.list", {})).items.find((x) => x.id === s.id);
+    expect(waiting).toMatchObject({ submitted: 1, owner_name: "sales_rep", mine: false, kind: "app" });
+    await fails(result(observer, "page.get", { id: s.id }), "not_found");
+    await result(owner, "page.send_back", { id: s.id, version: 2, note: "Add a title" });
+    expect(await get(rep)).toMatchObject({ submitted: null, review_note: "Add a title" });
+    const v2 = await result<Saved>(rep, "page.update_draft", { id: s.id, version: 3, html: "<h1>Titled</h1>" });
+    await fails(result(rep, "page.submit", { id: s.id, version: v2.version, number: 1 }), "conflict");
+    await result(rep, "page.submit", { id: s.id, version: v2.version, number: 2 });
+    expect(await get(owner)).toMatchObject({ submitted: 2, review_note: null });
+    // An edit after submitting takes it out of the queue, so nobody approves something they did not see.
+    const v3 = await result<Saved>(rep, "page.update_draft", { id: s.id, version: v2.version + 1, html: "<h1>Changed</h1>" });
+    expect(await get(owner)).toMatchObject({ submitted: null });
+    const { version } = await publish(v3);
+    await fails(result(observer, "page.get", { id: s.id }), "not_found");
+    await result(owner, "page.set_audience", { id: s.id, version, audience: "everyone" });
+    expect(await get(observer)).toMatchObject({ status: "published", review_note: null, version: null });
+    expect((await frame(observer, s)).context).toEqual({ kind: "app" });
+    const outsider = (await loadActor(app, { tenantId: otherTenant, userId: OUTSIDER }))!;
+    await fails(result(outsider, "page.get", { id: s.id }), "not_found");
+    await result(owner, "page.disable", { id: s.id, version: version + 1 });
+    await fails(result(observer, "page.get", { id: s.id }), "not_found");
+    const external: ActorContext = { ...rep, actorType: "oauth_client", clientId: "fixture", directWrites: true, limit: rep.permissions };
+    await fails(result(external, "page.submit", { id: s.id, version: version + 2, number: 3 }), "forbidden");
+  });
   it("honours the per-viewer burst limit even with fresh frames", async () => {
     const s = await result<Saved>(owner, "page.create_draft", draft("busy"));
     await publish(s);
     const first = await frame(owner, s);
     const second = await frame(owner, s);
     const query = (handle: string) => result(owner, "page.query", { handle, command: "account.list", input: {} });
-    for (let n = 0; n < 10; n++) await query(first.handle);
+    for (let n = 0; n < 30; n++) await query(first.handle);
     await fails(query(second.handle), "rate_limited");
   });
   it("never lets limited actors publish, place or touch runtime storage, even with owner permissions", async () => {
