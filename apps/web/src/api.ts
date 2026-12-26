@@ -119,6 +119,11 @@ export function describeAiError(e: unknown): string {
     ? e.message : describeError(e);
 }
 
+/** Outside data for an app (D50). Terr's server makes the call. */
+export async function postExternal(path:"/api/apps/external"|"/api/apps/connection-test",body:object):Promise<unknown>{
+  return (await request<{data:unknown}>("POST",path,body)).body.data;
+}
+
 export async function pageFrameConfig():Promise<{origin:string|null;build:string|null}> {
   return (await request<{origin:string|null;build:string|null}>("GET","/api/pages/frame-config")).body;
 }

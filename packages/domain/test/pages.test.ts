@@ -1,9 +1,23 @@
+import { buildUrl } from "../src/pages/connections.js";
 import { buildCatalogue } from "@terr/mcp";
 import { describe, expect, it } from "vitest";
 import { domainRegistry } from "../src/index.js";
 import { inspect, manifest } from "../src/pages/manifest.js";
 
 const page = manifest.parse({ kind: "page" });
+describe("outside requests (D50)", () => {
+  it("never leave the host or the path of their connection", () => {
+    const url = (base: string, path: string, v = "a") => new URL(buildUrl(base, { name: "x", path, values: { v: "text" } }, path.includes("{v}") ? { v } : {}));
+    for (const path of ["//evil.example/x", "/:80/x", "/{v}"]) for (const v of ["//evil.example", "@evil.example", "\\\\evil.example", "?a#b", "x/../../y"]) {
+      const to = url("https://erp.example.com", path, v);
+      expect(to.host).toBe("erp.example.com");
+      expect([to.hash, to.search]).toEqual(["", ""]);
+    }
+    expect(url("https://erp.example.com/v1", "/a/{v}?q={v}", "x&y=1/ö").href).toBe("https://erp.example.com/v1/a/x%26y%3D1%2F%C3%B6?q=x%26y%3D1%2F%C3%B6");
+    for (const path of ["/../x", "/%2e%2e/x", "/a/../../v10"]) expect(() => url("https://erp.example.com/v1", path), path).toThrow(/leaves/);
+    expect(() => url("https://erp.example.com/v1", "/{v}/x", "..")).toThrow();
+  });
+});
 describe("Pages input boundary", () => {
   it.each([
     "<base href='/'>",

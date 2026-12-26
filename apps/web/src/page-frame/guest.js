@@ -455,6 +455,7 @@ export default function install(send, start) {
     context: async () => context, viewer: async () => viewer,
     query: (command, input = {}) => rpc("query", command, input),
     run: (command, input = {}, options = {}) => rpc("run", command, input, options.summary),
+    external: (name, values = {}) => rpc("external", name, values),
     open: target => { call("open", target); }, toast: message => { call("toast", String(message)); },
     resize: () => { flush(); call("resize"); }, close: (options = {}) => { call("close", !!options.refresh); },
     storage: Object.freeze({ page: store("page"), record: store("record"), user: store("user") }),

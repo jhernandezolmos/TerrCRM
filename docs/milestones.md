@@ -2,6 +2,8 @@
 
 Order: J0 → A0 → A → A.5 → B → C → D → E → P → S (= MVP). Stop after each for Juan's review.
 
+P follow-up (2026-12-26) — [Connections for apps](pages.md#apps): apps show data from other systems through administrator-defined requests made by the server. Migration 0045 (D50). Tested with a fake service; real services are NOT VERIFIED.
+
 P follow-up (2026-12-26) — [Apps](pages.md#apps): business users add HTML apps with modules and components and send them for review; administrators approve, send back, open to everyone or block them in Manage apps. Migration 0044 (D49). The renderer must be deployed again. Tested in Chromium only; Firefox and WebKit are NOT VERIFIED for the new script environment.
 
 E follow-up (2026-12-25) — [Bring your own AI model](own-ai-model.md): a workspace connects its own endpoint and people draft slide text with it. Migration 0043 (D48). Tested with a fake model; real providers are NOT VERIFIED.

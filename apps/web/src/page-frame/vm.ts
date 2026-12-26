@@ -194,7 +194,7 @@ export async function play(root:HTMLElement, scripts:PageScript[], viewer:{local
       case "uuid":{const b=crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]!&15|64;b[8]=b[8]!&63|128;return Array.from(b,(x,i)=>([4,6,8,10].includes(i)?"-":"")+x.toString(16).padStart(2,"0")).join("");}
       case "log":return notify("log",{level:String(key).slice(0,8),text:String(a).slice(0,4000)});
       case "rpc":{
-        if(typeof key!=="number"||typeof a!=="string"||!["query","run","storage_get","storage_set"].includes(a))return unsupported();
+        if(typeof key!=="number"||typeof a!=="string"||!["query","run","external","storage_get","storage_set"].includes(a))return unsupported();
         void request(a,b,...rest).then(value=>deliver({kind:"reply",id:key,ok:true,value}),err=>deliver({kind:"reply",id:key,ok:false,error:err instanceof Error?err.message:"Request declined"}));
         return;
       }

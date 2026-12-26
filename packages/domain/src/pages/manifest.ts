@@ -36,6 +36,7 @@ export const manifest = z
       .object({ page: z.boolean().default(false), user: z.boolean().default(false), record: z.boolean().default(false) })
       .strict()
       .prefault({}),
+    connections: z.array(z.string().regex(/^[a-z][a-z0-9_]{0,40}\.[a-z][a-z0-9_]{0,40}$/)).max(20).optional(),
   })
   .strict();
 export type Manifest = z.infer<typeof manifest>;
@@ -55,6 +56,7 @@ export const kit = {
     "await terr.viewer() -> displayName, locale, timezone",
     "await terr.query(command,input) -> result. Lists return {items}. For a record use its get or activity/task.for_record with object_type and record_id.",
     "await terr.run(command,input,{summary}) -> {status,result?} or {status,proposalId}. Requires confirmation. Disabled in preview.",
+    "await terr.external('connection.request',{name:value}) -> JSON from an outside service. An administrator sets up the connection and the manifest lists it under connections.",
     "await terr.storage.user.get(key) -> {value,version} or null. Use .set(key,value,version) with 0 for a new key. Scopes page, user and record. Disabled in preview.",
     "terr.open({object,id}), terr.toast(text), terr.resize(), terr.close({refresh:true})",
   ],

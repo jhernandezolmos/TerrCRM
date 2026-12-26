@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
-import { ApiError, describeError, pageFrameConfig, read, type CommandResult } from "../../api.js";
+import { ApiError, describeError, pageFrameConfig, postExternal, read, type CommandResult } from "../../api.js";
 import type { FrameSpec, Payload, Scope } from "./types.js";
 
 export function Modal({title,children,dismiss,side=false,wide=false}:{title:string;children:ReactNode;dismiss:()=>void;side?:boolean;wide?:boolean}){
@@ -86,6 +86,7 @@ function SessionFrame({spec,title,compact,full,onClose,reload}:Props&{reload:()=
       const [target,input,option,version]=args;
       const {handle,manifest,preview}=data;
       if(typeof target!=="string"||JSON.stringify(args).length>100000)throw Error();
+      if(method==="external"&&manifest.connections?.includes(target)&&input&&typeof input==="object"&&!Array.isArray(input))return postExternal("/api/apps/external",{handle,name:target,values:input});
       if(method==="query"||method==="run"){
         if(typeof input!=="object"||!input||Array.isArray(input))throw Error();
         if(method==="query"&&manifest.reads.includes(target))return read("page.query",{handle,command:target,input});

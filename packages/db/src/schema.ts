@@ -995,6 +995,15 @@ export const pages = pgTable("pages", {
   submittedAt: ts("submitted_at"), reviewNote: text("review_note"),
 }, t => [primaryKey({ columns: [t.tenantId, t.id] })]);
 
+export const appConnections = pgTable("app_connections", {
+  tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull(), apiName: text("api_name").notNull(),
+  label: text("label").notNull(), baseUrl: text("base_url").notNull(), auth: text("auth").notNull(),
+  headerName: text("header_name"), keyEnc: text("key_enc"), requests: jsonb("requests").notNull(),
+  preview: boolean("preview").notNull().default(false), enabled: boolean("enabled").notNull().default(true),
+  version: integer("version").notNull().default(1), updatedAt: ts("updated_at").notNull().defaultNow(),
+  updatedBy: uuid("updated_by").notNull(),
+}, t => [primaryKey({ columns: [t.tenantId, t.id] })]);
+
 export const pageVersions = pgTable("page_versions", {
   tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull(), pageId: uuid("page_id").notNull(),
   number: integer("number").notNull(), title: text("title").notNull(), html: text("html").notNull(), manifest: jsonb("manifest").notNull(),

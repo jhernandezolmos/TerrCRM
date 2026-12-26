@@ -15,6 +15,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { aiRoutes } from "./ai-routes.js";
+import { appRoutes } from "./app-routes.js";
 import { requireActor } from "./auth-routes.js";
 import type { Config } from "./config.js";
 
@@ -77,6 +78,7 @@ export async function commandRoutes(app: FastifyInstance, { config, auth, pool, 
     return { items: catalogue };
   });
 
+  await appRoutes(app, { config, auth, pool, registry, ...(services ? { services } : {}) });
   await aiRoutes(app, { config, auth, pool, registry, ...(services ? { services } : {}) });
 
   const run = async (req: FastifyRequest, reply: FastifyReply, name: string, input: unknown) => {

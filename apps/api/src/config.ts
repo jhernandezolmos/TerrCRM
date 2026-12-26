@@ -16,6 +16,8 @@ const Env = z.object({
   TERR_INTEGRATION_KEY:z.string().optional(),
   /** Comma-separated model origins that are not public, e.g. http://ollama:11434 (D48). Empty = public https only. */
   TERR_AI_PRIVATE_ORIGINS:z.string().optional(),
+  /** Origins apps may reach although they are private or plain http (D50), comma-separated. */
+  TERR_APP_PRIVATE_ORIGINS:z.string().optional(),
   /** Extra origin allowed to call /auth/* (the Vite dev server, e.g. http://localhost:5173). */
   TERR_WEB_ORIGIN: z.url().optional(),
   /** The built web app (apps/web/dist) to serve from this origin (D41). Unset = the api serves no pages. */

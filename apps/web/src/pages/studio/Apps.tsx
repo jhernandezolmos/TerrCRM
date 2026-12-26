@@ -93,7 +93,8 @@ export function ManageApps(){
   const allow=async(p:PageRow)=>{tell("");confirm({p,detail:await read<PageDetail>("page.get",{id:p.id,number:p.live})});};
   return <section className="stack studio">
     <header className="studio-heading"><div><h1>Manage apps</h1><p>Approve what people build and decide who can use it.</p></div>
-      {permissions.create&&<Link className="button" to="/admin/pages/new?kind=app"><RecordIcon name="plus"/>Add app</Link>}</header>
+      <div className="studio-actions">{permissions.admin&&<Link className="secondary" to="/admin/apps/connections">Connections</Link>}
+        {permissions.create&&<Link className="button" to="/admin/pages/new?kind=app"><RecordIcon name="plus"/>Add app</Link>}</div></header>
     <div className="studio-heading"><div role="group" aria-label="Status" className="studio-choices">{views.map(([key,label])=><button type="button" key={key} aria-pressed={view===key} onClick={()=>pick(key)}>
       {label} <span>{items.filter(p=>inView(p,key)).length}</span></button>)}</div>
       <input type="search" className="app-search" aria-label="Find an item" placeholder="Name, owner or type" value={query} onChange={e=>search(e.target.value)}/></div>

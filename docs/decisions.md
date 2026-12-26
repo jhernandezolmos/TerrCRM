@@ -774,6 +774,20 @@ like Microsoft's "Manage apps", and "can't leak data, so no script injection". T
 
 See [pages.md](pages.md#apps).
 
+## D50 — 2026-12-26 — Outside data for apps goes through Terr's server
+
+Juan asked whether apps could call listed domains. A domain allow-list in the browser would let an app send any record to that
+domain, against "can't leak data". Instead (migration 0045), choices for review:
+- `page:admin` describes a connection: address, sealed key, and named `GET` requests with typed values. Apps name a request in
+  their manifest, and the reviewer sees the host and the values it sends. The version approval covers it.
+- The API fills in and encodes the values, checks the host, blocks private addresses, follows no redirect, and caps size and time.
+- The remaining way out is the declared values, sent to a host an administrator chose. Free text is allowed but flagged.
+- Reading only. Writing to other systems stays with workflows and webhooks.
+- One shared key per connection, not the viewer's own sign-in to that system. Per-person sign-in would be a later step.
+- People only: no MCP tool, and agents can't call it. Calls are audited with the request's name, without values or answers.
+
+See [pages.md](pages.md#apps).
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

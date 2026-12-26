@@ -1,3 +1,4 @@
+import { checkConnections } from "./connections.js";
 import { can, defineCommand, TerrError, uuidv7, type CommandContext, type CommandDefinition, type Queryable } from "@terr/core";
 import { z } from "zod";
 import { mapDbError } from "../records.js";
@@ -181,6 +182,7 @@ function release(rollback: boolean) {
       const v = await source(db, i.id, i.number);
       if (i.sha256 !== v.sha256) stale();
       await validate(db, v.html, p.kind, v.manifest);
+      await checkConnections(db, v.manifest);
       const incompatible = await db.query(
         `select id from page_placements where page_id=$1 and
         (not(slot=any($2::text[])) or (object_type is not null and not (object_type=any($3::text[]))))`,
@@ -242,6 +244,7 @@ function reviewCommands(): CommandDefinition[] {
         if (p.status === "published" && p.live === i.number) invalid("This version is already live.");
         const v = await source(db, p.id, i.number);
         await validate(db, v.html, p.kind, v.manifest);
+        await checkConnections(db, v.manifest);
         return apply(db, p, "submitted=latest,submitted_at=now(),review_note=null");
       },
     }),

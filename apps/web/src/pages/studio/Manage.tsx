@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { read } from "../../api.js";
 import { ErrorState,Loading } from "../../ui/states.js";
 import { formattedDate, labelOf, titleOf, type List } from "../record-data.js";
-import { capabilities } from "./Data.js";
+import { capabilities, requestNotes, useConnections } from "./Data.js";
 import { Modal, PageFrame } from "./PageFrame.js";
 import { labels, readCommand, type Manifest, type PageDetail, type PageList, type Placement, type Slot } from "./types.js";
 
@@ -52,6 +52,7 @@ export function Review({p,busy,permissions,dismiss,perform,problem}:{dismiss:()=
   const audience=useAudience(p.id,permissions.share);
   const previous=p.latest!==p.number;
   const share=audience.data;
+  const outside=useConnections().data?.items.flatMap(requestNotes)??[];
   return <Modal title={previous?"Restore version "+p.number+"?":"Publish version "+p.number+"?"} dismiss={dismiss}>
     <p><strong>{p.title}</strong> · {labelOf(p.kind)} · {p.summary}</p>
     <div><h3>Who can use it</h3>
@@ -65,6 +66,8 @@ export function Review({p,busy,permissions,dismiss,perform,problem}:{dismiss:()=
       <ul className="studio-review">{next.map(name=><li key={name}>{name} {!before.includes(name)&&<strong>New</strong>}</li>)}
       {before.filter(name=>!next.includes(name)).map(name=><li key={name}><s>{name}</s> Removed</li>)}</ul>
     </div>
+    {!!p.manifest.connections?.length&&<div className="studio-warning"><strong>Outside services</strong><ul>{p.manifest.connections.map(name=><li key={name}><code>{name}</code> {outside.find(o=>o.name===name)?.note??"not available"}</li>)}</ul>
+      Check that the app only sends values that service should receive.</div>}
     {p.warnings.map(x=><p key={x} className="studio-warning">{x}</p>)}
     {p.manifest.storage.page&&<p className="studio-warning">Shared storage is visible to all viewers. Keep personal and confidential details out of it.</p>}
     <details className="studio-plain"><summary>Review HTML and manifest</summary><pre className="studio-json">{p.html}</pre><pre className="studio-json">{JSON.stringify(p.manifest,null,2)}</pre></details>

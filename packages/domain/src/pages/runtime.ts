@@ -8,6 +8,7 @@ import {
   type CommandDefinition,
 } from "@terr/core";
 import { z } from "zod";
+import { connectionCommands } from "./connections.js";
 import { deny, human, item, missing, source, stale, type Version } from "./commands.js";
 import { inspect, invalid, kit, reader } from "./manifest.js";
 import { contextInput, frameContext, type FrameContext } from "./placements.js";
@@ -182,5 +183,6 @@ export function runtimeCommands(now: () => number = () => Date.now()): CommandDe
       handler: (ctx, i) => run(ctx, i, i.summary),
     }),
     ...storageCommands(active),
+    ...connectionCommands(active),
   ];
 }

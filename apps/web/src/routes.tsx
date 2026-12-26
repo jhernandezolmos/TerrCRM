@@ -1,4 +1,5 @@
 import { Pages, Published, Studio } from "./pages/studio/Pages.js";
+import { Connections as AppConnections } from "./pages/studio/Connections.js";
 import { Apps, ManageApps, OpenApp } from "./pages/studio/Apps.js";
 import { adminAccess } from "./ui/adminAccess.js";
 import { Integrations } from "./pages/Integrations.js";
@@ -84,6 +85,7 @@ export const routes: RouteObject[] = [
       { path: "admin/pages/:item?", element: <Studio admin /> },
       { path: "apps", element: <Apps /> },
       { path: "apps/:slug", element: <OpenApp /> },
+      { path: "admin/apps/connections", element: <AppConnections /> },
       { path: "admin/apps", element: <ManageApps /> },
       { path: "p/:slug", element: <Published /> },
       { path: "reports", element: <Reports /> },

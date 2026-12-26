@@ -1,5 +1,6 @@
 import {test,expect} from "@playwright/test";
-import {storageFor} from "./helpers.js";
+import {readFileSync} from "node:fs";
+import {postCommand,storageFor} from "./helpers.js";
 test.use({storageState:storageFor("rep")});
 test("a business user adds an app and an administrator reviews, opens it to everyone and blocks it",async({page,browser})=>{
   const name="Planner "+Date.now();
@@ -66,4 +67,43 @@ test("the example app reads deals the person can see",async({page})=>{
   if(process.env.TERR_LAYOUT_PREVIEW)await page.screenshot({path:"test-results/sales-desk.png"});
   await f.getByLabel("Search").fill("no such deal");
   await expect(f.getByText(/^0 of/)).toBeVisible();
+});
+test("an administrator connects an outside service and an app shows its data safely",async({browser})=>{
+  const {outside}=JSON.parse(readFileSync(new URL("./.state.json",import.meta.url),"utf8")) as {outside:string};
+  const context=await browser.newContext({storageState:storageFor("owner")}),page=await context.newPage();
+  await page.goto("/admin/apps");
+  await page.getByRole("link",{name:"Connections"}).click();
+  await page.getByRole("button",{name:"Add connection"}).click();
+  await page.getByLabel("Name",{exact:true}).fill("Order system");
+  await page.getByLabel("Name in apps").fill("erp");
+  await page.getByLabel("Service address").fill(outside+"/v1");
+  await page.getByLabel("Key",{exact:true}).fill("e2e-not-a-real-key");
+  await page.getByLabel("Request name").fill("orders");
+  await page.getByLabel("Path",{exact:true}).fill("/orders?customer={customer}");
+  await expect(page.getByLabel("Type of customer")).toHaveValue("id");
+  if(process.env.TERR_LAYOUT_PREVIEW)await page.locator(".studio-dialog").screenshot({path:"test-results/connection.png"});
+  await page.getByRole("button",{name:"Save connection"}).click();
+  await expect(page.getByText("Connection saved.")).toBeVisible();
+  await page.getByRole("article",{name:"Order system"}).getByRole("button",{name:"Edit"}).click();
+  await expect(page.getByLabel("Key",{exact:true})).toHaveValue("");
+  await page.getByLabel("customer",{exact:true}).fill("C-1");
+  await page.getByRole("button",{name:"Send test request"}).click();
+  await expect(page.getByLabel("Answer")).toContainText("A-1");
+  const response=await postCommand(page.request,"page.create_draft",{kind:"app",title:"Order status",slug:"orders-"+Date.now(),manifest:{kind:"app",connections:["erp.orders"]},
+    html:`<ul id="o"></ul><p id="p"></p><script>
+      const {orders}=await terr.external("erp.orders",{customer:"C-1"});
+      document.getElementById("o").innerHTML=orders.map(o=>"<li>"+o.number+" "+o.state+"</li>").join("");
+      await terr.external("erp.orders",{customer:"a long private note"}).catch(e=>{document.getElementById("p").textContent=e.message;});
+    </script>`});
+  const {result}=await response.json() as {result:{id:string}};
+  await page.goto("/admin/pages/"+result.id);
+  await page.getByRole("button",{name:"Preview",exact:true}).click();
+  const f=page.frameLocator("iframe");
+  await expect(f.locator("#o li")).toHaveText(/^A-1 Shipped/,{timeout:10000});
+  await expect(f.locator("#o script")).toHaveCount(0);
+  await expect(f.locator("#p")).toHaveText("Enter a valid id for “customer”.");
+  await page.getByRole("button",{name:"Review & publish"}).click();
+  await expect(page.getByText("Sends customer (id)")).toBeVisible();
+  if(process.env.TERR_LAYOUT_PREVIEW)await page.screenshot({path:"test-results/review-connection.png"});
+  await context.close();
 });

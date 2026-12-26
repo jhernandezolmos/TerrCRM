@@ -85,6 +85,23 @@ What scripts can use:
 - Limits per app: 64 MB of memory, 1 second without a pause per event, 5 seconds to start, 60,000 elements, 200 timers and
   512 KiB of source. These are initial defaults, not measured on customer apps.
 
+**Data from other systems (D50).** Apps never call the internet. A page administrator opens **Admin → Apps → Connections** and
+adds the service address, its key and the exact requests apps may make, such as `/orders?customer={customer}`. The app then uses:
+
+```js
+const { orders } = await terr.external("erp.orders", { customer: "C-10" });
+```
+
+- List the request in the manifest: `"connections": ["erp.orders"]`. The reviewer sees the host and which values are sent.
+- Terr's server makes the call. The app never sees the key or the path. Only `GET` and JSON, up to 1 MiB and 15 seconds.
+- Each value has a type: ID, number, date or free text. Prefer an ID. Free text can carry up to 100 characters of anything.
+- Drafts can't call a service in preview unless the connection allows it. Turning a connection off stops every app at once.
+- All apps share the connection's key. People see what the service returns, whatever rights they have in that system.
+- The operator sets `TERR_INTEGRATION_KEY` to store keys, and `TERR_APP_PRIVATE_ORIGINS` for services on a private network.
+  Every workspace on the server can use the listed private origins.
+
+To store outside data as CRM records, use **Admin → Integrations** instead.
+
 What they cannot use, by design: network requests, external files, `eval`, cookies, browser storage, canvas, frames, links to
 other sites and inline event attributes. Text from a record that contains HTML is cleaned with the same list, so it can never
 add a script, a handler or a request. JSX has to be compiled first. Large libraries that need a full browser may not run.
