@@ -1,7 +1,5 @@
 /**
- * Terr AWS landing zone (milestone A.5). SYNTH ONLY until Juan's explicit go:
- * no `cdk bootstrap`, no `cdk deploy`, no AWS API calls before A.5 (see CLAUDE.md).
- * Host scenario (E3/E4/L1/L2) is decided in J0 and recorded in docs/decisions.md.
+ * Terr AWS landing zone (milestone A.5).
  */
 import { App, Tags } from "aws-cdk-lib";
 import { CiStack } from "../lib/ci-stack.js";
@@ -13,7 +11,6 @@ import { HostStack } from "../lib/host-stack.js";
 const app = new App();
 const ctx = (k: string) => String(app.node.tryGetContext(`terr:${k}`) ?? "");
 // Account and resource IDs are NOT in git (public repo): they live in infra/cdk.context.json (gitignored).
-// Copy infra/cdk.context.example.json and fill it in, or pass -c terr:<key>=<value>.
 const missing = ["account", "vpcId", "subnetId"].filter((k) => !ctx(k) || ctx(k).startsWith("<"));
 if (missing.length) {
   throw new Error(`missing CDK context ${missing.map((k) => `terr:${k}`).join(", ")}: see infra/cdk.context.example.json`);
@@ -30,9 +27,15 @@ const host = new HostStack(app, "TerrHost", {
   subnetId: ctx("subnetId"),
   availabilityZone: ctx("availabilityZone"),
   backupBucket: data.backupBucket,
+  ecrRepos: data.ecrRepos,
 });
 new GuardStack(app, "TerrGuard", { env, alertEmail: ctx("alertEmail"), instanceId: host.instanceId });
-new CiStack(app, "TerrCi", { env, githubRepo: ctx("githubRepo") });
+new CiStack(app, "TerrCi", {
+  env,
+  githubRepo: ctx("githubRepo"),
+  ecrRepos: data.ecrRepos,
+  instanceId: host.instanceId,
+});
 
 Tags.of(app).add("project", "crm");
 Tags.of(app).add("app", "terr");

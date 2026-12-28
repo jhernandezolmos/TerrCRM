@@ -4,7 +4,6 @@
     "terr:region": "eu-central-1",
     "terr:availabilityZone": "eu-central-1c",
     "terr:hostScenario": "UNDECIDED",
-    "terr:alertEmail": "",
     "terr:githubRepo": "jhernandezolmos/TerrCRM"
   }
 }
