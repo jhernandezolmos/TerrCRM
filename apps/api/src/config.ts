@@ -21,6 +21,13 @@ const Env = z.object({
   /** Separate static site, never an auth, API or allowed request origin. */
   TERR_PAGES_ORIGIN: z.url().optional(),
   // Opt in per provider, per workspace. No default live registration or background mailbox access.
+  // Disabled unless the operator authorizes the EU service, individual
+  // workspaces, a daily invitation cap and a maximum caption duration.
+  TERR_RECALL_API_KEY: z.string().optional(),
+  TERR_RECALL_WEBHOOK_SECRET: z.string().optional(),
+  TERR_RECALL_WORKSPACES: z.string().optional(),
+  TERR_RECALL_DAILY_LIMIT: z.coerce.number().int().min(0).optional(),
+  TERR_RECALL_MAX_MINUTES: z.coerce.number().int().min(0).max(240).optional(),
   TERR_GOOGLE_CLIENT_ID:z.string().optional(),
   TERR_GOOGLE_CLIENT_SECRET:z.string().optional(),
   TERR_GOOGLE_WORKSPACES:z.string().optional(),

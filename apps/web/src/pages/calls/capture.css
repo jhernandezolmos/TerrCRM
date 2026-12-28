@@ -1,0 +1,7 @@
+.capture-window { margin:var(--terr-space-3); padding:var(--terr-space-6); }
+.capture-window select { margin-top:var(--terr-space-2); }
+.capture-consent { display:flex; gap:var(--terr-space-2); align-items:center; }
+.capture-consent input { flex:none; width:18px; min-height:18px; accent-color:var(--terr-color-brand-violet); }
+.capture-window [hidden], .capture-window #latest:empty { display:none; }
+.capture-window [role=status] { color:var(--terr-color-text-secondary); }
+.capture-window #latest { line-height:var(--terr-line-height-prose); background:var(--terr-color-background-selected); padding:var(--terr-space-3); border-radius:var(--terr-radius-card); }

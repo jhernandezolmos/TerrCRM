@@ -164,6 +164,7 @@ describe("values on records", () => {
        select $1, id, 'account', 'budget', 'hidden' from permission_sets where tenant_id = $1 and api_name = 'sales_rep'`,
       [T1],
     );
+    await fails(run(REP_A, "account.create", { name: "Refused on create", custom: { budget: { amount: 1 } } }), "forbidden", { details: ["budget"] });
     const acc = await result(OWNER, "account.create", { name: "Secret budget", owner_id: REP_A, custom: { budget: { amount: 9 } } });
     expect((await result(OWNER, "account.get", { id: acc.id })).custom).toHaveProperty("budget");
     expect((await result(REP_A, "account.get", { id: acc.id })).custom).not.toHaveProperty("budget");

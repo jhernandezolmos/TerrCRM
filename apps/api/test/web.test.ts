@@ -9,6 +9,7 @@ import { isApiPath } from "../src/web-routes.js";
 function builtApp(): string {
   const dir = mkdtempSync(join(tmpdir(), "terr-web-"));
   writeFileSync(join(dir, "index.html"), "<!doctype html><title>Terr</title><div id=root></div>");
+  writeFileSync(join(dir, "captions.html"), "<!doctype html><title>Live captions</title>");
   mkdirSync(join(dir, "assets"));
   writeFileSync(join(dir, "assets", "index-abc123.js"), "console.log(1)");
   writeFileSync(join(dir, ".secret"), "no");
@@ -28,6 +29,24 @@ describe("web app served by the api (D41)", async () => {
       expect(res.headers["content-security-policy"]).toContain("script-src 'self'");
       expect(res.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
       expect(res.headers["cache-control"]).toBe("no-cache");
+    }
+  });
+
+  it("allows only the dedicated local captions document to request the microphone", async () => {
+    const capture = await app.inject({ method: "GET", url: "/captions.html", headers: html });
+    expect(capture.headers["permissions-policy"]).toContain("microphone=(self)");
+    expect(capture.headers["permissions-policy"]).toContain("on-device-speech-recognition=(self)");
+    expect(capture.headers["permissions-policy"]).toContain("display-capture=()");
+    const tab = await app.inject({ method: "GET", url: "/captions.html?source=tab", headers: html });
+    expect(tab.headers["permissions-policy"]).toContain("display-capture=(self)");
+    expect(tab.headers["permissions-policy"]).toContain("microphone=()");
+    expect(tab.headers["content-security-policy"]).toContain("connect-src 'none'");
+    expect(capture.headers["content-security-policy"]).toContain("connect-src 'none'");
+    expect(capture.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+    for (const url of ["/", "/pages", "/work/activity/captions.html", "/assets/index-abc123.js"]) {
+      const res = await app.inject({ method: "GET", url, headers: html });
+      expect(res.headers["permissions-policy"], url).toContain("microphone=()");
+      expect(res.headers["permissions-policy"], url).toContain("display-capture=()");
     }
   });
 

@@ -83,6 +83,7 @@ beforeAll(async () => {
   r.bob = await result(REP_A, "contact.create", { first_name: "Bob", last_name: "Lee", email: "bob@acme.example", lawful_basis: "contract", team_id: TEAM_A });
   const link = (o: string, x: Rec) => ({ object_type: o, record_id: x.id });
   r.onlyAna = await result(REP_A, "activity.create", { type: "call", subject: "Call with Ana", body: "Ana's private phone is 600", links: [link("contact", r.ana)] });
+  await result(REP_A, "call.save_transcript", { id: r.onlyAna.id, version: 0, transcript: "Speaker: Private transcript.", consent: true });
   r.anaBob = await result(REP_A, "activity.create", { type: "meeting", subject: "Ana and Bob", body: "Kick-off", links: [link("contact", r.ana), link("contact", r.bob)] });
   r.anaAcme = await result(REP_A, "activity.create", { type: "note", subject: "Acme note", body: "Pricing", links: [link("contact", r.ana), link("account", r.acme)] });
   r.task = await result(REP_A, "task.create", { subject: "Send Ana the contract", links: [link("contact", r.ana)] });
@@ -110,6 +111,7 @@ describe("GDPR (B9)", () => {
     const outbox = await count("outbox");
     const out = await result<{ format: string; sections: Record<string, Rec[]> }>(OWNER, "dsr.export", { contact_id: r.ana.id });
     expect(out.format).toBe("terr.dsr.v1");
+    expect(out.sections.call_transcripts).toEqual([{ activity_id: r.onlyAna.id, transcript: "Speaker: Private transcript." }]);
     expect(out.sections.attachments).toEqual([expect.objectContaining({file_name:"portrait-note.txt",bytes:9})]);
     expect(out.sections.contact![0]).toMatchObject({ email: "ana.ruiz@acme.example", lawful_basis: "contract" });
     expect(out.sections.contact![0]).not.toHaveProperty("search");
@@ -124,8 +126,20 @@ describe("GDPR (B9)", () => {
     const logged = (await su.query("select data from audit_log where command = 'dsr.export'")).rows;
     expect(logged).toHaveLength(1);
     expect(JSON.stringify(logged[0].data)).not.toContain("ana.ruiz");
+    expect(JSON.stringify(logged[0].data)).not.toContain("Private transcript");
     expect(logged[0].data.result.counts).toMatchObject({ contact: 1, activities: 3, tasks: 1 });
     expect(await count("outbox")).toBe(outbox);
+  });
+
+  it("omits speech from contact exports without both field access and activity export rights", async () => {
+    const owner = await actor(OWNER);
+    const hidden = { ...owner, fieldRules: new Map([["activity.body", "hidden" as const]]) };
+    const contactOnly: ActorContext = { ...owner, permissions: new Set(["*:read:all", "contact:export:all"]) };
+    for (const by of [hidden, contactOnly]) {
+      const out = await result<{ sections: Record<string, unknown[]> }>(by, "dsr.export", { contact_id: r.ana.id });
+      expect(out.sections.call_transcripts).toEqual([]);
+      expect(JSON.stringify(out)).not.toContain("Private transcript");
+    }
   });
 
   it("is for admins (erase) and exporters (export), signed-in people only", async () => {
@@ -149,6 +163,7 @@ describe("GDPR (B9)", () => {
 
     expect(await count("contacts where id = $1", [r.ana.id])).toBe(0);
     expect(await count("activities where id = $1", [r.onlyAna.id])).toBe(0);
+    expect(await count("call_sessions where id = $1", [r.onlyAna.id])).toBe(0);
     expect(await count("tasks where id = $1", [r.task.id])).toBe(0);
     expect(await count("activities where id = any($1)", [[r.anaBob.id, r.anaAcme.id]])).toBe(2);
     expect(await count("activity_links where record_id = $1", [r.ana.id])).toBe(0);

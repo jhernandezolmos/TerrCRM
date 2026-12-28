@@ -10,6 +10,7 @@
  */
 import { auditEntryFromRow, defineCommand, TerrError, verifyChain, type CommandDefinition } from "@terr/core";
 import { z } from "zod";
+import { contactTranscripts } from "./calls.js";
 import { mapDbError, visibleFields, type Row } from "./records.js";
 
 const FORMAT = "terr.dsr.v1";
@@ -57,6 +58,7 @@ export function dsrCommands(): CommandDefinition[] {
         attachments: (await db.query(`select id,file_name,media_type,octet_length(content) as bytes,created_at
           from record_attachments where object_type='contact' and record_id=$1 order by created_at,id`,[cid])).rows,
         page_data: (await db.query("select page_id,key,value,version,updated_at from page_data where scope='record' and object_type='contact' and record_id=$1 order by page_id,key", [cid])).rows,
+        call_transcripts: await contactTranscripts({ actor, db }, cid),
         activities: await linked("activity", "activities", "activity_links", "activity_id"),
         tasks: await linked("task", "tasks", "task_links", "task_id"),
         record_links: (

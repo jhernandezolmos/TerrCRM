@@ -228,3 +228,107 @@ describe("tasks", () => {
     expect(mine.items.every((r) => r.assignee_id === REP_A2)).toBe(true);
   });
 });
+
+describe("call assistance", () => {
+  const spoken = "00:21 Pat: Sensitive canary phrase.\n00:37 Sam: I will send the draft.";
+  const save = (id: string, version: number) => ({ id, version, transcript: spoken, consent: true });
+
+  it("logs an assisted meeting atomically, protects revisions and keeps source text out of activity reads, audit and events", async () => {
+    const { id } = await result(REP_A, "call.log", { activity: { type: "meeting", subject: "Workshop", body: "Regular notes" }, assistant: "support" });
+    expect(await result(REP_A, "call.get", { id })).toMatchObject({ version: 1, revision: 0, assistant: "support", transcript: null, editable: true, downloadable: false });
+    await fails(run(REP_A, "call.save_transcript", { ...save(id, 1), consent: false }), "validation_failed");
+    for (const text of [" ", "00:00", "x".repeat(200001), "WEBVTT\n\nbogus", "x\0"]) {
+      await fails(run(REP_A, "call.save_transcript", { ...save(id, 1), transcript: text }), "validation_failed");
+    }
+    const writes = await Promise.allSettled([run(REP_A, "call.save_transcript", save(id, 1)), run(OWNER, "call.save_transcript", save(id, 1))]);
+    expect(writes.filter(w => w.status === "fulfilled")).toHaveLength(1);
+    expect(writes.find(w => w.status === "rejected")).toMatchObject({ reason: { code: "conflict" } });
+    expect(await result(REP_A, "call.status", { ids: [id] })).toEqual({ items: [{ id, attached: true, transcribed: true, editable: true }] });
+    await fails(run(REP_A, "call.export", { id, version: 2 }), "forbidden");
+    expect(await result(OWNER, "call.export", { id, version: 2 })).toEqual({ transcript: spoken });
+    await result(REP_A, "call.assistant", { id, version: 2, assistant: null });
+    expect(await result(REP_A, "call.get", { id })).toMatchObject({ assistant: null, version: 3, revision: 1, transcript: spoken });
+    const activity = await result(REP_A, "activity.get", { id });
+    expect(activity).toMatchObject({ body: "Regular notes", version: 1 });
+    expect(activity).not.toHaveProperty("transcript");
+    expect((await su.query("select * from audit_log where data::text like '%canary phrase%'")).rows).toHaveLength(0);
+    expect((await su.query("select * from outbox where payload::text like '%canary phrase%'")).rows).toHaveLength(0);
+    await fails(run(REP_A, "call.clear_transcript", { id, version: 3 }), "validation_failed");
+    await result(REP_A, "call.clear_transcript", { id, version: 3, confirm: true });
+    await fails(run(REP_A, "call.save_transcript", save(id, 0)), "conflict");
+    expect(await result(REP_A, "call.get", { id })).toMatchObject({ transcript: null, version: 4, revision: 2 });
+  });
+
+  it("rejects notes, drafts, deleted parents, limited channels, hidden fields and users with only a linked record", async () => {
+    const note = await result(REP_A, "activity.create", { type: "note", subject: "Note" });
+    const draft = await result(REP_A, "activity.create_draft", { type: "call", subject: "Draft" });
+    for (const row of [note, draft]) await fails(run(OWNER, "call.save_transcript", save(row.id, 0)), "not_found");
+    const { id } = await result(REP_A, "activity.create", { type: "call", subject: "Linked call", links: [{ object_type: "account", record_id: rec.account }] });
+    await result(REP_A, "call.save_transcript", save(id, 0));
+    expect((await result(REP_A2, "activity.get", { id })).id).toBe(id);
+    await fails(run(REP_A2, "call.get", { id }), "not_found");
+    expect(await result(REP_A2, "call.status", { ids: [id] })).toEqual({ items: [] });
+    const person = await actor(REP_A);
+    for (const by of [
+      { ...person, actorType: "agent" as const }, { ...person, actorType: "api_token" as const },
+      { ...person, pageId: id }, { ...person, limit: person.permissions },
+      { ...person, fieldRules: new Map([["activity.body", "hidden" as const]]) },
+      { ...person, fieldRules: new Map([["activity.type", "hidden" as const]]) },
+    ]) {
+      await fails(run(by, "call.get", { id }), "forbidden");
+      await fails(run(by, "call.save_transcript", save(id, 1)), "forbidden");
+    }
+    const viewer = { ...person, fieldRules: new Map([["activity.body", "read" as const]]) };
+    expect(await result(viewer, "call.get", { id })).toMatchObject({ editable: false });
+    await fails(run(viewer, "call.assistant", { id, version: 1, assistant: "general" }), "forbidden");
+    await fails(run(viewer, "call.log", { activity: { type: "call", subject: "Must roll back" }, assistant: "general" }), "forbidden");
+    expect((await su.query("select * from activities where subject='Must roll back'")).rows).toHaveLength(0);
+    await result(OWNER, "activity.delete", { id, version: 1 });
+    await fails(run(OWNER, "call.get", { id }), "not_found");
+  });
+
+  it("enforces tenant, parent, author and actor even with raw SQL under terr_app", async () => {
+    const call = await result(REP_A, "activity.create", { type: "call", subject: "Team session", team_id: TEAM_A });
+    await result(REP_A, "call.save_transcript", save(call.id, 0));
+    const a = await actor(REP_A), other = await actor(REP_B), teammate = await actor(REP_A2);
+    expect(await result(teammate, "call.get", { id: call.id })).toMatchObject({ editable: false, transcript: spoken });
+    await fails(run(teammate, "call.clear_transcript", { id: call.id, version: 1, confirm: true }), "forbidden");
+    expect((await app.query("select id from call_sessions")).rows).toEqual([]);
+    for (const by of [other, { ...a, tenantId: id(2) }, { ...a, actorType: "agent" as const }]) {
+      const read = await withActor(app, by, db => db.query("select transcript from call_sessions where id=$1", [call.id]));
+      expect(read.rows).toEqual([]);
+    }
+    const changed = await withActor(app, teammate, db => db.query("update call_sessions set transcript='x' where id=$1 returning id", [call.id]));
+    expect(changed.rows).toEqual([]);
+    await expect(withActor(app, a, db => db.query("insert into call_sessions(tenant_id,id) values($1,$2)", [id(2), call.id]))).rejects.toMatchObject({ code: "42501" });
+    const note = await result(REP_A, "activity.create", { type: "note", subject: "No transcript" });
+    await expect(withActor(app, a, db => db.query("insert into call_sessions(tenant_id,id) values($1,$2)", [T1, note.id]))).rejects.toMatchObject({ code: "42501" });
+  });
+
+  it("only creates a reviewed task once, respects task permissions and never points an old task to replacement speech", async () => {
+    const { id } = await result(REP_A, "activity.create", { type: "call", subject: "Review", team_id: TEAM_A });
+    await result(REP_A, "call.save_transcript", save(id, 0));
+    const args = { id, version: 1, turn: 1, task: { subject: "Send approved draft" } };
+    expect((await result(REP_A, "call.get", { id })).tasks).toEqual([]);
+    await fails(run(REP_A2, "call.follow_up", args), "forbidden");
+    await fails(run(REP_A, "call.follow_up", { ...args, turn: 999 }), "validation_failed");
+    await fails(run(REP_A, "call.follow_up", { ...args, task: { subject: "" } }), "validation_failed");
+    const task = await result(REP_A, "call.follow_up", args);
+    await fails(run(REP_A, "call.follow_up", args), "conflict");
+    expect((await result(REP_A, "call.get", { id })).tasks).toEqual([{ id: task.id, status: "open", subject: args.task.subject, turn: 1 }]);
+    expect((await result(REP_A2, "call.get", { id })).tasks).toEqual([]); // visibility of call != visibility of private task
+    const hidden = { ...await actor(REP_A), fieldRules: new Map([["task.subject", "hidden" as const]]) };
+    const limited = await result(hidden, "call.get", { id });
+    expect(limited.can_create_task).toBe(false);
+    expect(JSON.stringify(limited.tasks)).not.toContain(args.task.subject);
+    await fails(run(hidden, "call.follow_up", { ...args, turn: 0 }), "forbidden", { details: ["subject"] });
+    const limitedDescription = { ...await actor(REP_A), fieldRules: new Map([["task.description", "read" as const]]) };
+    await fails(run(limitedDescription, "call.follow_up", { ...args, turn: 0, task: { subject: "Review", description: "Restricted" } }),
+      "forbidden", { details: ["description"] });
+    await result(REP_A, "call.save_transcript", { ...save(id, 1), transcript: "Another conversation" });
+    await fails(run(REP_A, "call.follow_up", { ...args, turn: 0 }), "conflict");
+    expect((await result(REP_A, "call.get", { id })).tasks).toMatchObject([{ id: task.id, turn: null }]);
+    await result(REP_A, "call.clear_transcript", { id, version: 2, confirm: true });
+    expect(await result(REP_A, "task.get", { id: task.id })).toMatchObject({ subject: args.task.subject });
+  });
+});

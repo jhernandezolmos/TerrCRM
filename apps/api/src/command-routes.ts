@@ -14,6 +14,8 @@ import { TokenBucketLimiter } from "@terr/mcp";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
+import { meetingRequest } from "./meeting-bots.js";
+import type { MeetingProvider } from "./recall.js";
 import { requireActor } from "./auth-routes.js";
 import type { Config } from "./config.js";
 
@@ -43,9 +45,10 @@ export interface CommandRoutesOptions {
   pool: Pool;
   registry: CommandRegistry;
   services?: CommandServices;
+  provider?: MeetingProvider;
 }
 
-export async function commandRoutes(app: FastifyInstance, { config, auth, pool, registry, services }: CommandRoutesOptions): Promise<void> {
+export async function commandRoutes(app: FastifyInstance, { config, auth, pool, registry, services, provider }: CommandRoutesOptions): Promise<void> {
   const limiter = new TokenBucketLimiter(COMMAND_RATE);
   const allowedOrigins = new Set([new URL(config.TERR_PUBLIC_URL).origin, ...(config.TERR_WEB_ORIGIN ? [new URL(config.TERR_WEB_ORIGIN).origin] : [])]);
   let catalogue: unknown[] | undefined;
@@ -89,7 +92,11 @@ export async function commandRoutes(app: FastifyInstance, { config, auth, pool, 
     }
     const d = limiter.take(`user:${actor.userId}`);
     if (!d.allowed) return reply.code(429).header("retry-after", String(d.retryAfterSeconds)).send({ error: "rate_limited" });
-    const out = await withActor(pool, actor, (db) => executeCommand(registry, pgCommandPorts(db, services ? { services } : {}), actor, name, input));
+    const meeting = provider && ["call.invite", "call.leave", "call.check_participant", "call.meeting_options"].includes(name)
+      ? meetingRequest(pool, actor, provider) : undefined;
+    const scoped = meeting ? { ...services, meetingBot: meeting.service } : services;
+    const out = await withActor(pool, actor, (db) => executeCommand(registry, pgCommandPorts(db, scoped ? { services: scoped } : {}), actor, name, input));
+    if (out.status === "executed") await meeting?.afterCommit();
     reply.header("cache-control", "no-store");
     return out.status === "executed" ? out : reply.code(202).send(out);
   };
