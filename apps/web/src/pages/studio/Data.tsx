@@ -5,7 +5,7 @@ import { ErrorState,Loading } from "../../ui/states.js";
 import type { Field } from "../RecordFields.js";
 import { labelOf, type Definition } from "../record-data.js";
 import { Modal } from "./PageFrame.js";
-import { labels, readCommand, type Kit, type Manifest, type Scope } from "./types.js";
+import { labels, readCommand, type AppConnection, type AppConnections, type Kit, type Manifest, type Scope } from "./types.js";
 import type { Draft } from "./templates.js";
 import { limits, type Connection } from "./design.js";
 import { RecordIcon } from "../../ui/RecordIcon.js";
@@ -116,8 +116,11 @@ const stores:Record<Scope,string>={page:"Shared across all viewers",user:"Person
 export function Permissions({value:m,change,kit}:{value:Manifest;change:(m:Manifest)=>void;kit:Kit}) {
   const {data}=useObjects();
   const record=m.slots.some(s=>s.startsWith("record."));
+  const wanted=m.connections??[];
+  const known=useConnections().data?.items.flatMap(requestNotes)??[];
+  const items=[...known,...wanted.filter(w=>!known.some(k=>k.name===w)).map(name=>({name,note:"Not available"}))];
   return <div className="studio-settings">
-    {m.kind!=="page"&&<fieldset><legend>Available locations</legend>
+    {!!kit.slots[m.kind].length&&<fieldset><legend>Available locations</legend>
       <div className="studio-checks">{kit.slots[m.kind].map(slot=><label key={slot}><input type="checkbox" checked={m.slots.includes(slot)}
         onChange={()=>{
           const slots=choice(m.slots,slot);
@@ -135,14 +138,20 @@ export function Permissions({value:m,change,kit}:{value:Manifest;change:(m:Manif
       <div className="studio-checks">{[...new Set([...kit[key],...m[key]])].map(cmd=><label key={cmd}>
         <input type="checkbox" checked={m[key].includes(cmd)} onChange={()=>change({...m,[key]:choice(m[key],cmd)})}/><code>{cmd}</code></label>)}</div>
     </details>)}
+    {!!items.length&&<details className="studio-permission"><summary>Outside services · {wanted.length}</summary>
+      <p>Terr asks the service for the app. Only the values named here are sent.</p>
+      <div className="studio-checks one">{items.map(({name,note})=><label key={name}><input type="checkbox" checked={wanted.includes(name)} onChange={()=>change({...m,connections:choice(wanted,name)})}/><span><code>{name}</code> {note}</span></label>)}</div>
+    </details>}
     <details className="studio-permission"><summary>Storage · {Object.values(m.storage).filter(Boolean).length}</summary>
       <div className="studio-checks one">{(["user","page","record"] as const).filter(s=>s!=="record"||record).map(s=><label key={s}>
         <input type="checkbox" checked={m.storage[s]} onChange={()=>change({...m,storage:{...m.storage,[s]:!m.storage[s]}})}/>{stores[s]}</label>)}</div>
     </details>
   </div>;
 }
+export const useConnections=()=>useQuery({queryKey:["app-connections"],queryFn:()=>read<AppConnections>("app_connection.list")});
+export const requestNotes=(c:AppConnection)=>c.requests.map(r=>({name:c.api_name+"."+r.name,note:"from "+c.host+(Object.keys(r.values).length?". Sends "+Object.entries(r.values).map(([k,v])=>k+" ("+v+")").join(", "):". Sends nothing")}));
 export function capabilities(m?:Manifest|null):string[]{
   if(!m)return [];
-  return [...m.reads.map(s=>"Read · "+s),...m.writes.map(s=>"Write · "+s),...m.slots.map(s=>"Location · "+labels[s]),...m.objects.map(s=>"Object · "+s),
+  return [...(m.connections??[]).map(s=>"Outside service · "+s),...m.reads.map(s=>"Read · "+s),...m.writes.map(s=>"Write · "+s),...m.slots.map(s=>"Location · "+labels[s]),...m.objects.map(s=>"Object · "+s),
     ...(["page","user","record"] as const).filter(s=>m.storage[s]).map(s=>"Storage · "+stores[s])];
 }

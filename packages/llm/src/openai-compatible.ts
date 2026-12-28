@@ -49,7 +49,8 @@ export class OpenAICompatibleProvider implements LlmProvider {
         model: req.model,
         messages: req.messages.map((m) => ({ role: m.role, content: m.content, ...(m.toolCallId ? { tool_call_id: m.toolCallId } : {}) })),
         ...(req.tools ? { tools: req.tools.map((t) => ({ type: "function", function: t })) } : {}),
-        ...(req.maxTokens ? { max_tokens: req.maxTokens } : {}),
+        // OpenAI's newer models refuse max_tokens; other servers may not know its replacement.
+        ...(req.maxTokens ? { [new URL(this.#cfg.baseURL).hostname === "api.openai.com" ? "max_completion_tokens" : "max_tokens"]: req.maxTokens } : {}),
         ...(req.temperature !== undefined ? { temperature: req.temperature } : {}),
       }),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
@@ -59,7 +60,7 @@ export class OpenAICompatibleProvider implements LlmProvider {
     }
     if (!res.ok) throw new TerrError("model_unavailable", `${this.backend} returned ${res.status}`, { status: res.status });
     const body = (await res.json()) as WireResponse;
-    const choice = body.choices[0];
+    const choice = body.choices?.[0];
     if (!choice) throw new TerrError("model_unavailable", `${this.backend} returned no choices`);
     return {
       content: choice.message.content ?? "",

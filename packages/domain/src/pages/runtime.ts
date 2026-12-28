@@ -8,6 +8,7 @@ import {
   type CommandDefinition,
 } from "@terr/core";
 import { z } from "zod";
+import { connectionCommands } from "./connections.js";
 import { deny, human, item, missing, source, stale, type Version } from "./commands.js";
 import { inspect, invalid, kit, reader } from "./manifest.js";
 import { contextInput, frameContext, type FrameContext } from "./placements.js";
@@ -59,7 +60,7 @@ function checkRecord(c: FrameContext, command: string, i: Record<string, unknown
 export function runtimeCommands(now: () => number = () => Date.now()): CommandDefinition[] {
   const tickets = new Map<string, Ticket>();
   const frames = new Map<string, Ticket>();
-  const limiter = new TokenBucketLimiter({ now });
+  const limiter = new TokenBucketLimiter({ now, perMinute: 120, burst: 30 });
   const put = (map: Map<string, Ticket>, ticket: Ticket) => {
     for (const [k, v] of map) {
       if (v.expires > now()) break;
@@ -182,5 +183,6 @@ export function runtimeCommands(now: () => number = () => Date.now()): CommandDe
       handler: (ctx, i) => run(ctx, i, i.summary),
     }),
     ...storageCommands(active),
+    ...connectionCommands(active),
   ];
 }

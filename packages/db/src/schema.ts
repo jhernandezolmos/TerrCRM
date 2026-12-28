@@ -991,6 +991,17 @@ export const pages = pgTable("pages", {
   latest: integer("latest").notNull().default(1), live: integer("live"), released: revisions("released").notNull().default([]),
   createdAt: ts("created_at").notNull().defaultNow(), updatedAt: ts("updated_at").notNull().defaultNow(),
   updatedBy: uuid("updated_by").notNull(), deletedAt: ts("deleted_at"),
+  audience: text("audience").notNull().default("people"), submitted: integer("submitted"),
+  submittedAt: ts("submitted_at"), reviewNote: text("review_note"),
+}, t => [primaryKey({ columns: [t.tenantId, t.id] })]);
+
+export const appConnections = pgTable("app_connections", {
+  tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull(), apiName: text("api_name").notNull(),
+  label: text("label").notNull(), baseUrl: text("base_url").notNull(), auth: text("auth").notNull(),
+  headerName: text("header_name"), keyEnc: text("key_enc"), requests: jsonb("requests").notNull(),
+  preview: boolean("preview").notNull().default(false), enabled: boolean("enabled").notNull().default(true),
+  version: integer("version").notNull().default(1), updatedAt: ts("updated_at").notNull().defaultNow(),
+  updatedBy: uuid("updated_by").notNull(),
 }, t => [primaryKey({ columns: [t.tenantId, t.id] })]);
 
 export const pageVersions = pgTable("page_versions", {
@@ -1093,3 +1104,21 @@ export const callBotUsage = pgTable("call_bot_usage", {
   tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull(),
   period: date("period").notNull(), invitations: integer("invitations").notNull(),
 }, t => [primaryKey({ columns: [t.tenantId, t.id] })]);
+
+// 0041, 0042 Presentation templates. No user means a workspace template.
+export const presentationTemplates=pgTable("presentation_templates",{
+  tenantId:uuid("tenant_id").notNull(),id:uuid("id").notNull(),userId:uuid("user_id"),objectType:text("object_type").notNull(),
+  name:text("name").notNull(),deck:jsonb("deck").notNull(),version:integer("version").notNull().default(1),
+  updatedAt:ts("updated_at").notNull().defaultNow()
+}, t=>[primaryKey({columns:[t.tenantId,t.id]})]);
+
+// 0043 Bring your own model (D48)
+export const aiConnections=pgTable("ai_connections",{
+  tenantId:uuid("tenant_id").primaryKey(),baseUrl:text("base_url").notNull(),model:text("model").notNull(),keyEnc:text("key_enc"),
+  monthlyTokens:integer("monthly_tokens").notNull(),enabled:boolean("enabled").notNull().default(false),
+  version:integer("version").notNull().default(1),updatedAt:ts("updated_at").notNull().defaultNow(),updatedBy:uuid("updated_by").notNull()
+});
+export const aiCalls=pgTable("ai_calls",{
+  tenantId:uuid("tenant_id").notNull(),id:uuid("id").notNull(),userId:uuid("user_id").notNull(),purpose:text("purpose").notNull(),
+  tokens:bigint("tokens",{mode:"number"}).notNull(),settled:boolean("settled").notNull().default(false),createdAt:ts("created_at").notNull().defaultNow()
+},t=>[primaryKey({columns:[t.tenantId,t.id]})]);

@@ -1,9 +1,23 @@
+import { buildUrl } from "../src/pages/connections.js";
 import { buildCatalogue } from "@terr/mcp";
 import { describe, expect, it } from "vitest";
 import { domainRegistry } from "../src/index.js";
 import { inspect, manifest } from "../src/pages/manifest.js";
 
 const page = manifest.parse({ kind: "page" });
+describe("outside requests (D50)", () => {
+  it("never leave the host or the path of their connection", () => {
+    const url = (base: string, path: string, v = "a") => new URL(buildUrl(base, { name: "x", path, values: { v: "text" } }, path.includes("{v}") ? { v } : {}));
+    for (const path of ["//evil.example/x", "/:80/x", "/{v}"]) for (const v of ["//evil.example", "@evil.example", "\\\\evil.example", "?a#b", "x/../../y"]) {
+      const to = url("https://erp.example.com", path, v);
+      expect(to.host).toBe("erp.example.com");
+      expect([to.hash, to.search]).toEqual(["", ""]);
+    }
+    expect(url("https://erp.example.com/v1", "/a/{v}?q={v}", "x&y=1/ö").href).toBe("https://erp.example.com/v1/a/x%26y%3D1%2F%C3%B6?q=x%26y%3D1%2F%C3%B6");
+    for (const path of ["/../x", "/%2e%2e/x", "/a/../../v10"]) expect(() => url("https://erp.example.com/v1", path), path).toThrow(/leaves/);
+    expect(() => url("https://erp.example.com/v1", "/{v}/x", "..")).toThrow();
+  });
+});
 describe("Pages input boundary", () => {
   it.each([
     "<base href='/'>",
@@ -51,9 +65,22 @@ describe("Pages input boundary", () => {
       "page",
       page,
     );
-    expect(checked.tree.scripts).toEqual(["await terr.context()"]);
+    expect(checked.tree.scripts).toEqual([{ code: "await terr.context()", module: false, name: "script-1.js", lazy: false }]);
     expect(checked.tree.children).toEqual([{ tag: "h1", attrs: {}, children: ["name@example.org"] }]);
     expect(checked.warnings).toHaveLength(1);
+  });
+  it("accepts modules that import built-in libraries or files of the same item, and nothing else", () => {
+    const check = (html: string) => () => inspect(html, "app", { ...page, kind: "app" });
+    const card = '<script type="module" data-module="ui/card.js">export default 1</script>';
+    expect(check(`${card}<script type="module">import a from "./ui/card"; import {html} from "htm/preact";</script>`)).not.toThrow();
+    expect(check(`${card}<script type="module" data-entry="ui/main.js">import a from "./card.js"; export * from "react";</script>`)).not.toThrow();
+    for (const bad of ["lodash", "https://invalid.example/x.js", "./missing.js", "data:text/javascript,1", "//invalid.example/x.js"])
+      expect(check(`<script type="module">import x from "${bad}";</script>`), bad).toThrow(/unavailable/);
+    expect(check(card + card)).toThrow(/own name/);
+    expect(check('<script type="module" src="./x.js"></script>')).toThrow();
+    expect(() => inspect('<svg viewBox="0 0 9 9" xmlns="http://www.w3.org/2000/svg"><path d="M0 0h9" fill="url(#a)"/></svg>', "page", page)).not.toThrow();
+    for (const bad of ['<svg><image href="//invalid.example/a"/></svg>', '<svg><path fill="url(//invalid.example/a)"/></svg>', "<svg><foreignObject></foreignObject></svg>", "<svg onload='x()'></svg>"])
+      expect(() => inspect(bad, "page", page), bad).toThrow();
   });
   it("exposes exactly six beta tools for write-propose, never publishing, storage or placements", () => {
     const registry = domainRegistry();

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { read } from "../api.js";
+import { AdminModel } from "./AdminModel.js";
 import { useWrite } from "../write.js";
 import { ErrorState,Loading } from "../ui/states.js";
 import { title, type Metadata } from "./DefinitionEditor.js";
@@ -58,7 +59,7 @@ export function AdminPolicy(){
   return <section className="stack"><h1>AI data access</h1>
     <article className="panel stack">
       <h2>Workspace limits</h2>
-      <p>These controls limit MCP connections, API tokens and Omy. Connection permissions and each person’s record access still apply. Restricted fields always stay private.</p>
+      <p>These controls limit MCP connections, API tokens, Omy and your own AI model. Connection permissions and each person’s record access still apply. Restricted fields always stay private.</p>
       <p>Personal fields are <strong>{allowed?"eligible for sharing":"blocked"}</strong>. Individual record exclusions apply to {policy.data.excluded_records} records.</p>
       {!confirm?<div><button className="quiet" onClick={()=>setConfirm(true)}>{allowed?"Block personal fields":"Review personal field access"}</button></div>:
         <div className="stack"><p>{allowed?"Existing connections will lose access to personal fields.":"This will allow eligible connected apps to receive personal fields across this workspace. Check the object and field restrictions first."}</p>
@@ -67,6 +68,7 @@ export function AdminPolicy(){
         </div>}
       {feedback}
     </article>
+    <AdminModel/>
     <article className="panel stack"><h2>Object and field policy</h2>
       <label>Object<select value={object} onChange={e=>setObject(e.target.value)}>
         {objects.data.items.map(o=><option key={o.api_name} value={o.api_name}>{title(o)}</option>)}

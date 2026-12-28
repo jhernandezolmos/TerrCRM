@@ -12,6 +12,10 @@ function affects(commandName: string, key: string) {
   if (key==="call"||key==="call-status") return ["activity","task","access","member","field","proposal"].includes(object??"");
   if (object==="attachment") return key==="attachments";
   if (key==="attachments"&&["share","unshare","update","remove"].includes(action??""))return true;
+  if (object==="presentation") return key==="presentation-templates";
+  if (object==="page") return ["pages","page-detail","slots"].includes(key);
+  if (object==="app_connection") return key==="app-connections";
+  if (object==="ai_connection") return key==="ai-connection"||key==="ai-status";
   if (object==="dashboard") return key==="dashboard";
   if (key==="reports"||key==="report-fields") return true;
   if (action === "share" || action === "unshare") return key === "sharing";

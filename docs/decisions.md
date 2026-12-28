@@ -758,6 +758,65 @@ retry. The guest has no CRM tools. Only a private command may deliver the final 
 current record rights and a transcript revision check. See [calls.md](calls.md) for provider data,
 retention, limits and recovery.
 
+## D47 — 2026-12-25 — PowerPoint and Word files from CRM records
+
+Juan asked for presentation creation in Terr, modelled on an earlier project of his. Implementation choices for review:
+- Structured slides plus a free layout. Juan asked for the layouts and other features after the first version: cards, images,
+  logo, free positioning, conditions, totals, undo, shared templates and Word.
+- Creating a file is an export. It needs export and read permission per object, and is audited without values.
+- Templates are private per member, like saved views (migration 0041). Schema administrators can also keep workspace
+  templates, like record layouts (migration 0042). Human-only, with no MCP tools.
+- AI text uses the workspace's own model (D48).
+- Images live inside the template, re-encoded in the browser. There is no file storage or link to fetch.
+- Our own small file writers. `pptxgenjs` fails the licence gate through `pako` (`MIT AND Zlib`). Allowing Zlib is
+  Juan's decision, and the gate is unchanged.
+
+D45, D46 and migrations 0039 and 0040 belong to the call assistant. See [presentations.md](presentations.md).
+
+## D48 — 2026-12-25 — Bring your own AI model
+
+Juan chose "BYOM" for AI text in presentations. Each workspace connects its own OpenAI-compatible endpoint and key, so
+the customer picks and pays the provider. Terr calls no vendor on its own account. Implementation choices for review:
+- One connection per workspace, off by default, `ai_policy` administrators only (migration 0043). Use follows the AI egress
+  policy (D31) and export rights. Record values are sent only when the person asks for it, per draft.
+- This extends rule 9 with a `custom` backend. The rule's text in AGENTS.md is unchanged and needs Juan's edit. Bedrock and
+  Mistral on Terr's own account still need his go.
+- The monthly limit is a reservation in Postgres. The in-memory `BudgetGuard` cannot hold across calls and restarts.
+- The API makes the call between two short transactions. No prompt or answer is stored.
+- Private origins only from the operator's list, because any workspace admin can enter an address.
+- Omy does not use this connection yet.
+
+See [own-ai-model.md](own-ai-model.md).
+
+## D49 — 2026-12-26 — Apps, a review queue and a fuller script environment
+
+Juan asked for Pages without the narrow JavaScript limits, apps that business users can add as HTML, an administration screen
+like Microsoft's "Manage apps", and "can't leak data, so no script injection". This amends D8 ("not a framework"). Choices for review:
+- **Isolation stays.** Page code still runs in QuickJS and never in the browser's own engine. Native code in a sandboxed frame
+  has ways out that a CSP does not close, such as WebRTC. The interpreter now holds a full DOM and sends changes to the renderer.
+- **One allow-list** (`packages/domain/src/pages/allowed.ts`) for uploads and for every change a script makes. HTML built at run
+  time is parsed in an inert document and rebuilt from the list. `eval` and `Function` are removed.
+- **Modules and components:** Preact (MIT) and htm (Apache-2.0) are built in, and `react` imports resolve to Preact. No npm at run time.
+- **New kind `app`** and migration 0044. Owners submit, withdraw and resubmit. Only `page:approve` publishes or sends back.
+  A new draft leaves the queue. An "everyone" audience needs `page:approve` and `page:share`, checked in SQL too.
+- Agents and MCP clients still only draft. Submitting is a person's step.
+
+See [pages.md](pages.md#apps).
+
+## D50 — 2026-12-26 — Outside data for apps goes through Terr's server
+
+Juan asked whether apps could call listed domains. A domain allow-list in the browser would let an app send any record to that
+domain, against "can't leak data". Instead (migration 0045), choices for review:
+- `page:admin` describes a connection: address, sealed key, and named `GET` requests with typed values. Apps name a request in
+  their manifest, and the reviewer sees the host and the values it sends. The version approval covers it.
+- The API fills in and encodes the values, checks the host, blocks private addresses, follows no redirect, and caps size and time.
+- The remaining way out is the declared values, sent to a host an administrator chose. Free text is allowed but flagged.
+- Reading only. Writing to other systems stays with workflows and webhooks.
+- One shared key per connection, not the viewer's own sign-in to that system. Per-person sign-in would be a later step.
+- People only: no MCP tool, and agents can't call it. Calls are audited with the request's name, without values or answers.
+
+See [pages.md](pages.md#apps).
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

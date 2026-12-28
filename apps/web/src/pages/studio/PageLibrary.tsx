@@ -75,7 +75,7 @@ export function PageLibrary({items,studio,createAt}:Props) {
         {studio&&<>
           <select aria-label="Filter by kind" value={filter.kind} onChange={e=>change({kind:e.target.value})}>
             <option value="all">All kinds</option><option value="page">Pages</option>
-            <option value="widget">Widgets</option><option value="action">Actions</option>
+            <option value="app">Apps</option><option value="widget">Widgets</option><option value="action">Actions</option>
           </select>
           <select aria-label="Filter by status" value={filter.status} onChange={e=>change({status:e.target.value})}>
             <option value="all">All statuses</option><option value="draft">Drafts</option>

@@ -2,7 +2,7 @@ import { Link } from "react-router";
 import { RecordIcon } from "../../ui/RecordIcon.js";
 import { formattedDate, labelOf } from "../record-data.js";
 import { Badge, SymbolIcon } from "./StudioUI.js";
-import type { PageRow } from "./types.js";
+import { addressOf, type PageRow } from "./types.js";
 
 export type StudioMode = { base:string; create:boolean };
 type Props = {
@@ -13,7 +13,7 @@ type Props = {
 
 export function LibraryItem({page:p,studio,folder,favorite,disabled,selecting,checked,select,toggle,move,html}:Props) {
   const titleId="page-"+p.id;
-  const url="/p/"+p.slug;
+  const url=addressOf(p);
   const star=favorite?"Remove from favorites":"Add to favorites";
   const actions=<div className="item-tools">
     <button className="studio-icon item-star" disabled={disabled} onClick={toggle}
@@ -31,14 +31,14 @@ export function LibraryItem({page:p,studio,folder,favorite,disabled,selecting,ch
     {emblem}
     <div className="item-main">
       <h3 id={titleId}><Link to={studio.base+"/"+p.id}>{p.title}</Link></h3>
-      <small>{labelOf(p.kind)} · {p.kind==="page"?url:"v"+p.number}</small>
+      <small>{labelOf(p.kind)} · {["page","app"].includes(p.kind)?url:"v"+p.number}</small>
       {name}
       <Badge row={p}/>
     </div>
     <div className="item-options">
       <div className="studio-actions"><small>{formattedDate(p.updated_at,true)}</small>{actions}</div>
       <div className="studio-actions">
-        {p.kind==="page"&&p.status==="published"&&<Link className="quiet" to={url}>Open</Link>}
+        {["page","app"].includes(p.kind)&&p.status==="published"&&<Link className="quiet" to={url}>Open</Link>}
         {source}
         <Link className="secondary" to={studio.base+"/"+p.id}>Manage</Link>
       </div>

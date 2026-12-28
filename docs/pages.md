@@ -58,8 +58,53 @@ in place. Download HTML includes its permissions as an embedded `terr-manifest` 
 A table can use `<div data-terr-object="account" data-terr-fields="name,industry"></div>`.
 A record widget uses `data-terr-mode="record"`. Counts display 200+ for larger lists. Use the command returned
 by the connection picker. Custom objects use `record.list` or `record.get` with the object API name.
-The limited JavaScript environment supports the controls described in the editor guide. External libraries,
-network access, native DOM scripting, external images and inline event attributes are unavailable.
+Scripts run in an isolated interpreter with its own DOM. See [Apps](#apps) for what works and what is left out.
+
+### Apps
+
+An **app** is an HTML item that opens on its own screen at `/apps/<name>` (D49). **Apps** in the top navigation lists the
+ones open to you, and your own work with its review status.
+
+1. Choose **Apps → Add app**, or **Start from example**. Upload one HTML file, select an HTML file with its `.js`, `.css` and
+   image files, or choose the folder that a build tool such as Vite wrote. The browser joins the files into one document.
+2. **Save & preview** shows it with your own access. Script errors and `console` output appear under the preview.
+3. **Send for review**. The draft stays private. If you save a newer version it leaves the queue, so an administrator only
+   approves what they opened. **Take back** withdraws it.
+4. An administrator opens **Admin → Apps**, checks the preview, the source and the requested commands, then publishes or
+   **sends it back** with a note.
+
+**Admin → Apps** (Manage apps) lists every app, page, widget and action with owner, status and audience. Administrators can
+make an item available to selected people or to everyone who can use Pages, **block** it at once, and allow it again.
+
+What scripts can use:
+
+- Elements, events, forms, `innerHTML`, `classList`, `style`, `dataset`, `querySelector`, inline SVG, timers,
+  `requestAnimationFrame`, `Intl` formatting and `console`.
+- `<script type="module">` with `import`. Built in: `terr`, `preact`, `preact/hooks`, `htm`, `htm/preact`. Imports of `react`
+  and `react-dom/client` use Preact's compatible API. Add your own file with `<script type="module" data-module="card.js">`.
+- Limits per app: 64 MB of memory, 1 second without a pause per event, 5 seconds to start, 60,000 elements, 200 timers and
+  512 KiB of source. These are initial defaults, not measured on customer apps.
+
+**Data from other systems (D50).** Apps never call the internet. A page administrator opens **Admin → Apps → Connections** and
+adds the service address, its key and the exact requests apps may make, such as `/orders?customer={customer}`. The app then uses:
+
+```js
+const { orders } = await terr.external("erp.orders", { customer: "C-10" });
+```
+
+- List the request in the manifest: `"connections": ["erp.orders"]`. The reviewer sees the host and which values are sent.
+- Terr's server makes the call. The app never sees the key or the path. Only `GET` and JSON, up to 1 MiB and 15 seconds.
+- Each value has a type: ID, number, date or free text. Prefer an ID. Free text can carry up to 100 characters of anything.
+- Drafts can't call a service in preview unless the connection allows it. Turning a connection off stops every app at once.
+- All apps share the connection's key. People see what the service returns, whatever rights they have in that system.
+- The operator sets `TERR_INTEGRATION_KEY` to store keys, and `TERR_APP_PRIVATE_ORIGINS` for services on a private network.
+  Every workspace on the server can use the listed private origins.
+
+To store outside data as CRM records, use **Admin → Integrations** instead.
+
+What they cannot use, by design: network requests, external files, `eval`, cookies, browser storage, canvas, frames, links to
+other sites and inline event attributes. Text from a record that contains HTML is cleaned with the same list, so it can never
+add a script, a handler or a request. JSX has to be compiled first. Large libraries that need a full browser may not run.
 
 ### Example HTML file
 
@@ -98,7 +143,7 @@ unset, rendering stays unavailable. Sessions live in one API process and require
 
 The implemented renderer uses a static response, a script digest and `sandbox="allow-scripts"` with an opaque
 origin. The single-use token stays inside the authenticated parent. A dedicated MessageChannel transfers the
-validated tree and JSON results. Guest code runs in QuickJS with memory and execution limits. See
+validated tree and JSON results. Guest code runs in QuickJS with memory and execution limits. **The renderer changes with D49: deploy the new static file together with the API.** See
 `apps/web/e2e/pages.spec.ts` for upload, viewer refresh, isolated script, placement and confirmation tests.
 Run with `PW_BROWSER=firefox` or `PW_BROWSER=webkit` to test the additional engines.
 The sections below retain the original design. The deployment and bridge details above supersede the
@@ -112,12 +157,14 @@ An AI (an MCP client such as Claude or Copilot, or Terr's own agent **Omy**) **d
 a full page, a widget inside a CRM screen, or a button that opens a small panel. A **human publishes it**. It then
 works with **live CRM data** and its own **persistent storage**, for the people it was shared with.
 
-It is deliberately **not** an app framework (no LWC, no React, no build step): one HTML file with inline script, styled
+It started as deliberately **not** an app framework. D49 relaxes that: modules and components are available, still
+inside the isolated interpreter. The stored form is one HTML file with inline script, styled
 with Terr's built-in CSS kit (§7.1) so it looks native.
 
 | Kind | Where it shows | Example | Size cap |
 |---|---|---|---|
 | `page` | Its own URL `https://<crm-domain>/p/<slug>` | Weekly pipeline review by stage; padel club renewal tracker | 512 KiB |
+| `app` | Its own screen at `/apps/<slug>`, listed under Apps (D49) | A sales desk with search, chart and cards | 512 KiB |
 | `widget` | A slot inside a CRM screen (§7.2) | "Days since last contact" badge + "Log call" button on an account | 64 KiB |
 | `action` | A button on a record or list; opens a small panel | "Create renewal deal": asks 2 fields, calls `deal.create` | 64 KiB |
 

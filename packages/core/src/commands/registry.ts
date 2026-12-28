@@ -26,7 +26,19 @@ export interface Queryable {
 }
 
 /** Services a handler may need besides the database (absent when the deployment has none). */
+/** Where one model call goes (D48). Handed to the API's AI route only; holds the opened key. */
+export interface AiCall {baseURL:string;model:string;apiKey?:string}
+/** One request to an outside service (D50). Handed to the API's app route only; holds the opened key. */
+export interface AppRequest {url:string;headers:Record<string,string>}
 export interface CommandServices {
+  /** Only the app route supplies this. Without it no command can open a request. */
+  openAppRequest?(request:AppRequest):void;
+  /** Non-public service origins the operator allows for apps, such as http://erp.lan:8080. */
+  appPrivateOrigins?:readonly string[];
+  /** Only the AI route supplies this. Without it the `ai_text` call steps refuse to run. */
+  openAiCall?(call:AiCall):void;
+  /** Non-public model origins the operator allows, such as http://ollama:11434. */
+  aiPrivateOrigins?:readonly string[];
   mailCalendar?: MailCalendarService;
   /** Request-scoped. The API sends the reserved instruction only AFTER commit. */
   meetingBot?: {

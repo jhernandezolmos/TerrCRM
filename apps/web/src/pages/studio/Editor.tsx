@@ -15,7 +15,8 @@ import { Preview, Review, SettingsPanel, Summary, type Perform } from "./Manage.
 import { Modal } from "./PageFrame.js";
 import { Badge, SymbolIcon } from "./StudioUI.js";
 import { blank, defaults, download, htmlFile, importText, slugFor, templates, type Draft } from "./templates.js";
-import type { Kind, Kit, PageDetail, PageList } from "./types.js";
+import { bundle } from "./bundle.js";
+import { addressOf, type Kind, type Kit, type PageDetail, type PageList } from "./types.js";
 
 type Props={id?:string;copy?:string;permissions:PageList["permissions"];base:string;used:string[]};
 type Section="Layout"|"Source"|"Preview"|"Permissions"|"History"|"Manage";
@@ -24,6 +25,8 @@ const announce:Record<string,string>={
   "page.publish":"Published. The reviewed version is now live.",
   "page.rollback":"The selected version is live again.",
   "page.disable":"This item is disabled.",
+  "page.submit":"Sent for review. An administrator decides who can use it.","page.withdraw":"Taken back. It is a private draft again.",
+  "page.send_back":"Sent back to its owner with your note.","page.set_audience":"Audience saved.",
   "page.place":"Placement added.","page.unplace":"Placement removed.",
   "page.share":"Viewing access granted.","page.unshare":"Viewing access removed.","page.clear_shared":"Shared storage cleared.",
 };
@@ -48,7 +51,7 @@ function Form({p,from,kit,permissions,base,used}:Props&{p?:PageDetail;from?:Page
   const location=useLocation();
   const client=useQueryClient();
   const [initial]=useState<Draft>(()=>p?asDraft(p):from?uniqueDraft(duplicateDraft(from),used):
-    templateDraft(params.get("template"),used)??blank("page"));
+    templateDraft(params.get("template"),used)??blank(params.get("kind")==="app"?"app":"page"));
   const [value,setValue]=useState(initial);
   const layout=useMemo(()=>readLayout(value),[value]);
   const [source,viewSource]=useState(false);
@@ -66,6 +69,8 @@ function Form({p,from,kit,permissions,base,used}:Props&{p?:PageDetail;from?:Page
   const [warnings,warn]=useState<string[]>(p?.warnings??[]);
   const [drag,dragging]=useState(false);
   const file=useRef<HTMLInputElement>(null);
+  const folder=useRef<HTMLInputElement>(null);
+  const [sendBack,setSendBack]=useState<string>();
   const leaving=useRef(false);
   const canEdit=original?permissions.update:permissions.create;
   const m=value.manifest;
@@ -84,12 +89,15 @@ function Form({p,from,kit,permissions,base,used}:Props&{p?:PageDetail;from?:Page
     if(section==="Layout"&&!readLayout(d))open("Source");
   }
   function show(next:Section){open(next);view(undefined);report("");}
-  async function loadFile(f:File|undefined){
-    if(!f)return;
+  async function loadFiles(list:FileList|null){
+    const files=Array.from(list??[]);
+    if(!files.length)return;
     try{
-      if(!/\.html?$/i.test(f.name)||f.size>524288+16384)throw Error("Choose one .html or .htm file up to 512 KiB plus its manifest.");
-      const text=new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer());
-      const next=importText(text,f.name,value);
+      if(files.length===1&&!/\.html?$/i.test(files[0]!.name))throw Error("Choose an .html or .htm file, or a folder with an index.html.");
+      if(files.length>500||files.reduce((sum,f)=>sum+f.size,0)>(files.length>1?8*1024*1024:524288+16384))throw Error(files.length>1?"Choose the built app folder, not its source or node_modules.":"Choose one .html or .htm file up to 512 KiB plus its manifest.");
+      const made=await bundle(files.map(f=>({path:f.webkitRelativePath||f.name,bytes:async()=>new Uint8Array(await f.arrayBuffer()),
+        text:async()=>new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer())})));
+      const next=importText(made.html,made.name.split("/").pop()!,value);
       if(original&&next.manifest.kind!==original.kind)throw Error("The file is for a different item kind. Start a new item for it.");
       if(value.html.trim())replace(next);else {change(next);if(readLayout(next))open("Layout");}
     }catch(error){report(error instanceof Error?error.message:"Unable to read this file.");}
@@ -167,8 +175,11 @@ function Form({p,from,kit,permissions,base,used}:Props&{p?:PageDetail;from?:Page
     </div>
     <div className="studio-actions">
       {value.html&&<button type="button" className="secondary" onClick={()=>viewSource(true)}>View HTML</button>}
-      {original?.status==="published"&&m.kind==="page"&&<Link className="secondary" to={"/p/"+original.slug}>Open live page</Link>}
+      {original?.status==="published"&&["page","app"].includes(m.kind)&&<Link className="secondary" to={addressOf(original)}>Open live {m.kind}</Link>}
       {canEdit&&(!original||dirty)&&<button type="button" className="button" disabled={busy} onClick={()=>void check(true)}>Save &amp; preview</button>}
+      {original&&!dirty&&!permissions.approve&&permissions.update&&!original.submitted&&(original.status!=="published"||original.live!==original.number)&&
+        <button className="button" disabled={busy} onClick={()=>void perform("page.submit",{id:original.id,version:original.version,number:original.number})}>Send for review</button>}
+      {original?.submitted&&permissions.approve&&<button className="secondary" disabled={busy} onClick={()=>setSendBack("")}>Send back</button>}
       {original&&!dirty&&canPublish&&<button className="button" disabled={busy} onClick={()=>setReview(original)}>{original.status==="disabled"?"Publish again":"Review & publish"}</button>}
     </div></header>
     <div className="studio-tabs" role="group" aria-label="Studio sections">
@@ -176,6 +187,9 @@ function Form({p,from,kit,permissions,base,used}:Props&{p?:PageDetail;from?:Page
       <small>{dirty?"Unsaved changes":original?"Saved · v"+original.number:"Private draft"}</small>
     </div>
     {from&&<p className="studio-notice">Unsaved copy of “{from.title}” · v{from.number}. Only the source and requested permissions carry over. Sharing, placements, saved values and history stay with the original.</p>}
+    {original?.submitted&&<div className="studio-notice studio-heading"><span>Version {original.submitted} is waiting for review.{permissions.approve?" Check its preview and permissions.":" Saving a new version takes it out of the queue."}</span>
+      {!permissions.approve&&<button className="quiet" disabled={busy} onClick={()=>void perform("page.withdraw",{id:original.id,version:original.version})}>Take back</button>}</div>}
+    {original?.review_note&&<div className="studio-warning"><strong>Changes requested:</strong> {original.review_note}</div>}
     {problem&&!review&&<div className="studio-error" role="alert">{problem}</div>}
     {message&&<div className="studio-notice" role="status">{message}</div>}
     {warnings.map(w=><div key={w} className="studio-warning">{w}</div>)}
@@ -190,10 +204,12 @@ function Form({p,from,kit,permissions,base,used}:Props&{p?:PageDetail;from?:Page
           </div>
         </div>
         {layout&&canEdit&&<p>Layout generates this HTML and its read permissions. Use Edit as HTML for custom markup.</p>}
-        {canEdit&&!layout&&<><input ref={file} type="file" hidden aria-label="HTML file" accept=".htm,.html,text/html" onChange={e=>{void loadFile(e.target.files?.[0]);e.target.value="";}}/>
+        {canEdit&&!layout&&<><input ref={file} type="file" hidden aria-label="HTML file" accept=".htm,.html,.js,.mjs,.css,.png,.jpg,.jpeg,.gif,.webp,text/html" multiple onChange={e=>{void loadFiles(e.target.files).finally(()=>{if(file.current)file.current.value="";});}}/>
+        <input ref={folder} type="file" hidden aria-label="App folder" {...{webkitdirectory:""}} onChange={e=>{void loadFiles(e.target.files).finally(()=>{if(folder.current)folder.current.value="";});}}/>
         <button className={"studio-drop"+(drag?" active":"")+(value.html?" filled":"")} onDragOver={e=>{e.preventDefault();dragging(true);}} onDragLeave={()=>dragging(false)}
-          onDrop={e=>{e.preventDefault();dragging(false);void loadFile(e.dataTransfer.files[0]);}} type="button" onClick={()=>file.current?.click()}>
-          <SymbolIcon kind="upload"/><span><strong>{value.html?"Replace file":"Choose an HTML file"}</strong> or drop it here</span><small>.html or .htm · up to {max/1024} KiB</small></button></>}
+          onDrop={e=>{e.preventDefault();dragging(false);void loadFiles(e.dataTransfer.files);}} type="button" onClick={()=>file.current?.click()}>
+          <SymbolIcon kind="upload"/><span><strong>{value.html?"Replace file":"Choose an HTML file"}</strong> or drop it here</span><small>One .html file, or select its .js and .css files too · up to {max/1024} KiB</small></button>
+        <div><button type="button" className="quiet" onClick={()=>folder.current?.click()}>Choose a built app folder</button></div></>}
         <label className="studio-code">HTML, inline CSS and scripts
           <textarea spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off" placeholder="Paste HTML here or choose a file above" readOnly={!canEdit||!!layout}
             value={value.html} onChange={e=>change({...value,html:e.target.value})}/></label>
@@ -205,13 +221,13 @@ function Form({p,from,kit,permissions,base,used}:Props&{p?:PageDetail;from?:Page
           <h2>Details</h2>
           {!original&&!layout&&<label>Item kind<select value={m.kind} onChange={e=>{const kind=e.target.value as Kind;
             change({...value,manifest:{...defaults(kind),reads:m.reads,writes:m.writes,description:m.description}});}}>
-            <option value="page">Page</option><option value="widget">Widget</option><option value="action">Action</option>
+            <option value="page">Page</option><option value="app">App</option><option value="widget">Widget</option><option value="action">Action</option>
           </select></label>}
           <label>Title<input maxLength={120} readOnly={!canEdit} value={value.title} placeholder="e.g. Weekly deal review" onChange={e=>{
             const title=e.target.value;
             change({...value,title,slug:!original&&(!value.slug||slugFor(value.title)===value.slug)?slugFor(title):value.slug});
           }}/></label>
-          <label>{m.kind==="page"?"Page address":"Internal name"}<span className="studio-slug">{m.kind==="page"&&<span>/p/</span>}<input maxLength={80}
+          <label>{m.kind==="page"?"Page address":m.kind==="app"?"App address":"Internal name"}<span className="studio-slug">{["page","app"].includes(m.kind)&&<span>{addressOf({kind:m.kind,slug:""})}</span>}<input maxLength={80}
             readOnly={!!original||!canEdit} aria-label="Slug" value={value.slug} onChange={e=>change({...value,slug:e.target.value.toLowerCase()})}/></span></label>
           <label>Description<textarea rows={2} maxLength={500} readOnly={!canEdit} value={m.description} onChange={e=>change({...value,manifest:{...m,description:e.target.value}})}/></label>
           {original&&canEdit&&<label>Version note<input placeholder="What changed?" maxLength={200} value={note} onChange={e=>setNote(e.target.value)}/></label>}
@@ -241,7 +257,7 @@ function Form({p,from,kit,permissions,base,used}:Props&{p?:PageDetail;from?:Page
     </div>}
     {section==="Manage"&&original&&<div className="panel studio-group"><SettingsPanel p={original} perform={perform} permissions={permissions} busy={busy}/></div>}
     {(section==="Source"||section==="Permissions")&&<details className="studio-plain"><summary>HTML guide and supported commands</summary>
-      <p>{kit.format}</p><p>{kit.binding}</p><p>Kit classes</p><code>{kit.classes}</code><ul>{kit.bridge.map(x=><li key={x}>{x}</li>)}</ul>
+      <p>{kit.format}</p><p>{kit.modules}</p><p>{kit.binding}</p><p>Kit classes</p><code>{kit.classes}</code><ul>{kit.bridge.map(x=><li key={x}>{x}</li>)}</ul>
     </details>}
     {source&&<HtmlSource draft={value} close={()=>viewSource(false)} caption={dirty||!original?"Current unsaved draft.":"Version "+original.number+"."}/>}
     {detach&&<Modal title="Switch to HTML editing?" dismiss={()=>askDetach(false)}>
@@ -251,6 +267,10 @@ function Form({p,from,kit,permissions,base,used}:Props&{p?:PageDetail;from?:Page
         <button className="button" onClick={()=>{change({...value,html:withoutLayout(value.html)});askDetach(false);}}>Switch to HTML</button>
       </div>
     </Modal>}
+    {sendBack!==undefined&&original&&<Modal title="Send back to the owner?" dismiss={()=>setSendBack(undefined)}>
+      <label>What needs to change?<textarea rows={4} maxLength={500} value={sendBack} onChange={e=>setSendBack(e.target.value)}/></label>
+      <div className="studio-actions"><button className="secondary" onClick={()=>setSendBack(undefined)}>Cancel</button>
+        <button className="button" disabled={busy||!sendBack.trim()} onClick={()=>{void perform("page.send_back",{id:original.id,version:original.version,note:sendBack}).then(ok=>{if(ok)setSendBack(undefined);});}}>Send back</button></div></Modal>}
     {showConnect&&<Connect value={value} close={()=>connect(false)} save={change}/>}
     {review&&<Review p={review} busy={busy} permissions={permissions} problem={problem} perform={perform} dismiss={()=>{if(!busy)setReview(undefined);}}/>}
     {replacement&&<Modal title="Replace the editor contents?" dismiss={()=>replace(undefined)}>

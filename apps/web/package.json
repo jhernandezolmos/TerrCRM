@@ -14,6 +14,8 @@
     "@terr/core": "workspace:*",
     "@jitl/quickjs-singlefile-browser-release-sync": "0.32.0",
     "@tanstack/react-query": "^5.108.7",
+    "htm": "3.1.1",
+    "preact": "11.3.0",
     "qrcode.react": "4.2.0",
     "quickjs-emscripten-core": "0.32.0",
     "react": "^19.3.1",

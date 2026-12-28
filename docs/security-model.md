@@ -142,7 +142,7 @@ A user shares one record with **another user or a team**, giving **read** or **e
 
 ### 2.6a Terr Pages (D6, D8)
 Pages, widgets and actions (`docs/pages.md`) are a shareable object (`page`): sharing default `private`, manual shares
-apply, `approve` = publish and place. A placed widget shows only to people who can read both the record and the widget. Page code reads and writes only through the bridge, **as the viewer**, so every rule here applies to what a
+apply, `approve` = publish and place. An owner submits for review, and `approve` plus `share` can open an item to everyone (D49). A placed widget shows only to people who can read both the record and the widget. Page code reads and writes only through the bridge, **as the viewer**, so every rule here applies to what a
 page shows; restricted fields are never returned to pages.
 
 ### 2.6b Call transcripts and meeting participants (D45, D46)
@@ -168,6 +168,8 @@ Effective rights of an MCP call or Omy step:
 - Agent writes follow the command's policy and usually become proposals (human-only approval). Who may approve,
   edits, conflicts and auditing: D32. MCP connections with direct writes (D39) skip the commands' default but not
   the tenant's `command_policies`; Omy always proposes.
+- **Connections for apps (D50):** fixed `GET` requests to services an administrator chose, made by the API with a sealed key and typed values. See [pages.md](pages.md#apps).
+- **Own AI model (D48):** a workspace admin's endpoint, sealed key, monthly token limit. Calls run through the AI egress policy below. See [own-ai-model.md](own-ai-model.md).
 - **AI egress policy (D31, [new]):** tenant admins allow objects, fields (`ai_access`) and records
   (`ai_excluded`, excluded record types) for the `external` channel (MCP, API tokens, Omy's LLM payloads); people in
   the UI are unaffected. Enforced in the MCP catalogue, the command layer and RLS (`app.channel`). Built in C2

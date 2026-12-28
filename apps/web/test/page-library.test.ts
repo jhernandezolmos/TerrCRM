@@ -6,7 +6,7 @@ import type { PageRow } from "../src/pages/studio/types.js";
 
 const page:PageRow={
   id:"a",kind:"page",title:"New title",description:"Internal plan",live_title:"Guide 10",live_description:"Everyone",
-  manager:true,number:2,live:1,version:3,status:"published",slug:"ten",updated_at:"2026-01-15",size_bytes:150,
+  manager:true,number:2,live:1,version:3,status:"published",slug:"ten",updated_at:"2026-01-15",size_bytes:150,mine:true,owner_name:"Owner",audience:"people",submitted:null,submitted_at:null,review_note:null,
 };
 const rows:PageRow[]=[
   page,

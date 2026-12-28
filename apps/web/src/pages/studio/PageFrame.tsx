@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
-import { ApiError, describeError, pageFrameConfig, read, type CommandResult } from "../../api.js";
+import { ApiError, describeError, pageFrameConfig, postExternal, read, type CommandResult } from "../../api.js";
 import type { FrameSpec, Payload, Scope } from "./types.js";
 
 export function Modal({title,children,dismiss,side=false,wide=false}:{title:string;children:ReactNode;dismiss:()=>void;side?:boolean;wide?:boolean}){
@@ -17,7 +17,7 @@ export function Modal({title,children,dismiss,side=false,wide=false}:{title:stri
   </dialog>;
 }
 type Prompt={name:string;summary:string;input:unknown;resolve:(allow:boolean)=>void};
-type Props={spec:FrameSpec;title:string;compact?:boolean;onClose?:(refresh:boolean)=>void};
+type Props={spec:FrameSpec;title:string;compact?:boolean;full?:boolean;onClose?:(refresh:boolean)=>void};
 type Render=Payload & {handle:string;expires:number};
 function recordPath(value:unknown){
   if(!value||typeof value!=="object")return;
@@ -33,7 +33,7 @@ export function PageFrame(props:Props){
   return <SessionFrame key={key+revision} {...props} reload={()=>setRevision(n=>n+1)}/>;
 }
 
-function SessionFrame({spec,title,compact,onClose,reload}:Props&{reload:()=>void}){
+function SessionFrame({spec,title,compact,full,onClose,reload}:Props&{reload:()=>void}){
   const container=useRef<HTMLDivElement>(null);
   const iframe=useRef<HTMLIFrameElement>(null);
   const [url,setUrl]=useState("");
@@ -43,6 +43,7 @@ function SessionFrame({spec,title,compact,onClose,reload}:Props&{reload:()=>void
   const [problem,setProblem]=useState("");
   const [feedback,setFeedback]=useState("");
   const [ask,setAsk]=useState<Prompt>();
+  const [lines,setLines]=useState<{level:string;text:string}[]>([]);
   const nav=useNavigate();
   const client=useQueryClient();
   useEffect(()=>{
@@ -85,6 +86,7 @@ function SessionFrame({spec,title,compact,onClose,reload}:Props&{reload:()=>void
       const [target,input,option,version]=args;
       const {handle,manifest,preview}=data;
       if(typeof target!=="string"||JSON.stringify(args).length>100000)throw Error();
+      if(method==="external"&&manifest.connections?.includes(target)&&input&&typeof input==="object"&&!Array.isArray(input))return postExternal("/api/apps/external",{handle,name:target,values:input});
       if(method==="query"||method==="run"){
         if(typeof input!=="object"||!input||Array.isArray(input))throw Error();
         if(method==="query"&&manifest.reads.includes(target))return read("page.query",{handle,command:target,input});
@@ -126,7 +128,8 @@ function SessionFrame({spec,title,compact,onClose,reload}:Props&{reload:()=>void
       if(!render)return;
       if(m.type==="resize"&&Number.isFinite(m.data))setHeight(Math.max(compact?58:145,Math.min(compact?600:2400,Math.ceil(m.data)+2)));
       if(m.type==="rendered"){window.clearTimeout(timer);setReady(true);}
-      if(m.type==="error")fail("The script stopped. Check the supported controls, script syntax and memory limit.");
+      if(m.type==="error")fail("The script stopped. "+(typeof m.data==="string"?m.data.slice(0,160):""));
+      if(m.type==="log"&&render.preview&&typeof m.data?.text==="string")setLines(old=>[...old.slice(-49),{level:String(m.data.level),text:m.data.text}]);
       if(m.type==="toast"&&typeof m.data==="string"&&Date.now()>toastUntil){
         toastUntil=Date.now()+1000;
         setFeedback(title+" · "+m.data.slice(0,160));
@@ -169,13 +172,14 @@ function SessionFrame({spec,title,compact,onClose,reload}:Props&{reload:()=>void
       window.clearTimeout(timer);window.clearTimeout(expires);waiting?.resolve(false);
     };
   },[active]);
-  return <div ref={container} className={"studio-frame"+(compact?" is-compact":"")} aria-busy={!ready&&!problem}>
+  return <div ref={container} className={"studio-frame"+(compact?" is-compact":full?" is-full":"")} aria-busy={!ready&&!problem}>
     {problem?<div className="studio-error" role="alert">{problem} <button type="button" className="quiet" onClick={reload}>Refresh</button></div>:
       <>
         {!ready&&<span className="studio-loader" role="status">Opening {title}…</span>}
-        {url&&<iframe ref={iframe} src={url} title={title} sandbox="allow-scripts" referrerPolicy="no-referrer" height={height} />}
+        {url&&<iframe ref={iframe} src={url} title={title} sandbox="allow-scripts" referrerPolicy="no-referrer" height={full?undefined:height} />}
         {feedback&&<div className="studio-toast" role="status">{feedback}<button type="button" className="studio-icon" aria-label="Dismiss message" onClick={()=>setFeedback("")}>×</button></div>}
       </>}
+    {!!lines.length&&<details className="studio-plain" open><summary>Console ({lines.length})</summary><pre className="studio-json">{lines.map(l=>(l.level==="log"?"":l.level+": ")+l.text).join("\n")}</pre></details>}
     {ask&&<Modal title="Review change" dismiss={()=>ask.resolve(false)}>
       <p><strong>{title}</strong> requests <code>{ask.name}</code></p>
       <p>{ask.summary}</p>

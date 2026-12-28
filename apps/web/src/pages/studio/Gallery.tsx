@@ -32,7 +32,7 @@ function Miniature({draft}:{draft:Draft}) {
   </div>;
 }
 
-const kinds=[["all","All"],["page","Pages"],["widget","Widgets"],["action","Actions"]] as const;
+const kinds=[["all","All"],["page","Pages"],["app","Apps"],["widget","Widgets"],["action","Actions"]] as const;
 export function Gallery({base}:{base:string}) {
   const [kind,pick]=useState("all");
   const [query,search]=useState("");
@@ -65,7 +65,7 @@ export function Gallery({base}:{base:string}) {
       return <article className="panel template-card" key={key} aria-labelledby={"template-"+key}>
         <Miniature draft={d}/>
         <div className="template-text">
-          <small>{labelOf(m.kind)} · {m.kind==="page"?(readLayout(d)?"Visual editor":"HTML"):labels[m.slots[0]!]}</small>
+          <small>{labelOf(m.kind)} · {["page","app"].includes(m.kind)?(readLayout(d)?"Visual editor":"HTML"):labels[m.slots[0]!]}</small>
           <h2 id={"template-"+key}>{d.title}</h2><p>{m.description}</p>
           <div className="studio-actions">
             <Link className="secondary" to={base+"/new?template="+key}>Use template</Link>

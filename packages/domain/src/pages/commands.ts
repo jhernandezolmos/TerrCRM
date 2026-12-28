@@ -1,3 +1,4 @@
+import { checkConnections } from "./connections.js";
 import { can, defineCommand, TerrError, uuidv7, type CommandContext, type CommandDefinition, type Queryable } from "@terr/core";
 import { z } from "zod";
 import { mapDbError } from "../records.js";
@@ -44,6 +45,9 @@ export type Page = {
   released: number[];
   status: "draft" | "published" | "disabled";
   manager: boolean;
+  audience: "people" | "everyone";
+  submitted: number | null;
+  review_note: string | null;
 };
 export type Version = {
   number: number;
@@ -66,7 +70,7 @@ export function stale(): never {
 export async function item(db: Queryable, id: string, version?: number) {
   const p = (
     await db.query<Page>(
-      `select id,kind,slug,owner_id,version,latest,live,released,status,app.page_manager(owner_id) manager
+      `select id,kind,slug,owner_id,version,latest,live,released,status,audience,submitted,review_note,app.page_manager(owner_id) manager
     from pages where id=$1 and deleted_at is null${version ? " for update" : ""}`,
       [id],
     )
@@ -124,7 +128,7 @@ async function save({ db, actor }: CommandContext, data: z.infer<typeof original
       );
     } else {
       const updated = await db.query(
-        `update pages set latest=$2,version=version+1,updated_by=app.user_id(),updated_at=now() where id=$1 returning id`,
+        `update pages set latest=$2,submitted=null,submitted_at=null,version=version+1,updated_by=app.user_id(),updated_at=now() where id=$1 returning id`,
         [id, number],
       );
       if (!updated.rows.length) deny();
@@ -178,6 +182,7 @@ function release(rollback: boolean) {
       const v = await source(db, i.id, i.number);
       if (i.sha256 !== v.sha256) stale();
       await validate(db, v.html, p.kind, v.manifest);
+      await checkConnections(db, v.manifest);
       const incompatible = await db.query(
         `select id from page_placements where page_id=$1 and
         (not(slot=any($2::text[])) or (object_type is not null and not (object_type=any($3::text[]))))`,
@@ -185,7 +190,7 @@ function release(rollback: boolean) {
       );
       if (incompatible.rows.length) invalid("Remove placements that this version no longer supports first.");
       const changed = await db.query(
-        `update pages set live=$2,status='published',
+        `update pages set live=$2,status='published',submitted=null,submitted_at=null,review_note=null,
         released=array(select number from page_versions where page_id=$1 and (number=$2 or number=any($3::int[]))),
         version=version+1,updated_at=now(),updated_by=app.user_id() where id=$1 returning id`,
         [p.id, v.number, p.released],
@@ -216,6 +221,67 @@ function retire(remove: boolean) {
       return { id: i.id, version: p.version + 1 };
     },
   });
+}
+const owns = { ...base, kind: "update", rbacAction: "update", humanOnly: true } as const;
+function reviewCommands(): CommandDefinition[] {
+  const apply = async (db: Queryable, p: Page, set: string, values: unknown[] = []) => {
+    const { rows } = await db.query(
+      `update pages set ${set},version=version+1,updated_at=now(),updated_by=app.user_id() where id=$1 returning id`,
+      [p.id, ...values],
+    );
+    if (!rows.length) deny();
+    return { id: p.id, version: p.version + 1 };
+  };
+  return [
+    defineCommand({
+      ...owns,
+      name: "page.submit",
+      event: "page.submitted",
+      input: ref.extend({ number: z.int().positive() }),
+      handler: async ({ db }, i) => {
+        const p = await item(db, i.id, i.version);
+        if (p.latest !== i.number) stale();
+        if (p.status === "published" && p.live === i.number) invalid("This version is already live.");
+        const v = await source(db, p.id, i.number);
+        await validate(db, v.html, p.kind, v.manifest);
+        await checkConnections(db, v.manifest);
+        return apply(db, p, "submitted=latest,submitted_at=now(),review_note=null");
+      },
+    }),
+    defineCommand({
+      ...owns,
+      name: "page.withdraw",
+      event: "page.withdrawn",
+      input: ref,
+      handler: async ({ db }, i) => {
+        const p = await item(db, i.id, i.version);
+        if (!p.submitted) stale();
+        return apply(db, p, "submitted=null,submitted_at=null");
+      },
+    }),
+    defineCommand({
+      ...approve,
+      name: "page.send_back",
+      event: "page.sent_back",
+      input: ref.extend({ note: z.string().trim().min(1).max(500) }),
+      auditInput: (i) => ({ id: i.id, version: i.version }),
+      handler: async ({ db }, i) => {
+        const p = await item(db, i.id, i.version);
+        if (!p.submitted) stale();
+        return apply(db, p, "submitted=null,submitted_at=null,review_note=$2", [i.note]);
+      },
+    }),
+    defineCommand({
+      ...approve,
+      name: "page.set_audience",
+      event: "page.audience_changed",
+      input: ref.extend({ audience: z.enum(["people", "everyone"]) }),
+      handler: async ({ db, actor }, i) => {
+        if (!can(actor, "page", "share")) deny();
+        return apply(db, await item(db, i.id, i.version), "audience=$2", [i.audience]);
+      },
+    }),
+  ];
 }
 export function pageCommands(): CommandDefinition[] {
   return [
@@ -265,7 +331,10 @@ export function pageCommands(): CommandDefinition[] {
       input: z.object({}).strict(),
       handler: async ({ db, actor }) => {
         const { rows } =
-          await db.query(`select p.id,p.kind,p.slug,p.status,p.live,p.updated_at,app.page_manager(p.owner_id) manager,
+          await db.query(`select p.id,p.kind,p.slug,p.status,p.live,p.updated_at,p.audience,app.page_manager(p.owner_id) manager,
+        p.owner_id=app.user_id() mine,(select display_name from users where id=p.owner_id) owner_name,
+        case when app.page_manager(p.owner_id) then p.submitted end submitted,case when app.page_manager(p.owner_id) then p.submitted_at end submitted_at,
+        case when app.page_manager(p.owner_id) then p.review_note end review_note,
         case when app.page_manager(p.owner_id) then p.version end as version,v.number,v.title,
         v.manifest->>'description' description,v.size_bytes,live.title live_title,live.manifest->>'description' live_description from pages p join page_versions v on v.page_id=p.id
         and v.number=case when app.page_manager(p.owner_id) then p.latest else p.live end
@@ -319,6 +388,9 @@ export function pageCommands(): CommandDefinition[] {
           live: p.live,
           version: p.manager ? p.version : null,
           latest: p.manager ? p.latest : p.live,
+          audience: p.audience,
+          submitted: p.manager ? p.submitted : null,
+          review_note: p.manager ? p.review_note : null,
           ...v,
           history,
           published_manifest: active?.manifest ?? null,
@@ -326,6 +398,7 @@ export function pageCommands(): CommandDefinition[] {
         };
       },
     }),
+    ...reviewCommands(),
     release(false),
     release(true),
     retire(false),

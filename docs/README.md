@@ -12,6 +12,8 @@
 | [calls.md](calls.md) | Invite Omy to an online meeting, capture or import a transcript and create reviewed tasks (D45, D46) | call assistance or transcript access changes |
 | [tenancy-and-sandboxes.md](tenancy-and-sandboxes.md) | Tenants, per-company configuration, starter templates, sandboxes, change sets, platform operator (D11) | tenancy or sandboxes change |
 | [pages.md](pages.md) | Terr Pages: AI-drafted pages, widgets and actions with live data, human publish (D6, D8) | the Pages design changes |
+| [own-ai-model.md](own-ai-model.md) | Bring your own AI model (D48) | the AI connection, what is sent or its limits change |
+| [presentations.md](presentations.md) | PowerPoint files from CRM records (D47) | slides, access or the file format change |
 | [workflows-and-integrations.md](workflows-and-integrations.md) | Milestone W workflows, integrations and mapping checks (D42) | Work items or delivery scope change |
 | [decisions.md](decisions.md) | Decision log (D-numbered) + open J0 questions | a decision is made or a question answered |
 | [milestones.md](milestones.md) | Status of every milestone | an item or milestone finishes |

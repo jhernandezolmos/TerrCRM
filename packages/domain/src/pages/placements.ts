@@ -58,8 +58,8 @@ export async function frameContext(
   preview: boolean,
 ): Promise<FrameContext> {
   const { placement_id: id, record_id: rid, selected_ids: selection } = location;
-  if (p.kind === "page") {
-    if (Object.values(location).some((x) => x !== undefined)) invalid("A full page has no placement.");
+  if (p.kind === "page" || p.kind === "app") {
+    if (Object.values(location).some((x) => x !== undefined)) invalid("A full page or app has no placement.");
     return { kind: p.kind };
   }
   let s = location.slot;

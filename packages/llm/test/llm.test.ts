@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BudgetGuard, CircuitBreaker, embedderFromEnv, InMemoryBudgetStore, MockEmbedder, MockProvider, OpenAICompatibleEmbedder, OpenAICompatibleProvider } from "../src/index.js";
+import { BudgetGuard, CircuitBreaker, embedderFromEnv, guardedFetch, InMemoryBudgetStore, MockEmbedder, MockProvider, OpenAICompatibleEmbedder, OpenAICompatibleProvider } from "../src/index.js";
 
 describe("OpenAICompatibleProvider", () => {
   it("speaks chat/completions and maps usage", async () => {
@@ -23,6 +23,16 @@ describe("OpenAICompatibleProvider", () => {
   it("maps 429 to model_unavailable", async () => {
     const p = new OpenAICompatibleProvider({ backend: "mistral-eu", baseURL: "https://example.invalid/v1", paid: true, fetchImpl: async () => new Response("", { status: 429 }) });
     await expect(p.chat({ model: "m", messages: [] })).rejects.toMatchObject({ code: "model_unavailable" });
+  });
+});
+
+describe("guardedFetch (D48)", () => {
+  it("refuses plain http and private addresses unless the operator listed the origin", async () => {
+    const f = guardedFetch(["http://127.0.0.1:9"]);
+    for (const url of ["http://example.test/v1", "https://127.0.0.1/v1", "https://169.254.169.254/latest", "https://[::1]/v1", "http://127.0.0.1:10/v1"])
+      await expect(f(url, { method: "POST", body: "{}" }), url).rejects.toThrow("blocked address");
+    await expect(f("https://localhost/v1", { method: "POST", body: "{}" })).rejects.toMatchObject({ code: "EBLOCKED" });
+    await expect(f("http://127.0.0.1:9/v1", { method: "POST", body: "{}" })).rejects.not.toThrow("blocked address");
   });
 });
 

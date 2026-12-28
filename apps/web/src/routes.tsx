@@ -1,4 +1,6 @@
 import { Pages, Published, Studio } from "./pages/studio/Pages.js";
+import { Connections as AppConnections } from "./pages/studio/Connections.js";
+import { Apps, ManageApps, OpenApp } from "./pages/studio/Apps.js";
 import { adminAccess } from "./ui/adminAccess.js";
 import { Integrations } from "./pages/Integrations.js";
 import { AdminWorkflows } from "./pages/workflows/Workflows.js";
@@ -20,6 +22,7 @@ import { createBrowserRouter, Navigate, Outlet, useLocation, useRouteError, type
 import { useAccess } from "./session.js";
 import { AppShell } from "./ui/AppShell.js";
 import { ErrorState, Loading } from "./ui/states.js";
+import { PresentationPage } from "./pages/presentations/Presentation.js";
 import { Reports } from "./pages/Reports.js";
 import { HomePage } from "./pages/Home.js";
 import { NotFoundPage } from "./pages/NotFound.js";
@@ -80,6 +83,10 @@ export const routes: RouteObject[] = [
       { path: "pages", element: <Pages /> },
       { path: "pages/studio/:item?", element: <Studio /> },
       { path: "admin/pages/:item?", element: <Studio admin /> },
+      { path: "apps", element: <Apps /> },
+      { path: "apps/:slug", element: <OpenApp /> },
+      { path: "admin/apps/connections", element: <AppConnections /> },
+      { path: "admin/apps", element: <ManageApps /> },
       { path: "p/:slug", element: <Published /> },
       { path: "reports", element: <Reports /> },
       { path: "calendar", element: <Calendar /> },
@@ -92,6 +99,7 @@ export const routes: RouteObject[] = [
       { path: "deals/:id?", element: <Records kind="deal" /> },
       { path: "objects", element: <Objects /> },
       { path: "objects/:object/:id?", element: <Records kind="record" /> },
+      { path: "present/:object/:id", element: <PresentationPage /> },
       { path: "approvals", element: <Approvals /> },
       { path: "connections", element: <AdminSection section="legacy" /> },
       { path: "admin", element: <AdminSection section="workspace" /> },
