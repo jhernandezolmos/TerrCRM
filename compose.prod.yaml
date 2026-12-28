@@ -1,0 +1,82 @@
+# Terr production runtime bundle for AWS EC2 t4g.small (arm64, 2 GiB RAM + 2 GB swap).
+# All images are pinned by SHA-256 digest. No AWS account IDs here; TERR_REGISTRY comes from .env.
+# Postgres has NO published port.
+name: terr
+
+x-app: &app
+  env_file: .env
+  restart: unless-stopped
+  depends_on:
+    postgres: { condition: service_healthy }
+  read_only: true
+  tmpfs: [/tmp]
+
+services:
+  caddy:
+    image: caddy:2.11@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
+    ports: ["80:80", "443:443"]
+    environment:
+      TERR_DOMAIN: ${TERR_DOMAIN:-terrcrm.de}
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [api]
+    mem_limit: 128m
+    restart: unless-stopped
+
+  api:
+    <<: *app
+    image: ${TERR_REGISTRY:?set in .env}/terr/api@sha256:6bf67b63dd794c66950aa26676206697556571404ac3ffbd0ca429ae70d144be
+    command: ["node", "dist/main.js"]
+    environment:
+      TERR_WEB_DIR: /srv/terr/web
+      TERR_PAGES_ORIGIN: ${TERR_PAGES_ORIGIN:-https://pages.terrcrm.de}
+      NODE_OPTIONS: "--max-old-space-size=256"
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    <<: *app
+    image: ${TERR_REGISTRY:?set in .env}/terr/worker@sha256:640790d5485c445380fcb2a7906284654f72382a59a9d565d7673c8f3329426b
+    command: ["node", "dist/main.js"]
+    environment:
+      NODE_OPTIONS: "--max-old-space-size=192"
+    mem_limit: 256m
+
+  omy:
+    <<: *app
+    image: ${TERR_REGISTRY:?set in .env}/terr/omy@sha256:c1404d3340c3a122c2c27914ed2823bcb8f5201a211725ce76421f2fdece5655
+    command: ["node", "dist/main.js"]
+    environment:
+      NODE_OPTIONS: "--max-old-space-size=128"
+    mem_limit: 192m
+
+  postgres:
+    image: pgvector/pgvector:pg18@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "work_mem=4MB", "-c", "max_connections=50"]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set in .env}
+      POSTGRES_DB: terr
+      TERR_OWNER_PASSWORD: ${TERR_OWNER_PASSWORD:?set in .env}
+      TERR_APP_PASSWORD: ${TERR_APP_PASSWORD:?set in .env}
+      TERR_SYSTEM_PASSWORD: ${TERR_SYSTEM_PASSWORD:?set in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./docker/postgres/initdb:/docker-entrypoint-initdb.d:ro
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d terr"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

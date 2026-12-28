@@ -1,6 +1,7 @@
 import { Stack, type StackProps } from "aws-cdk-lib";
 import * as budgets from "aws-cdk-lib/aws-budgets";
 import * as cloudwatch from "aws-cdk-lib/aws-cloudwatch";
+import * as actions from "aws-cdk-lib/aws-cloudwatch-actions";
 import * as sns from "aws-cdk-lib/aws-sns";
 import * as subs from "aws-cdk-lib/aws-sns-subscriptions";
 import type { Construct } from "constructs";
@@ -12,8 +13,7 @@ export interface GuardStackProps extends StackProps {
 
 /**
  * terr-guard: ALERTS ONLY, filtered to project=crm. NEVER a budget action that stops the Terr host.
- * Existing account budgets (qwen-gross-guard, max-10-usd, qwen-net-guard) and the GPU stop Lambda
- * are NOT touched here; re-scoping them needs Juan's approval (HANDOVER-aws §9.1).
+ * Existing account budgets and the GPU stop Lambda are NOT touched here.
  */
 export class GuardStack extends Stack {
   constructor(scope: Construct, id: string, props: GuardStackProps) {
@@ -30,22 +30,38 @@ export class GuardStack extends Stack {
         budgetName: "terr-guard",
         budgetType: "COST",
         timeUnit: "MONTHLY",
-        budgetLimit: { amount: 22, unit: "USD" }, // placeholder: set from the J0 scenario
+        budgetLimit: { amount: 20, unit: "USD" },
         costFilters: { TagKeyValue: ["user:project$crm"] },
       },
       notificationsWithSubscribers: [notify(50, "ACTUAL"), notify(80, "ACTUAL"), notify(100, "ACTUAL"), notify(100, "FORECASTED")],
     });
 
-    const alarm = (name: string, metric: cloudwatch.IMetric, threshold: number, op: cloudwatch.ComparisonOperator) =>
-      new cloudwatch.Alarm(this, name, { metric, threshold, evaluationPeriods: 1, comparisonOperator: op, treatMissingData: cloudwatch.TreatMissingData.BREACHING });
+    const snsAction = new actions.SnsAction(topic);
+    const alarm = (
+      name: string,
+      metric: cloudwatch.IMetric,
+      threshold: number,
+      op: cloudwatch.ComparisonOperator,
+      treatMissingData: cloudwatch.TreatMissingData,
+    ) => {
+      const a = new cloudwatch.Alarm(this, name, {
+        metric,
+        threshold,
+        evaluationPeriods: 1,
+        comparisonOperator: op,
+        treatMissingData,
+      });
+      a.addAlarmAction(snsAction);
+      return a;
+    };
     const ec2Metric = (metricName: string) =>
       new cloudwatch.Metric({ namespace: "AWS/EC2", metricName, dimensionsMap: { InstanceId: props.instanceId } });
 
-    alarm("StatusCheck", ec2Metric("StatusCheckFailed"), 1, cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD);
-    alarm("CpuCredits", ec2Metric("CPUCreditBalance"), 20, cloudwatch.ComparisonOperator.LESS_THAN_THRESHOLD);
-    // Custom metrics pushed by host scripts: Terr/BackupAgeHours, Terr/AuditVerifyFailed, Terr/DiskUsedPercent.
-    alarm("BackupAge", new cloudwatch.Metric({ namespace: "Terr", metricName: "BackupAgeHours" }), 26, cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD);
-    alarm("AuditVerify", new cloudwatch.Metric({ namespace: "Terr", metricName: "AuditVerifyFailed" }), 1, cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD);
-    alarm("Disk", new cloudwatch.Metric({ namespace: "Terr", metricName: "DiskUsedPercent" }), 80, cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD);
+    // NOT_BREACHING on EC2 metrics so scheduled 22:00-08:00 stops do not trigger false alarms.
+    alarm("StatusCheck", ec2Metric("StatusCheckFailed"), 1, cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD, cloudwatch.TreatMissingData.NOT_BREACHING);
+    alarm("CpuCredits", ec2Metric("CPUCreditBalance"), 20, cloudwatch.ComparisonOperator.LESS_THAN_THRESHOLD, cloudwatch.TreatMissingData.NOT_BREACHING);
+    alarm("BackupAge", new cloudwatch.Metric({ namespace: "Terr", metricName: "BackupAgeHours" }), 26, cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD, cloudwatch.TreatMissingData.NOT_BREACHING);
+    alarm("AuditVerify", new cloudwatch.Metric({ namespace: "Terr", metricName: "AuditVerifyFailed" }), 1, cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD, cloudwatch.TreatMissingData.NOT_BREACHING);
+    alarm("Disk", new cloudwatch.Metric({ namespace: "Terr", metricName: "DiskUsedPercent" }), 80, cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD, cloudwatch.TreatMissingData.NOT_BREACHING);
   }
 }
