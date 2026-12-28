@@ -27,7 +27,7 @@ services:
 
   api:
     <<: *app
-    image: ${TERR_REGISTRY:?set in .env}/terr/api@sha256:6bf67b63dd794c66950aa26676206697556571404ac3ffbd0ca429ae70d144be
+    image: ${TERR_REGISTRY:?set in .env}/terr/api@sha256:92494a8dceb1b4d7b67d2237669fa9ca038db035fffaf1b1fa5ba310d871d530
     command: ["node", "dist/main.js"]
     environment:
       TERR_WEB_DIR: /srv/terr/web
@@ -42,7 +42,7 @@ services:
 
   worker:
     <<: *app
-    image: ${TERR_REGISTRY:?set in .env}/terr/worker@sha256:640790d5485c445380fcb2a7906284654f72382a59a9d565d7673c8f3329426b
+    image: ${TERR_REGISTRY:?set in .env}/terr/worker@sha256:9952610e1e0d33b740a5ceac69ae10bc9df81a52623093c5a55567a2ce682603
     command: ["node", "dist/main.js"]
     environment:
       NODE_OPTIONS: "--max-old-space-size=192"
@@ -50,7 +50,7 @@ services:
 
   omy:
     <<: *app
-    image: ${TERR_REGISTRY:?set in .env}/terr/omy@sha256:c1404d3340c3a122c2c27914ed2823bcb8f5201a211725ce76421f2fdece5655
+    image: ${TERR_REGISTRY:?set in .env}/terr/omy@sha256:718bc6dbbb236067d9054f092a70ff900b56383c5b9bcb816fb3712f5d0c6ff1
     command: ["node", "dist/main.js"]
     environment:
       NODE_OPTIONS: "--max-old-space-size=128"
