@@ -10,6 +10,12 @@ E follow-up (2026-12-25) — [Bring your own AI model](own-ai-model.md): a works
 
 D follow-up (2026-12-25) — [Presentations](presentations.md): create an editable PowerPoint or Word file from a record with templates, field placeholders, a live preview, card and free layouts, images, conditions, and private or workspace templates. Migrations 0041 and 0042 (D47). Opening the files in Microsoft Office is NOT VERIFIED.
 
+D follow-up (2026-12-22) — [Invite Omy](calls.md) from a Google Meet, Zoom or work/school Teams link. The optional EU connector uses signed status events and native meeting captions. Migration 0040 stores reservations and daily usage. Simulated provider tests cover admission, departure, matching, consent, duplicate protection and preserving edits. No live service was enabled. Real meeting admission, billing and external retention are NOT VERIFIED (D46).
+
+D follow-up (2026-12-20) — [Calls and meetings](calls.md) support adding Omy, reviewing cited highlights, searching speaker turns and linking reviewed tasks. Migration 0039 isolates transcripts from the timeline. Live caption tests use simulated microphone and tab audio. Real audio capture is NOT VERIFIED (D45).
+
+Field permissions (2026-12-20) — Standard and custom record creation now checks supplied fields for edit access just like updates. This covers the nested activity and task writes from call review.
+
 P follow-up (2026-12-20) — Moving a single selected item shows its current folder and lets you choose Unfiled, just like the folder button on the item.
 
 P follow-up (2026-12-20) — [Pages libraries](pages.md) support private folders, favorites, bulk moves, search, filters, sorting and duplicate drafts. Migration 0038 stores one versioned library per workspace member. Personal export and erasure cover these preferences (D44).

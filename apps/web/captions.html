@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="../../design/terr-app/system/assets/terr-favicon.svg" />
+    <title>Live captions · TerrCRM</title>
+  </head>
+  <body>
+    <main class="panel stack capture-window">
+      <div>
+        <p class="eyebrow">On this device</p>
+        <h1>Live captions</h1>
+      </div>
+      <p id="source">Only sounds picked up by your microphone are transcribed. Terr doesn’t save audio. Review the text on your call before saving it.</p>
+      <label>Spoken language
+        <select id="language" disabled>
+          <option value="en-US">English (US)</option>
+          <option value="en-GB">English (UK)</option>
+          <option value="es-ES">Español (España)</option>
+          <option value="es-MX">Español (México)</option>
+          <option value="de-DE">Deutsch</option>
+        </select>
+      </label>
+      <label class="capture-consent"><input type="checkbox" id="permission" disabled />Everyone has agreed to live transcription.</label>
+      <p role="status" id="status">Open live captions from a call or meeting in TerrCRM.</p>
+      <p id="latest" dir="auto"></p>
+      <div class="toolbar">
+        <button id="start" class="button" disabled>Start captions</button>
+        <button id="install" class="button" hidden>Download language pack</button>
+        <button id="stop" class="button" hidden>Stop captions</button>
+        <button id="close" class="quiet">Close</button>
+      </div>
+    </main>
+    <script type="module" src="/src/pages/calls/capture.ts"></script>
+  </body>
+</html>

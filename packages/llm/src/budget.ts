@@ -21,6 +21,14 @@ export class BudgetGuard {
     this.#limits = limits;
   }
 
+  /** For providers metered per operation. The caller must reserve the
+   * units atomically, roll back on rejection and cap each operation. */
+  static assertCanSpendUnits(reserved: number, limit: number | undefined): void {
+    if (limit === undefined || !Number.isSafeInteger(limit) || !Number.isSafeInteger(reserved) || reserved < 1 || reserved > limit) {
+      throw new TerrError("budget_exhausted", "The daily invitation limit has been reached.");
+    }
+  }
+
   /** Throws budget_exhausted (caller moves the run to waiting_for_budget). No limit configured = no paid calls. */
   async assertCanSpend(key: string, estimate: { inputTokens: number; outputTokens: number }): Promise<void> {
     const limit = this.#limits(key);
