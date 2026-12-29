@@ -11,7 +11,7 @@ import { HostStack } from "../lib/host-stack.js";
 const app = new App();
 const ctx = (k: string) => String(app.node.tryGetContext(`terr:${k}`) ?? "");
 // Account and resource IDs are NOT in git (public repo): they live in infra/cdk.context.json (gitignored).
-const missing = ["account", "vpcId", "subnetId"].filter((k) => !ctx(k) || ctx(k).startsWith("<"));
+const missing = ["account", "vpcId", "subnetId", "hostAmiId", "alertEmail"].filter((k) => !ctx(k) || ctx(k).startsWith("<"));
 if (missing.length) {
   throw new Error(`missing CDK context ${missing.map((k) => `terr:${k}`).join(", ")}: see infra/cdk.context.example.json`);
 }
@@ -26,6 +26,7 @@ const host = new HostStack(app, "TerrHost", {
   vpcId: ctx("vpcId"),
   subnetId: ctx("subnetId"),
   availabilityZone: ctx("availabilityZone"),
+  amiId: ctx("hostAmiId"),
   backupBucket: data.backupBucket,
   ecrRepos: data.ecrRepos,
 });

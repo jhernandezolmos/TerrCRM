@@ -4,7 +4,7 @@
  *   TERR_DRILL_APP_URL, TERR_DRILL_SYSTEM_URL, TERR_DRILL_OWNER_URL, TERR_DRILL_SUPERUSER_URL (counts only: forced
  *   RLS hides rows from every other role without a tenant context)
  */
-import { migrate, MIGRATIONS_DIR, rlsSelfCheck, verifyAuditChain } from "@terr/db";
+import { migrate, MIGRATIONS_DIR, rlsSelfCheck, verifyAllAuditChains } from "@terr/db";
 import { readdir } from "node:fs/promises";
 import pg from "pg";
 
@@ -44,20 +44,10 @@ try {
   if (Number(leaked) !== 0) failures.push("rows_without_context");
 
   // 4. Every tenant's audit chain re-hashes from genesis.
-  const tenants = (await system.query<{ id: string }>("select id from tenants order by id")).rows;
-  const audit: Record<string, unknown> = {};
-  for (const t of tenants) {
-    const c = await system.connect();
-    try {
-      const r = await verifyAuditChain(c, t.id);
-      audit[t.id] = r;
-      if (!r.ok) failures.push(`audit_chain:${t.id}`);
-    } finally {
-      c.release();
-    }
-  }
+  const audit = await verifyAllAuditChains(system);
+  for (const [id, r] of Object.entries(audit)) if (!r.ok) failures.push(`audit_chain:${id}`);
   checks.auditChains = audit;
-  checks.tenants = tenants.length;
+  checks.tenants = Object.keys(audit).length;
 
   // 5. Row counts, for the drill record (compare with the backup manifest by eye; dumps are point-in-time).
   const counts = (

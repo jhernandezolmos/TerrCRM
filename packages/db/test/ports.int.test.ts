@@ -6,7 +6,7 @@ import { CommandRegistry, defineCommand, TerrError, uuidv7, type ActorContext, t
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { migrate, runCommand, seedDefaultRoles, verifyAuditChain, withActor } from "../src/index.js";
+import { migrate, runCommand, seedDefaultRoles, verifyAllAuditChains, verifyAuditChain, withActor } from "../src/index.js";
 
 const adminUrl = process.env.TERR_TEST_DATABASE_URL;
 if (!adminUrl) throw new Error("TERR_TEST_DATABASE_URL is required for RLS tests (see rls.int.test.ts header)");
@@ -143,6 +143,9 @@ describe("command layer on Postgres", () => {
       const ok1 = await verifyAuditChain(sys, T1);
       expect(ok1).toEqual({ ok: true, count: 3, redacted: 0 });
       expect(await verifyAuditChain(sys, T2)).toEqual({ ok: true, count: 1, redacted: 0 });
+      expect(await verifyAllAuditChains(sys)).toMatchObject({ [T1]: ok1, [T2]: { ok: true } });
+      // A role that sees no tenants has verified nothing: that must not look like a pass.
+      await expect(verifyAllAuditChains(app)).rejects.toThrow(/nothing was verified/);
 
       // Entries are append-only, even for a superuser (0017 triggers): only their data may be redacted.
       const tamper = "update audit_log set data = jsonb_set(data, '{input,name}', '\"Tampered\"') where tenant_id = $1 and seq = 2";
@@ -154,6 +157,7 @@ describe("command layer on Postgres", () => {
       await sys.query("alter table audit_log disable trigger audit_redact_only");
       await sys.query(tamper, [T1]);
       expect(await verifyAuditChain(sys, T1)).toMatchObject({ ok: false, brokenAtSeq: 2, reason: "data mismatch" });
+      expect((await verifyAllAuditChains(sys))[T1]).toMatchObject({ ok: false });
       await sys.query("rollback");
       // Redaction keeps the chain valid.
       await sys.query("begin");

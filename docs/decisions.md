@@ -817,6 +817,26 @@ domain, against "can't leak data". Instead (migration 0045), choices for review:
 
 See [pages.md](pages.md#apps).
 
+## D51 — 2026-12-29 — Keep the host's data on deploy; alarms on silence
+
+Juan asked to protect the host's disk and fix the alarms, in code only. Postgres lives on the host's root volume.
+
+**Disk.** The AMI is pinned (`terr:hostAmiId`, gitignored context) instead of "newest at deploy", because a new AMI replaces the
+instance. As a second line, the instance and its volume are kept if the stack replaces or drops them, and termination
+protection is on for the instance and the stack. OS updates now need a deliberate step. A replaced host still starts empty: restore the
+backup, then delete the old instance by hand (it keeps costing money until then).
+
+**Alarms.** The nightly job publishes `BackupSucceeded` and `AuditVerified` only when each succeeds, and no data for over 26 hours
+is an alarm. This also covers a host that is off or a timer that never ran. The email arrives a few hours after the 26, not at once.
+Disk use is now sent before the dump. `alertEmail` is required, so alarms can't be created without a recipient.
+
+**Rollout order** (needs Juan's go):
+1. Take a backup and an EBS snapshot. Set `terr:hostAmiId` to the AMI of the **running** instance (EC2 console), not the newest.
+2. Build and pin the new images (the api image carries `audit-verify`), upload the bundle, restart, and start `terr-backup.service`
+   once. Check that both metrics arrive in CloudWatch.
+3. Deploy `TerrHost` only if the change set shows **no replacement** of the instance. Otherwise stop.
+4. Deploy `TerrGuard`. Before step 2 its two new alarms would fire at once. Check that the alert email's subscription is confirmed.
+
 ## Open questions (J0: Juan's actions, no code)
 | # | Question | Blocks | Answer |
 |---|---|---|---|

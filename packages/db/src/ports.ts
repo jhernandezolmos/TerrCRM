@@ -224,3 +224,12 @@ export async function verifyAuditChain(db: Queryable, tenantId: string): Promise
   const { rows } = await db.query<Record<string, unknown>>("select * from audit_log where tenant_id = $1 order by seq", [tenantId]);
   return verifyChain(rows.map(auditEntryFromRow));
 }
+
+/** Every tenant's chain, one at a time. Run as terr_system. No tenants visible is an error, not a pass. */
+export async function verifyAllAuditChains(db: Queryable): Promise<Record<string, VerifyResult>> {
+  const { rows } = await db.query<{ id: string }>("select id from tenants order by id");
+  if (rows.length === 0) throw new Error("no tenants visible: nothing was verified");
+  const results: Record<string, VerifyResult> = {};
+  for (const { id } of rows) results[id] = await verifyAuditChain(db, id);
+  return results;
+}
