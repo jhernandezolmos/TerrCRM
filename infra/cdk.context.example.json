@@ -2,5 +2,7 @@
   "terr:account": "<AWS_ACCOUNT_ID>",
   "terr:vpcId": "<DEFAULT_VPC_ID>",
   "terr:subnetId": "<SUBNET_ID_1C>",
+  "terr:hostAmiId": "<AMI_ID_OF_THE_RUNNING_HOST>",
+  "terr:alertEmail": "<ALERT_EMAIL>",
   "terr:gpuInstanceId": "<GPU_INSTANCE_ID>"
 }

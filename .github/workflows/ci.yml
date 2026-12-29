@@ -39,13 +39,15 @@ jobs:
           pnpm --silent --filter @terr/api seed:demo
           scripts/backup.sh
           scripts/restore-drill.sh
+          pnpm --silent --filter @terr/api audit:verify
         env:
           TERR_SEED_DATABASE_URL: postgres://postgres:postgres@localhost:5432/terr_src
           TERR_BACKUP_DATABASE_URL: postgres://postgres:postgres@localhost:5432/terr_src
+          TERR_SYSTEM_DATABASE_URL: postgres://postgres:postgres@localhost:5432/terr_src
           TERR_BACKUP_DIR: ${{ runner.temp }}/backups
       - run: pnpm licence
       - name: CDK synth (no AWS credentials, no deploy)
-        run: pnpm --filter @terr/infra exec cdk synth --no-notices --quiet -c terr:account=000000000000 -c terr:vpcId=vpc-00000000000000000 -c terr:subnetId=subnet-00000000000000000
+        run: pnpm --filter @terr/infra exec cdk synth --no-notices --quiet -c terr:account=000000000000 -c terr:vpcId=vpc-00000000000000000 -c terr:subnetId=subnet-00000000000000000 -c terr:hostAmiId=ami-00000000000000000 -c terr:alertEmail=alerts@example.com
   e2e:
     # Browser tests for the web app (D41): Chromium against the real api and Postgres.
     runs-on: ubuntu-latest
@@ -97,7 +99,7 @@ jobs:
           docker image ls 'terr-*'
       - name: Smoke test (read-only rootfs, non-root, no dev dependencies)
         run: |
-          docker run --rm terr-api:ci sh -c 'test "$(id -un)" = node && test ! -d node_modules/typescript && test ! -d node_modules/@terr/core/src && test -f node_modules/@terr/db/migrations/0001_platform.sql && test -f web/index.html'
+          docker run --rm terr-api:ci sh -c 'test "$(id -un)" = node && test ! -d node_modules/typescript && test ! -d node_modules/@terr/core/src && test -f node_modules/@terr/db/migrations/0001_platform.sql && test -f web/index.html && test -f dist/cli/audit-verify.js'
           docker run -d --name api --read-only --tmpfs /tmp -e TERR_WEB_DIR=/srv/terr/web -p 127.0.0.1:3000:3000 terr-api:ci
           for i in $(seq 1 20); do curl -fsS 127.0.0.1:3000/healthz && break; sleep 1; done
           curl -fsS 127.0.0.1:3000/healthz | grep -q '"ok"'

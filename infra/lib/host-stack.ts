@@ -1,4 +1,4 @@
-import { CfnOutput, Stack, type StackProps } from "aws-cdk-lib";
+import { CfnOutput, RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib";
 import * as ec2 from "aws-cdk-lib/aws-ec2";
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as scheduler from "aws-cdk-lib/aws-scheduler";
@@ -10,6 +10,8 @@ export interface HostStackProps extends StackProps {
   vpcId: string;
   subnetId: string;
   availabilityZone: string;
+  /** The AMI the live host runs. Pinned: a different value replaces the host. */
+  amiId: string;
   backupBucket: s3.IBucket;
   ecrRepos: TerrEcrRepos;
 }
@@ -21,13 +23,16 @@ const COMPOSE_SHA256_AARCH64 = "e169103deb35aa6633a78eca0a2a0658275d573dd689a33c
  * One EC2 t4g.small (arm64, 2 GiB) in the default VPC, subnet 1c, standard CPU credit mode,
  * Elastic IP, IMDSv2, SSM (no SSH), SG 80/443 only, encrypted gp3 20 GB, 2 GB swap,
  * EventBridge Scheduler 08:00-22:00 Europe/Madrid, daily backup timer 21:30 Europe/Madrid.
+ *
+ * Postgres lives on the root volume, so a replaced host starts EMPTY (D51). The AMI is pinned; if the host is replaced
+ * or removed from the stack anyway, the old instance and its volume are kept, not deleted.
  */
 export class HostStack extends Stack {
   readonly instanceId: string;
   readonly elasticIp: string;
 
   constructor(scope: Construct, id: string, props: HostStackProps) {
-    super(scope, id, props);
+    super(scope, id, { terminationProtection: true, ...props });
 
     const vpc = ec2.Vpc.fromVpcAttributes(this, "DefaultVpc", {
       vpcId: props.vpcId,
@@ -247,19 +252,25 @@ export class HostStack extends Stack {
         ],
       },
       instanceType: ec2.InstanceType.of(ec2.InstanceClass.T4G, ec2.InstanceSize.SMALL),
-      machineImage: ec2.MachineImage.latestAmazonLinux2023({ cpuType: ec2.AmazonLinuxCpuType.ARM_64 }),
+      machineImage: ec2.MachineImage.genericLinux({ [this.region]: props.amiId }),
       creditSpecification: ec2.CpuCredits.STANDARD,
       securityGroup: sg,
       role,
       requireImdsv2: true,
       userData,
+      disableApiTermination: true,
       blockDevices: [
         {
           deviceName: "/dev/xvda",
-          volume: ec2.BlockDeviceVolume.ebs(20, { volumeType: ec2.EbsDeviceVolumeType.GP3, encrypted: true }),
+          volume: ec2.BlockDeviceVolume.ebs(20, {
+            volumeType: ec2.EbsDeviceVolumeType.GP3,
+            encrypted: true,
+            deleteOnTermination: false,
+          }),
         },
       ],
     });
+    instance.applyRemovalPolicy(RemovalPolicy.RETAIN); // DeletionPolicy + UpdateReplacePolicy
     this.instanceId = instance.instanceId;
 
     const eip = new ec2.CfnEIP(this, "HostEip", { instanceId: instance.instanceId });
